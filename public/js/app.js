@@ -1,0 +1,422 @@
+'use strict';
+
+/**
+ * 開発インセンティブ ランキング画面 フロント
+ * /api/ranking を取得し、表彰台（トップ3）＋全ランキング表を描画する。
+ * 各指標（品質/生産性/収益力/合計）にマウスオーバーで、マスタ基準を交えた
+ * 算出理由のツールチップを表示する。
+ */
+
+// メダルごとの見た目設定（1〜3位）
+const MEDALS = {
+  1: { grad: 'bg-grad-gold', label: '1st', glow: 'animate-pulse-glow' },
+  2: { grad: 'bg-grad-silver', label: '2nd', glow: '' },
+  3: { grad: 'bg-grad-bronze', label: '3rd', glow: '' },
+};
+
+// 賞キーごとの見た目（クラスはinput.cssの.award-*に対応 / アイコンは絵文字）
+const AWARDS = {
+  top: { cls: 'award-top', icon: '👑', label: 'トップ賞' },
+  gold: { cls: 'award-gold', icon: '🥇', label: '金賞' },
+  silver: { cls: 'award-silver', icon: '🥈', label: '銀賞' },
+  bronze: { cls: 'award-bronze', icon: '🥉', label: '銅賞' },
+  expect: { cls: 'award-expect', icon: '✨', label: '期待賞' },
+  none: { cls: 'award-none', icon: '', label: '支給無し' },
+};
+
+/** 賞バッジのHTMLを返す。large=表彰台用 / xl=1位用のさらに大きめサイズ。 */
+function awardBadge(row, large = false, xl = false) {
+  const a = AWARDS[row.賞キー] || AWARDS.none;
+  const label = row.賞 || a.label;
+  const icon = a.icon ? `<span aria-hidden="true">${a.icon}</span>` : '';
+  const size = xl ? ' award-badge-xl' : large ? ' award-badge-lg' : '';
+  return `<span class="award-badge ${a.cls}${size}">${icon}${escapeHtml(label)}</span>`;
+}
+
+// ===== 整形ヘルパー =====
+const fmt2 = (n) => Number(n).toLocaleString('ja-JP', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtPt = (n) => (n == null ? '—' : Number(n).toLocaleString('ja-JP', { maximumFractionDigits: 2 }));
+const fmtPct = (n) => (n == null ? '—' : `${Number(n).toFixed(2)}%`);
+const fmtYen = (n) => (n == null ? '—' : `${Number(n).toLocaleString('ja-JP')}円`);
+const fmtHours = (n) => (n == null ? '—' : `${Number(n).toLocaleString('ja-JP', { maximumFractionDigits: 2 })}時間`);
+
+document.addEventListener('DOMContentLoaded', init);
+
+async function init() {
+  initTooltip();
+  initSidebar();
+  try {
+    const res = await fetch('/api/ranking');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    render(data);
+  } catch (err) {
+    document.getElementById('meta').textContent = 'データの取得に失敗しました: ' + err.message;
+  }
+}
+
+function render(data) {
+  const ranking = data.ranking || [];
+  const total = data.totalEmployees ?? ranking.length;
+  const meta = document.getElementById('meta');
+  const dt = data.generatedAt ? new Date(data.generatedAt) : null;
+  meta.textContent = `対象 ${total} 名` + (dt ? ` · 集計 ${dt.toLocaleString('ja-JP')}` : '');
+
+  renderPodium(ranking.slice(0, 3));
+  renderTable(ranking);
+  renderDepartments(data.departments || [], total);
+}
+
+// ===== サイドメニュー / ビュー切替 =====
+function initSidebar() {
+  document.querySelectorAll('.index-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
+}
+
+/** メインコンテンツのビューを切り替える（フェード/スライドイン付き）。 */
+function switchView(view) {
+  const target = document.getElementById(view === 'departments' ? 'view-departments' : 'view-ranking');
+  if (!target) return;
+  document.querySelectorAll('.view').forEach((el) => {
+    if (el !== target) el.classList.add('hidden');
+  });
+  target.classList.remove('hidden');
+  // アニメーションを再生（クラス付け直し）
+  target.classList.remove('animate-fade-in-up');
+  void target.offsetWidth; // reflow
+  target.classList.add('animate-fade-in-up');
+
+  // アクティブなタブを強調
+  document.querySelectorAll('.index-tab').forEach((btn) =>
+    btn.classList.toggle('index-tab-active', btn.dataset.view === view)
+  );
+}
+
+// ===== 部署別ダッシュボード =====
+const fmtInt = (n) => Number(n || 0).toLocaleString('ja-JP');
+const fmtRatio = (n) => `${Number(n || 0).toFixed(1)}%`;
+
+/** 部署カードの賞内訳チップ（人数つき。0件は控えめ表示）。 */
+function deptAwardChips(dept) {
+  const order = ['top', 'gold', 'silver', 'bronze', 'expect'];
+  const counts = dept.賞 || {};
+  const chips = order
+    .map((key) => {
+      const a = AWARDS[key];
+      const n = counts[key] || 0;
+      const dim = n === 0 ? ' opacity-40' : '';
+      return `<span class="award-chip ${a.cls}${dim}" title="${escapeHtml(a.label)}">${a.icon}<b class="ml-0.5">${n}</b></span>`;
+    })
+    .join('');
+  return chips;
+}
+
+/** 部署別サマリーをカードグリッドに描画する。 */
+function renderDepartments(departments, total) {
+  const grid = document.getElementById('dept-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const maxPt = departments.reduce((m, d) => Math.max(m, d.総ポイント || 0), 0);
+
+  departments.forEach((d, i) => {
+    const isTop = i === 0 && (d.総ポイント || 0) > 0;
+    const ratio = d.対象比率 || 0;
+    const card = document.createElement('article');
+    card.className =
+      `glass-card relative overflow-hidden p-5 animate-fade-in-up transition-transform hover:-translate-y-0.5` +
+      (isTop ? ' ring-2 ring-gold/70 shadow-glow' : '');
+    card.style.animationDelay = `${Math.min(i * 0.06, 0.4)}s`;
+    card.innerHTML = `
+      <div class="absolute inset-x-0 top-0 h-1 ${isTop ? 'bg-grad-gold' : 'bg-grad-expect'}"></div>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <span class="inline-block rounded-md bg-ink-700/70 px-2 py-0.5 font-mono text-[11px] text-slate-300">${escapeHtml(d.部署CD)}</span>
+          <h3 class="mt-1 truncate text-base font-bold text-slate-50">${escapeHtml(d.部署名)}</h3>
+        </div>
+        ${isTop ? '<span class="award-chip award-top whitespace-nowrap">👑 TOP</span>' : ''}
+      </div>
+
+      <div class="mt-4 flex items-end justify-between">
+        <div>
+          <p class="text-[10px] uppercase tracking-widest text-slate-500">対象人数</p>
+          <p class="text-2xl font-extrabold text-slate-100">${fmtInt(d.対象人数)}<span class="ml-1 text-xs font-medium text-slate-400">名</span></p>
+        </div>
+        <div class="text-right">
+          <p class="text-[10px] uppercase tracking-widest text-slate-500">対象比率</p>
+          <p class="text-lg font-bold text-sky-300">${fmtRatio(ratio)}</p>
+        </div>
+      </div>
+      <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-ink-700/70">
+        <div class="h-full rounded-full bg-grad-expect" style="width:${Math.min(100, ratio)}%"></div>
+      </div>
+
+      <div class="mt-4">
+        <p class="mb-1.5 text-[10px] uppercase tracking-widest text-slate-500">受賞内訳</p>
+        <div class="flex flex-wrap gap-1.5">${deptAwardChips(d)}</div>
+      </div>
+
+      <div class="mt-4 border-t border-white/10 pt-3">
+        <p class="text-[10px] uppercase tracking-widest text-slate-500">総獲得ポイント</p>
+        <p class="text-xl font-extrabold text-gold" data-count="${d.総ポイント || 0}">0.00</p>
+        <div class="mt-2 h-1 w-full overflow-hidden rounded-full bg-ink-700/70">
+          <div class="h-full rounded-full bg-grad-gold" style="width:${maxPt > 0 ? Math.round(((d.総ポイント || 0) / maxPt) * 100) : 0}%"></div>
+        </div>
+      </div>`;
+    grid.appendChild(card);
+  });
+
+  // 総ポイントのカウントアップ
+  grid.querySelectorAll('[data-count]').forEach((el) => countUp(el, Number(el.dataset.count)));
+}
+
+// ===== 表彰台 =====
+function renderPodium(top3) {
+  const podium = document.getElementById('podium');
+  podium.innerHTML = '';
+  // 視覚的に 2位・1位・3位 の並びにする
+  const order = [top3[1], top3[0], top3[2]].filter(Boolean);
+  order.forEach((row, idx) => {
+    const m = MEDALS[row.順位] || MEDALS[idx + 1];
+    const isFirst = row.順位 === 1;
+    const card = document.createElement('article');
+    // 1位は一回り大きく・中央で主役に（拡大は下端基準で、底辺を揃える）
+    card.className =
+      `glass-card relative origin-bottom overflow-hidden text-center animate-fade-in-up ${m.glow} ` +
+      (isFirst
+        ? 'z-10 p-8 shadow-2xl shadow-gold/40 ring-2 ring-gold/60 sm:scale-110'
+        : 'p-6 opacity-95');
+    card.style.animationDelay = `${idx * 0.12}s`;
+
+    const circle = isFirst ? 'h-16 w-16 text-2xl' : 'h-14 w-14 text-xl';
+    const nameSize = isFirst ? 'text-2xl' : 'text-xl';
+    const totalSize = isFirst ? 'text-5xl' : 'text-4xl';
+    const crown = isFirst
+      ? '<div class="mb-1 animate-float text-4xl leading-none drop-shadow-[0_2px_12px_rgba(245,197,24,0.75)]">👑</div>'
+      : '';
+
+    card.innerHTML = `
+      <div class="absolute inset-x-0 top-0 ${isFirst ? 'h-2' : 'h-1.5'} ${m.grad}"></div>
+      ${crown}
+      <div class="mx-auto mb-3 flex ${circle} items-center justify-center rounded-full ${m.grad} font-extrabold text-ink-900 shadow-glow">
+        ${row.順位}
+      </div>
+      <p class="${m.grad} medal-text ${isFirst ? 'text-sm' : 'text-xs'} font-bold uppercase tracking-widest">${m.label}</p>
+      <h3 class="mt-1 ${nameSize} font-bold text-slate-50">${escapeHtml(row.社員名)}</h3>
+      <p class="text-xs text-slate-400">${escapeHtml(row.部署名)} · ${escapeHtml(row.スキルポジション)}</p>
+      <div class="mt-2 flex justify-center">${awardBadge(row, true, isFirst)}</div>
+      <p class="mt-4 cursor-help ${totalSize} font-extrabold ${m.grad} medal-text" data-count="${row.合計}" data-tip="合計">0.00</p>
+      <p class="text-[11px] uppercase tracking-widest text-slate-500">Total Point</p>
+      <div class="mt-4 grid grid-cols-3 gap-2 text-xs">
+        ${miniStat('品質', row.品質)}
+        ${miniStat('生産性', row.生産性)}
+        ${miniStat('収益力', row.収益力)}
+      </div>`;
+
+    // ツールチップを各指標に紐付け
+    const tips = buildTips(row);
+    card.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, tips[el.dataset.tip]));
+    podium.appendChild(card);
+  });
+
+  // 合計値のカウントアップ
+  podium.querySelectorAll('[data-count]').forEach((el) => {
+    countUp(el, Number(el.dataset.count));
+  });
+}
+
+function miniStat(label, value) {
+  return `
+    <div class="cursor-help rounded-lg bg-ink-700/60 py-2 transition-colors hover:bg-ink-600/70" data-tip="${label}">
+      <p class="text-[10px] text-slate-400">${label}</p>
+      <p class="font-bold text-slate-100">${fmt2(value)}</p>
+    </div>`;
+}
+
+// ===== ランキング表 =====
+function renderTable(ranking) {
+  const body = document.getElementById('ranking-body');
+  body.innerHTML = '';
+  ranking.forEach((row, i) => {
+    const tr = document.createElement('tr');
+    tr.className = 'animate-fade-in-up transition-colors hover:bg-white/5';
+    tr.style.animationDelay = `${Math.min(i * 0.04, 0.6)}s`;
+    tr.innerHTML = `
+      <td class="px-4 py-3">${rankBadge(row.順位)}</td>
+      <td class="px-4 py-3">
+        <div class="font-medium text-slate-200">${escapeHtml(row.部署名)}</div>
+        <div class="text-xs text-slate-500">${escapeHtml(row.部署CD)}</div>
+      </td>
+      <td class="px-4 py-3 font-mono text-slate-300">${escapeHtml(row.社員番号)}</td>
+      <td class="px-4 py-3 font-medium text-slate-100">${escapeHtml(row.社員名)}</td>
+      <td class="px-4 py-3">${awardBadge(row)}</td>
+      <td class="px-4 py-3 text-slate-300">${escapeHtml(row.スキルポジション)}</td>
+      <td class="cursor-help px-4 py-3 text-right tabular-nums hover:text-white" data-tip="品質">${fmt2(row.品質)}</td>
+      <td class="cursor-help px-4 py-3 text-right tabular-nums hover:text-white" data-tip="生産性">${fmt2(row.生産性)}</td>
+      <td class="cursor-help px-4 py-3 text-right tabular-nums hover:text-white" data-tip="収益力">${fmt2(row.収益力)}</td>
+      <td class="px-4 py-3 text-right tabular-nums text-slate-400">${fmt2(row.上長加点)}</td>
+      <td class="cursor-help px-4 py-3 text-right text-base font-bold tabular-nums text-gold hover:brightness-125" data-tip="合計">${fmt2(row.合計)}</td>`;
+
+    const tips = buildTips(row);
+    tr.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, tips[el.dataset.tip]));
+    body.appendChild(tr);
+  });
+}
+
+function rankBadge(rank) {
+  const cls = { 1: 'bg-grad-gold', 2: 'bg-grad-silver', 3: 'bg-grad-bronze' }[rank];
+  if (cls) return `<span class="rank-badge ${cls} shadow-glow">${rank}</span>`;
+  return `<span class="rank-badge bg-ink-600 text-slate-200">${rank}</span>`;
+}
+
+// ===== ツールチップ内容の組み立て =====
+function buildTips(row) {
+  return {
+    品質: tipQuality(row),
+    生産性: tipProductivity(row),
+    収益力: tipRevenue(row),
+    合計: tipTotal(row),
+  };
+}
+
+/** 共通のツールチップ枠（タイトル＋本文HTML）。 */
+function tipShell(title, accent, bodyHtml) {
+  return `
+    <div class="mb-2 flex items-center gap-2">
+      <span class="inline-block h-2.5 w-2.5 rounded-full ${accent}"></span>
+      <span class="text-sm font-bold text-slate-50">${title}</span>
+    </div>
+    ${bodyHtml}`;
+}
+
+function bulletList(items) {
+  if (!items.length) return '';
+  return `<ul class="mt-2 space-y-1 border-t border-white/10 pt-2 text-slate-300">${items
+    .map((t) => `<li class="leading-relaxed">${t}</li>`)
+    .join('')}</ul>`;
+}
+
+function tipQuality(row) {
+  const lead =
+    `対工期進捗率の平均（${fmtPct(row.平均対工期)}）がマスタ基準の<b class="text-gold">【${escapeHtml(row.品質範囲)}】</b>に該当するため、` +
+    `品質ポイントは <b class="text-gold">${fmtPt(row.品質)}pt</b> です。`;
+  const items = row.details.map(
+    (d) =>
+      `・対象案件：${escapeHtml(d.案件名)} / 工番：${escapeHtml(d.工番)} / 対工期：${fmtPct(d.対工期)}`
+  );
+  return tipShell('品質ポイント', 'bg-emerald-400', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}`);
+}
+
+function tipProductivity(row) {
+  const avg = (key) => {
+    const vals = row.details.map((d) => d[key]).filter((v) => v != null);
+    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  };
+  const lead =
+    `「収益対応時間${fmtPt(avg('収益対応時間'))}時間÷総労働時間${fmtPt(avg('総労働時間'))}時間」 ` +
+    `<b class="text-sky-300">${fmtPct(row.生産性)}</b> が生産性ポイントです。`;
+  const items = row.details.map(
+    (d) =>
+      `・対象案件：${escapeHtml(d.案件名)} / 工番：${escapeHtml(d.工番)} / 対応時間：${fmtHours(d.算出対象時間)}`
+  );
+  return tipShell('生産性ポイント', 'bg-sky-400', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}`);
+}
+
+function tipRevenue(row) {
+  const capped = row.収益力合計 > row.収益力;
+  let lead =
+    `対象案件の収益力ポイントの合計 <b class="text-amber-300">${fmtPt(row.収益力合計)}pt</b> が収益力ポイントです。` +
+    `<span class="text-slate-400">（上限は${fmtPt(row.収益上限)}pt）</span>`;
+  if (capped) {
+    lead += `<br>上限を超えたため <b class="text-amber-300">${fmtPt(row.収益力)}pt</b> に補正しています。`;
+  }
+  const items = row.details.map(
+    (d) =>
+      `・対象案件：${escapeHtml(d.案件名)} / 工番：${escapeHtml(d.工番)} / 収益金額：${fmtYen(d.収益金額)} / 規模基準：${escapeHtml(d.規模範囲)} / 収益力pt：<b class="text-amber-300">${fmtPt(d.収益力pt)}pt</b>`
+  );
+  return tipShell('収益力ポイント', 'bg-amber-400', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}`);
+}
+
+function tipTotal(row) {
+  const items = [
+    `・<b>品質(Avr)</b>：${fmtPt(row.品質)}pt <span class="text-slate-400">（対工期平均 ${fmtPct(row.平均対工期)} → ${escapeHtml(row.品質範囲)}）</span>`,
+    `・<b>生産性(Ave)</b>：${fmtPt(row.生産性)}pt <span class="text-slate-400">（収益対応時間÷総労働時間）</span>`,
+    `・<b>収益力(Add)</b>：${fmtPt(row.収益力)}pt <span class="text-slate-400">（規模Pt合計 ${fmtPt(row.収益力合計)}pt / 上限${fmtPt(row.収益上限)}pt）</span>`,
+    `・<b>上長加点</b>：${fmtPt(row.上長加点)}pt`,
+  ];
+  const lead = `<b class="text-gold">${escapeHtml(row.社員名)}</b> さんの合計 <b class="text-gold">${fmtPt(row.合計)}pt</b> の内訳です。`;
+  return tipShell('合計ポイントの内訳', 'bg-gold', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}`);
+}
+
+// ===== ツールチップ表示エンジン =====
+let tooltipEl = null;
+let tipHideTimer = null;
+
+function initTooltip() {
+  tooltipEl = document.createElement('div');
+  tooltipEl.className =
+    'pointer-events-none fixed z-50 hidden max-w-sm rounded-xl border border-white/10 bg-ink-800/90 p-4 text-xs leading-relaxed text-slate-200 opacity-0 shadow-card backdrop-blur transition-opacity duration-200';
+  document.body.appendChild(tooltipEl);
+}
+
+function attachTip(el, html) {
+  if (!html) return;
+  el.addEventListener('mouseenter', () => showTip(html));
+  el.addEventListener('mousemove', moveTip);
+  el.addEventListener('mouseleave', hideTip);
+}
+
+function showTip(html) {
+  // 保留中の hide をキャンセル（セル間移動時のちらつき防止）
+  if (tipHideTimer) {
+    clearTimeout(tipHideTimer);
+    tipHideTimer = null;
+  }
+  tooltipEl.innerHTML = html;
+  tooltipEl.classList.remove('hidden');
+  // 次フレームで opacity を上げてフェードイン
+  requestAnimationFrame(() => tooltipEl.classList.remove('opacity-0'));
+}
+
+function moveTip(e) {
+  const pad = 16;
+  const rect = tooltipEl.getBoundingClientRect();
+  let x = e.clientX + pad;
+  let y = e.clientY + pad;
+  if (x + rect.width > window.innerWidth - 8) x = e.clientX - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 8) y = e.clientY - rect.height - pad;
+  tooltipEl.style.left = `${Math.max(8, x)}px`;
+  tooltipEl.style.top = `${Math.max(8, y)}px`;
+}
+
+function hideTip() {
+  tooltipEl.classList.add('opacity-0');
+  // フェードアウト時間(200ms = duration-200)後に非表示化。
+  // 再表示時は showTip() がこのタイマーをキャンセルする。
+  if (tipHideTimer) clearTimeout(tipHideTimer);
+  tipHideTimer = setTimeout(() => {
+    tooltipEl.classList.add('hidden');
+    tipHideTimer = null;
+  }, 200);
+}
+
+/** 数値をふわっとカウントアップする。 */
+function countUp(el, target) {
+  const duration = 1000;
+  const start = performance.now();
+  function step(now) {
+    const t = Math.min((now - start) / duration, 1);
+    const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+    el.textContent = fmt2(target * eased);
+    if (t < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function escapeHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}

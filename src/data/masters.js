@@ -1,0 +1,130 @@
+'use strict';
+
+const { loadCsvRows, parseNumber, parsePercent, normalizeHeader } = require('./csvLoader');
+
+/**
+ * マスター読込 (M2)
+ * 基準pt.csv は「品質マスター」「規模マスター」「部署マスター」が
+ * 1ファイルに縦積みされている。マーカー行で分割して構造化する。
+ */
+
+/**
+ * 縦積みCSVを3つのマスターに分解する。
+ * @param {string} filePath
+ * @returns {{ quality: Array, scale: Array, departments: Map<string,string> }}
+ */
+function loadMasters(filePath) {
+  const rows = loadCsvRows(filePath);
+
+  // 各セクションの開始行を検出する（col1 に見出しキーワードが入る）
+  let qStart = -1;
+  let sStart = -1;
+  let dStart = -1;
+  rows.forEach((row, i) => {
+    const c1 = normalizeHeader(row[1] || '');
+    if (qStart === -1 && c1.includes('品質')) qStart = i + 1;
+    else if (sStart === -1 && c1 === '規模') sStart = i + 1;
+    else if (dStart === -1 && c1.includes('部署')) dStart = i + 1;
+  });
+
+  const quality = parseQuality(rows.slice(qStart, sStart - 1));
+  const scale = parseScale(rows.slice(sStart, dStart - 1));
+  const departments = parseDepartments(rows.slice(dStart));
+
+  return { quality, scale, departments };
+}
+
+/**
+ * 品質マスター: 対工期進捗率(%)の下限値 → Pt。
+ * 降順に並べ、値 >= 下限 で最初に一致したPtを採用する。
+ * @param {string[][]} dataRows
+ * @returns {Array<{ lowerBound: number, pt: number }>}
+ */
+function parseQuality(dataRows) {
+  const list = [];
+  for (const row of dataRows) {
+    const pt = parseNumber(lastNonEmpty(row));
+    if (!Number.isFinite(pt)) continue;
+    // col1 が下限パーセント（"120.00%"）。"未満" 等は下限なし(-Infinity)。
+    let lowerBound = parsePercent(row[1]);
+    if (!Number.isFinite(lowerBound)) lowerBound = -Infinity;
+    list.push({ lowerBound, pt });
+  }
+  list.sort((a, b) => b.lowerBound - a.lowerBound);
+  // 範囲ラベルを付与（例: "120.00%以上" / "98.00%〜103.99%" / "97.99%未満"）
+  list.forEach((t, i) => {
+    if (t.lowerBound === -Infinity) {
+      const lowestFinite = list[i - 1] ? list[i - 1].lowerBound : 0;
+      t.label = `${fmtPct(lowestFinite - 0.01)}未満`;
+    } else if (i === 0) {
+      t.label = `${fmtPct(t.lowerBound)}以上`;
+    } else {
+      t.label = `${fmtPct(t.lowerBound)}〜${fmtPct(list[i - 1].lowerBound - 0.01)}`;
+    }
+  });
+  return list;
+}
+
+/**
+ * 規模マスター: 収益金額の下限値 → Pt。
+ * 降順に並べ、金額 >= 下限 で最初に一致したPtを採用する。
+ * @param {string[][]} dataRows
+ * @returns {Array<{ lowerBound: number, pt: number, label: string }>}
+ */
+function parseScale(dataRows) {
+  const list = [];
+  for (const row of dataRows) {
+    const pt = parseNumber(row[2]);
+    if (!Number.isFinite(pt)) continue;
+    // col1 が下限金額（"20,000,000"）。"100,000未満" 等は下限なし(-Infinity)。
+    let lowerBound = parseNumber(row[1]);
+    if (!Number.isFinite(lowerBound)) lowerBound = -Infinity;
+    list.push({ lowerBound, pt });
+  }
+  list.sort((a, b) => b.lowerBound - a.lowerBound);
+  // 範囲ラベルを付与（例: "20,000,000円以上" / "100,000円未満"）
+  list.forEach((t, i) => {
+    if (t.lowerBound === -Infinity) {
+      const lowestFinite = list[i - 1] ? list[i - 1].lowerBound : 0;
+      t.label = `${fmtYen(lowestFinite)}円未満`;
+    } else {
+      t.label = `${fmtYen(t.lowerBound)}円以上`;
+    }
+  });
+  return list;
+}
+
+/** パーセントを "120.00%" 形式に整形する。 */
+function fmtPct(n) {
+  return `${Number(n).toFixed(2)}%`;
+}
+
+/** 金額を3桁カンマ区切りに整形する。 */
+function fmtYen(n) {
+  return Number(n).toLocaleString('ja-JP');
+}
+
+/**
+ * 部署マスター: 部署コード → 部署名。
+ * @param {string[][]} dataRows
+ * @returns {Map<string,string>}
+ */
+function parseDepartments(dataRows) {
+  const map = new Map();
+  for (const row of dataRows) {
+    const code = normalizeHeader(row[1] || '');
+    const name = String(row[2] || '').trim();
+    if (code && name) map.set(code, name);
+  }
+  return map;
+}
+
+/** 行の末尾から最初に空でないセルを返す（Pt列が末尾にあるため）。 */
+function lastNonEmpty(row) {
+  for (let i = row.length - 1; i >= 0; i--) {
+    if (String(row[i]).trim() !== '') return row[i];
+  }
+  return '';
+}
+
+module.exports = { loadMasters };

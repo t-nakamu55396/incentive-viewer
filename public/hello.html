@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Local App</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 2.5rem 3rem;
+      border-radius: 16px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+      text-align: center;
+    }
+    h1 { margin-top: 0; }
+    button {
+      margin-top: 1rem;
+      padding: 0.6rem 1.4rem;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      background: #fff;
+      color: #764ba2;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { opacity: 0.9; }
+    #result { margin-top: 1.2rem; min-height: 1.5rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🚀 My Local App</h1>
+    <p>Node.js + Express で動くシンプルなWebアプリです。</p>
+    <button id="btn">サーバーに問い合わせる</button>
+    <div id="result"></div>
+  </div>
+
+  <script>
+    document.getElementById('btn').addEventListener('click', async () => {
+      const result = document.getElementById('result');
+      result.textContent = '読み込み中...';
+      try {
+        const res = await fetch('/api/hello');
+        const data = await res.json();
+        result.textContent = data.message;
+      } catch (e) {
+        result.textContent = 'エラーが発生しました: ' + e.message;
+      }
+    });
+  </script>
+</body>
+</html>
