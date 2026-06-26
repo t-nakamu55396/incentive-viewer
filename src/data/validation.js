@@ -56,14 +56,6 @@ function isNumericish(value) {
   return Number.isFinite(Number(cleaned));
 }
 
-/** エラー配列を上限付きで結合する（「…他N件」を付与）。 */
-function summarize(prefix, items) {
-  if (items.length === 0) return null;
-  const shown = items.slice(0, MAX_DETAIL).join('、');
-  const rest = items.length > MAX_DETAIL ? ` …他${items.length - MAX_DETAIL}件` : '';
-  return `${prefix}: ${shown}${rest}`;
-}
-
 /**
  * オブジェクト配列の先頭行から、正規化済みカラム名 → 実キー の対応表を作る。
  * @param {Array<Object>} records
@@ -87,18 +79,20 @@ function buildColumnIndex(records) {
  * オブジェクト配列に変換すれば、そのまま本関数で検査できる。
  *
  * @param {Array<Object>} records ヘッダーをキーに持つレコード配列
- * @param {{kind?:string}} [options]
+ * @param {{kind?:string, label?:string}} [options] label: エラー文に出すファイル名
  * @returns {{ok:boolean, errors:string[], warnings:string[]}}
  */
 function validateIncentiveData(records, options = {}) {
   const errors = [];
   const warnings = [];
+  const label = options.label || '抽出データ.csv';
 
   if (!Array.isArray(records) || records.length === 0) {
-    return { ok: false, errors: ['データが空です（ヘッダーのみ、または0行）。'], warnings };
+    return { ok: false, errors: [`${label}にデータがありません（ヘッダーのみ、または0行）。`], warnings };
   }
 
-  // --- レイアウトチェック（必須列の存在） ---
+  // --- 列チェック（必須列の存在） ---
+  // 不足列は「どの列名が足りないか」を1件ずつ明示する（例: 抽出データ.csvに『対象FLG』列が見つかりません）。
   const colIndex = buildColumnIndex(records);
   const missing = [];
   const resolved = {}; // 表示名 → 実キー
@@ -108,34 +102,48 @@ function validateIncentiveData(records, options = {}) {
     else resolved[col] = key;
   }
   if (missing.length) {
-    errors.push(`必須の列が見つかりません（レイアウト不一致）: ${missing.join('、')}`);
+    for (const col of missing) {
+      errors.push(`${label}に『${col}』列が見つかりません。`);
+    }
     // 列が無い場合、その列の値チェックは行えないので早期に返す
     return { ok: false, errors, warnings };
   }
 
-  // --- データ型チェック: 対象FLG（数値フラグ。「0（対象外）」等の注記付きは許容） ---
+  // --- 行データチェック ---
+  // 各行を精査し、不正値には「行番号」と「社員名（あれば）」を添えて
+  //   例: 3行目: 山田 太郎 さんの『合計』が数値ではありません（"-"）
+  // のような、原因と場所がひと目で分かる詳細メッセージを作る。
   const flgKey = resolved['対象FLG'];
-  const badFlg = [];
-  records.forEach((rec, i) => {
-    const v = rec[flgKey];
-    if (isBlank(v)) return; // 空欄は許容（対象外として扱われる）
-    // 先頭が数字であればフラグとして妥当（例: "1" / "0（対象外）"）
-    if (!/^\s*\d/.test(String(v))) badFlg.push(`${i + 2}行目="${String(v).trim()}"`);
-  });
-  const flgMsg = summarize('「対象FLG」に数値以外の不正な値があります', badFlg);
-  if (flgMsg) errors.push(flgMsg);
+  const nameKey = resolved['社員名'];
+  const rowErrors = [];
 
-  // --- データ型チェック: ポイント列が数値として計算可能か ---
-  for (const col of NUMERIC_EXTRACT_COLUMNS) {
-    const key = resolved[col];
-    const bad = [];
-    records.forEach((rec, i) => {
-      const v = rec[key];
-      if (isBlank(v)) return; // 空欄は 0 とみなされるため許容
-      if (!isNumericish(v)) bad.push(`${i + 2}行目="${String(v).trim()}"`);
-    });
-    const msg = summarize(`「${col}」に数値として計算できない値があります`, bad);
-    if (msg) errors.push(msg);
+  records.forEach((rec, i) => {
+    const rowNo = i + 2; // 1行目ヘッダー + 0始まりインデックスの補正
+    const name = nameKey ? String(rec[nameKey] == null ? '' : rec[nameKey]).trim() : '';
+    const who = name ? `${rowNo}行目: ${name} さんの` : `${rowNo}行目: `;
+
+    // 対象FLG（数値フラグ。先頭が数字なら妥当。「0（対象外）」等の注記付きも許容。空欄は対象外として許容）
+    const flg = rec[flgKey];
+    if (!isBlank(flg) && !/^\s*\d/.test(String(flg))) {
+      rowErrors.push(`${who}『対象FLG』が数値ではありません（"${String(flg).trim()}"）`);
+    }
+
+    // ポイント列（空欄は 0 とみなすため許容。文字など計算不能な値はエラー）
+    for (const col of NUMERIC_EXTRACT_COLUMNS) {
+      const v = rec[resolved[col]];
+      if (isBlank(v)) continue;
+      if (!isNumericish(v)) {
+        rowErrors.push(`${who}『${col}』が数値ではありません（"${String(v).trim()}"）`);
+      }
+    }
+  });
+
+  // アラートの肥大化を防ぐため表示は上限まで。超過分は件数で要約。
+  if (rowErrors.length) {
+    errors.push(...rowErrors.slice(0, MAX_DETAIL));
+    if (rowErrors.length > MAX_DETAIL) {
+      errors.push(`…ほか ${rowErrors.length - MAX_DETAIL} 件のデータ不備が見つかりました。`);
+    }
   }
 
   return { ok: errors.length === 0, errors, warnings };
@@ -145,14 +153,16 @@ function validateIncentiveData(records, options = {}) {
  * 基準pt.csv（縦積み二次元配列）のレイアウトチェック。
  * 必須の見出しトークンがすべて出現するかを検査する。
  * @param {string[][]} rows 生の二次元配列
+ * @param {{label?:string}} [options] label: エラー文に出すファイル名
  * @returns {{ok:boolean, errors:string[], warnings:string[]}}
  */
-function validateMasterLayout(rows) {
+function validateMasterLayout(rows, options = {}) {
   const errors = [];
   const warnings = [];
+  const label = options.label || '基準pt.csv';
 
   if (!Array.isArray(rows) || rows.length === 0) {
-    return { ok: false, errors: ['基準ptデータが空です。'], warnings };
+    return { ok: false, errors: [`${label}にデータがありません。`], warnings };
   }
 
   // 全セルを正規化して集合化し、必須トークンの有無を判定
@@ -165,8 +175,8 @@ function validateMasterLayout(rows) {
     }
   }
   const missing = REQUIRED_MASTER_TOKENS.filter((t) => !cells.has(normalizeHeader(t)));
-  if (missing.length) {
-    errors.push(`基準ptに必須の項目が見つかりません（レイアウト不一致）: ${missing.join('、')}`);
+  for (const t of missing) {
+    errors.push(`${label}に必須の項目『${t}』が見つかりません。`);
   }
 
   // 部署マスタ行が最低1件あるか（部署ＣＤ見出しの後段に GBxx/HCxx/KBxx 形式が出るか）

@@ -17,7 +17,7 @@ const UPLOAD_TARGETS = {
     path: DATA_CSV,
     validate(tmpPath) {
       const { records } = loadCsvObjects(tmpPath);
-      return validateIncentiveData(records, { kind: 'extract' });
+      return validateIncentiveData(records, { kind: 'extract', label: '抽出データ.csv' });
     },
   },
   master: {
@@ -25,7 +25,7 @@ const UPLOAD_TARGETS = {
     path: MASTER_CSV,
     validate(tmpPath) {
       const rows = loadCsvRows(tmpPath);
-      return validateMasterLayout(rows);
+      return validateMasterLayout(rows, { label: '基準pt.csv' });
     },
   },
 };
