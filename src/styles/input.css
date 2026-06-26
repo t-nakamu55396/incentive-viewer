@@ -59,9 +59,48 @@
     @apply inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold leading-none;
   }
 
-  /* ===== コンパクトなタブ型インデックス ===== */
+  /* ===== ホバーで展開する縦型サイドメニュー ===== */
   .nav-icon {
     @apply h-5 w-5 shrink-0;
+  }
+
+  /* 会社ロゴ枠：横長PNGを overflow-hidden で左寄せ表示。
+     サイドメニューが最小幅のときは左端のアイコン（黒猫の楕円）だけが見え、
+     展開（hover/focus）でメニュー幅が伸びると社名テキストまで滑らかに現れる。
+     枠は aside の内側（px-3 の内側）いっぱいを使い、ロゴの見切れを防ぐ。 */
+  .logo-block {
+    @apply flex h-10 w-full min-w-0 items-center overflow-hidden rounded-xl transition-colors duration-300 hover:bg-white/5;
+  }
+  /* 最小時: アイコン（猫＋楕円, 画像左端〜約24%）が枠内に収まるよう max-w を制限。
+     object-cover + object-left で歪みなく左側だけを表示。shrink-0 で flex 計算による縮みも防止。 */
+  .logo-img {
+    @apply h-9 w-auto max-w-[3.25rem] shrink-0 select-none object-left object-cover;
+    /* 黄色の楕円＋白い社名を引き立てる柔らかなゴールドの発光 */
+    filter: drop-shadow(0 0 10px rgba(245, 197, 24, 0.35));
+    pointer-events: none;
+  }
+  /* 展開時: max-w 制限を解除してフルサイズのロゴ（社名込み）を表示 */
+  .group:hover .logo-img,
+  .group:focus-within .logo-img {
+    @apply max-w-none;
+  }
+
+  /* タブ：アイコン＋ラベルの横並び。最小時はメニュー幅でラベルがクリップされ、
+     アイコンのみが見える。展開時に nav-label がフェードインする。 */
+  .index-tab {
+    @apply flex w-full items-center gap-3 rounded-xl border border-white/10 bg-ink-800/60 px-3 py-2.5 text-sm font-bold text-slate-300 shadow-card backdrop-blur transition-all duration-300 ease-out hover:border-gold/30 hover:bg-ink-700/90 hover:text-white;
+  }
+  /* タブのラベル：最小時は隠れ、メニュー展開時に滑らかに表示 */
+  .nav-label {
+    @apply -translate-x-1 whitespace-nowrap leading-tight opacity-0 transition-all duration-300 ease-out;
+  }
+  .group:hover .nav-label,
+  .group:focus-within .nav-label {
+    @apply translate-x-0 opacity-100;
+  }
+  /* アクティブ: コーポレートカラー（ゴールド）で発光 */
+  .index-tab-active {
+    @apply border-gold/40 bg-grad-gold text-ink-900 shadow-glow hover:bg-grad-gold hover:text-ink-900;
   }
   /* PNGアイコン（猫の手など暗色シルエット）はタブ状態に合わせて色を反転調整 */
   .index-tab img.nav-icon {
@@ -70,13 +109,5 @@
   }
   .index-tab-active img.nav-icon {
     filter: invert(0%);
-  }
-  /* 左端に貼り付く小さな切替タブ（右肩だけ角丸）。ホバーで右へせり出す。 */
-  .index-tab {
-    @apply flex w-16 flex-col items-center gap-1 rounded-r-xl border border-l-0 border-white/10 bg-ink-800/80 px-2 py-3 text-center text-[10px] font-bold text-slate-300 shadow-card backdrop-blur transition-all duration-300 ease-out hover:translate-x-1 hover:bg-ink-700/90 hover:text-white;
-  }
-  /* アクティブ: ゴールドで光り、少しせり出した状態を維持 */
-  .index-tab-active {
-    @apply translate-x-1 bg-grad-gold text-ink-900 shadow-glow hover:bg-grad-gold hover:text-ink-900;
   }
 }

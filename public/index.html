@@ -83,29 +83,38 @@
     </style>
   </head>
   <body class="min-h-screen bg-grad-app bg-ink-900 font-sans text-slate-100 antialiased">
-    <!-- ===== コンパクトなタブ型インデックス（左端に貼り付く切替タブ） ===== -->
-    <nav id="side-index" class="fixed left-0 top-1/2 z-30 flex -translate-y-1/2 flex-col gap-2">
-      <button type="button" class="index-tab index-tab-active" data-view="ranking">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="nav-icon">
-          <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 4H4v2a3 3 0 0 0 3 3M17 4h3v2a3 3 0 0 1-3 3" />
-        </svg>
-        <span class="leading-tight">ランキング</span>
-      </button>
-      <button type="button" class="index-tab" data-view="departments">
-        <img src="/img/cat-paw.png" alt="部署集計" class="nav-icon" />
-        <span class="leading-tight">部署集計</span>
-      </button>
-      <button type="button" class="index-tab" data-view="admin">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="nav-icon">
-          <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-        </svg>
-        <span class="leading-tight">管理</span>
-      </button>
-    </nav>
+    <!-- ===== ホバーで展開する縦型サイドメニュー（最小時はロゴ＆アイコンのみ） ===== -->
+    <aside id="side-index" class="group fixed left-0 top-0 z-30 flex h-screen w-[4.75rem] flex-col overflow-hidden border-r border-white/10 bg-ink-800/85 px-3 py-4 shadow-card backdrop-blur transition-[width] duration-300 ease-out hover:w-64 focus-within:w-64">
+      <!-- 会社ロゴ：最小時は左端のアイコン（黒猫の楕円）だけ、展開時に社名まで滑らかに出現 -->
+      <a href="/" class="logo-block" aria-label="YSD 開発インセンティブ ランキング">
+        <img src="/img/YSD_B_カラー_白.png" alt="YSD" class="logo-img" />
+      </a>
+
+      <div class="my-3 h-px w-full bg-gradient-to-r from-gold/40 via-white/15 to-transparent"></div>
+
+      <nav class="flex flex-col gap-2">
+        <button type="button" class="index-tab index-tab-active" data-view="ranking">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="nav-icon">
+            <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 4H4v2a3 3 0 0 0 3 3M17 4h3v2a3 3 0 0 1-3 3" />
+          </svg>
+          <span class="nav-label">ランキング</span>
+        </button>
+        <button type="button" class="index-tab" data-view="departments">
+          <img src="/img/cat-paw.png" alt="部署集計" class="nav-icon" />
+          <span class="nav-label">部署集計</span>
+        </button>
+        <button type="button" class="index-tab" data-view="admin">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="nav-icon">
+            <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span class="nav-label">管理</span>
+        </button>
+      </nav>
+    </aside>
 
     <!-- ===== メインコンテンツ（全幅） ===== -->
-    <div class="flex min-h-screen flex-col pl-16 sm:pl-20">
+    <div class="flex min-h-screen flex-col pl-[5.5rem] sm:pl-24">
       <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:py-12">
         <!-- ヘッダー（中央ヒーロー） -->
         <header class="mb-10 text-center">
