@@ -12,8 +12,9 @@ const { buildDepartmentSummary } = require('./scoring/departmentSummary');
  */
 
 const DOCS_DIR = path.join(__dirname, '..', 'docs');
+const DATA_DIR = path.join(__dirname, '..', 'data');
 const DATA_CSV = path.join(DOCS_DIR, 'インセンティブ_データサンプル - 抽出データ.csv');
-const MASTER_CSV = path.join(DOCS_DIR, 'インセンティブ_データサンプル - 基準pt.csv');
+const MASTER_CSV = path.join(DATA_DIR, '基準pt.csv');
 
 let cache = null;
 
@@ -38,4 +39,4 @@ function getRanking() {
   return cache;
 }
 
-module.exports = { getRanking, reload };
+module.exports = { getRanking, reload, DATA_CSV, MASTER_CSV };

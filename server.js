@@ -6,8 +6,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 
-// JSONボディのパース
-app.use(express.json());
+// JSONボディのパース（CSVアップロードはbase64で送るため上限を引き上げる）
+app.use(express.json({ limit: '25mb' }));
 
 // 静的ファイル配信 (public ディレクトリ)
 app.use(express.static(path.join(__dirname, 'public')));

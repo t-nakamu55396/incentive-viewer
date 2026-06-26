@@ -1,9 +1,34 @@
 'use strict';
 
+const fs = require('fs');
 const express = require('express');
-const { getRanking, reload } = require('../src/rankingService');
+const { getRanking, reload, DATA_CSV, MASTER_CSV } = require('../src/rankingService');
+const { loadCsvObjects, loadCsvRows } = require('../src/data/csvLoader');
+const { validateIncentiveData, validateMasterLayout } = require('../src/data/validation');
 
 const router = express.Router();
+
+// アップロード対象の定義（種別 → 保存先パス・表示名・バリデータ）
+// validate は「読込済みデータ配列」を検査する共通関数に委譲する。
+// 一時ファイル経由で読むことで、既存ローダーの文字コード判定をそのまま再利用する。
+const UPLOAD_TARGETS = {
+  extract: {
+    label: '抽出データ.csv',
+    path: DATA_CSV,
+    validate(tmpPath) {
+      const { records } = loadCsvObjects(tmpPath);
+      return validateIncentiveData(records, { kind: 'extract' });
+    },
+  },
+  master: {
+    label: '基準pt.csv',
+    path: MASTER_CSV,
+    validate(tmpPath) {
+      const rows = loadCsvRows(tmpPath);
+      return validateMasterLayout(rows);
+    },
+  },
+};
 
 /** ランキング取得: 合計降順・順位付きの社員配列を返す。 */
 router.get('/ranking', (req, res) => {
@@ -39,6 +64,69 @@ router.get('/summary', (req, res) => {
   } catch (err) {
     console.error('サマリー生成エラー:', err);
     res.status(500).json({ error: 'サマリーの生成に失敗しました', detail: err.message });
+  }
+});
+
+/**
+ * CSVアップロード（管理画面）。
+ * ボディ: { kind: 'extract'|'master', filename?: string, base64: string }
+ * 流れ: 一時ファイルへ保存 → 共通バリデータで検査 →
+ *   OK: 既存CSVを上書き＆再集計 / NG: エラー内容を返し既存ファイルは変更しない。
+ */
+router.post('/admin/upload', (req, res) => {
+  const { kind, base64, filename } = req.body || {};
+  const target = UPLOAD_TARGETS[kind];
+  if (!target) {
+    return res.status(400).json({ ok: false, errors: ['アップロード種別(kind)が不正です。'] });
+  }
+  if (typeof base64 !== 'string' || base64.length === 0) {
+    return res.status(400).json({ ok: false, errors: ['ファイルデータが空です。'] });
+  }
+
+  const tmpPath = `${target.path}.upload.tmp`;
+  try {
+    // 1) 受信データを一時ファイルへ（元のバイト列＝文字コードを保持）
+    const buffer = Buffer.from(base64, 'base64');
+    fs.writeFileSync(tmpPath, buffer);
+
+    // 2) データチェック（レイアウト・データ型）
+    let result;
+    try {
+      result = target.validate(tmpPath);
+    } catch (e) {
+      result = { ok: false, errors: [`ファイルを解析できませんでした: ${e.message}`], warnings: [] };
+    }
+
+    if (!result.ok) {
+      fs.unlinkSync(tmpPath);
+      return res.status(422).json({
+        ok: false,
+        kind,
+        label: target.label,
+        errors: result.errors,
+        warnings: result.warnings || [],
+      });
+    }
+
+    // 3) 検査OK → 既存CSVを上書き（一時ファイルをリネーム）
+    fs.renameSync(tmpPath, target.path);
+
+    // 4) 再集計してキャッシュ更新
+    const data = reload();
+    return res.json({
+      ok: true,
+      kind,
+      label: target.label,
+      filename: filename || null,
+      warnings: result.warnings || [],
+      totalEmployees: data.totalEmployees,
+      generatedAt: data.generatedAt,
+    });
+  } catch (err) {
+    // 失敗時は一時ファイルを掃除（既存CSVは無傷）
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) { /* noop */ }
+    console.error('アップロードエラー:', err);
+    return res.status(500).json({ ok: false, errors: [`サーバーエラー: ${err.message}`] });
   }
 });
 

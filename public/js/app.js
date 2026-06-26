@@ -45,6 +45,7 @@ document.addEventListener('DOMContentLoaded', init);
 async function init() {
   initTooltip();
   initSidebar();
+  initAdmin();
   try {
     const res = await fetch('/api/ranking');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -74,9 +75,12 @@ function initSidebar() {
   });
 }
 
+// 切替可能なビュー（data-view → 要素ID）
+const VIEW_IDS = { ranking: 'view-ranking', departments: 'view-departments', admin: 'view-admin' };
+
 /** メインコンテンツのビューを切り替える（フェード/スライドイン付き）。 */
 function switchView(view) {
-  const target = document.getElementById(view === 'departments' ? 'view-departments' : 'view-ranking');
+  const target = document.getElementById(VIEW_IDS[view] || 'view-ranking');
   if (!target) return;
   document.querySelectorAll('.view').forEach((el) => {
     if (el !== target) el.classList.add('hidden');
@@ -411,6 +415,155 @@ function countUp(el, target) {
     if (t < 1) requestAnimationFrame(step);
   }
   requestAnimationFrame(step);
+}
+
+// ===== 管理画面（CSVアップロード） =====
+
+/** ドラッグ＆ドロップ／ファイル選択を各ドロップゾーンに紐付ける。 */
+function initAdmin() {
+  document.querySelectorAll('.dropzone').forEach((zone) => {
+    const input = zone.querySelector('.dz-input');
+    const kind = zone.dataset.kind;
+
+    // クリック／キーボードでファイル選択ダイアログを開く
+    zone.addEventListener('click', () => input.click());
+    zone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        input.click();
+      }
+    });
+    input.addEventListener('change', () => {
+      if (input.files && input.files[0]) handleUpload(kind, zone, input.files[0]);
+      input.value = ''; // 同じファイルを連続選択しても change が発火するように
+    });
+
+    // ドラッグ＆ドロップ
+    ['dragenter', 'dragover'].forEach((ev) =>
+      zone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.classList.add('dz-dragover');
+      })
+    );
+    ['dragleave', 'dragend'].forEach((ev) =>
+      zone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.classList.remove('dz-dragover');
+      })
+    );
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      zone.classList.remove('dz-dragover');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handleUpload(kind, zone, file);
+    });
+  });
+}
+
+/** ファイルをbase64化してサーバーに送信し、結果アラートを描画する。 */
+async function handleUpload(kind, zone, file) {
+  const alertBox = document.querySelector(`.dz-alert[data-kind="${kind}"]`);
+  const fileLabel = zone.querySelector('.dz-file');
+
+  if (!/\.csv$/i.test(file.name)) {
+    showAlert(alertBox, 'error', '<b>CSVファイルを選択してください。</b>', [`選択されたファイル: ${escapeHtml(file.name)}`]);
+    return;
+  }
+
+  fileLabel.hidden = false;
+  fileLabel.textContent = `📄 ${file.name}`;
+  zone.classList.add('dz-busy');
+  showAlert(alertBox, 'warn', `<b>${escapeHtml(file.name)}</b> をチェック中…`);
+
+  try {
+    const base64 = await fileToBase64(file);
+    const res = await fetch('/api/admin/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind, filename: file.name, base64 }),
+    });
+
+    // ルート未反映（404）や非JSON応答を先に検知し、原因が分かるメッセージを出す。
+    // 例: サーバーを再起動していないと /api/admin/upload が 404（HTML）を返し、
+    //     そのまま res.json() するとパース例外になり原因が分かりにくい。
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+      if (res.status === 404) {
+        showAlert(alertBox, 'error', '<b>アップロード機能がサーバーに反映されていません。</b>', [
+          'サーバーを再起動してください（npm start もしくは npm run dev）。',
+          `応答: HTTP ${res.status}`,
+        ]);
+      } else {
+        showAlert(alertBox, 'error', '<b>サーバーから予期しない応答が返りました。</b>', [
+          `HTTP ${res.status}`,
+        ]);
+      }
+      return;
+    }
+
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      showAlert(
+        alertBox,
+        'error',
+        `<b>${escapeHtml(data.label || file.name)} のチェックでエラーが見つかりました。</b>ファイルは更新されていません。`,
+        data.errors || ['不明なエラーが発生しました。']
+      );
+      return;
+    }
+
+    // 成功: 警告があれば併記しつつ、成功メッセージを表示
+    const extra = [`対象社員数: ${data.totalEmployees} 名`];
+    if (data.warnings && data.warnings.length) extra.push(...data.warnings.map((w) => `⚠️ ${w}`));
+    showAlert(alertBox, 'success', `<b>${escapeHtml(data.label)} を更新しました。</b>ランキングを再集計しました。`, extra);
+
+    // ランキング／部署集計を最新化（画面を開き直さなくても反映）
+    await refreshData();
+  } catch (err) {
+    showAlert(alertBox, 'error', '<b>アップロードに失敗しました。</b>', [escapeHtml(err.message)]);
+  } finally {
+    zone.classList.remove('dz-busy');
+  }
+}
+
+/** Fileをbase64文字列（データ部のみ）に変換する。 */
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result);
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('ファイルの読み込みに失敗しました'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/** 結果アラートを描画する。type: 'error' | 'success' | 'warn'。 */
+function showAlert(box, type, headlineHtml, items = []) {
+  if (!box) return;
+  box.hidden = false;
+  box.className = `dz-alert dz-${type === 'success' ? 'success' : type === 'warn' ? 'warn' : 'error'}`;
+  const list = items.length
+    ? `<ul>${items.map((t) => `<li>${typeof t === 'string' && t.startsWith('<') ? t : escapeHtml(t)}</li>`).join('')}</ul>`
+    : '';
+  box.innerHTML = `<div>${headlineHtml}</div>${list}`;
+}
+
+/** ランキングデータを再取得して画面を更新する。 */
+async function refreshData() {
+  try {
+    const res = await fetch('/api/ranking');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    render(await res.json());
+  } catch (err) {
+    console.error('再取得に失敗:', err);
+  }
 }
 
 function escapeHtml(str) {
