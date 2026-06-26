@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    # ホスト8080 → コンテナ3000。ローカルの npm start (3000) と同時起動しても競合しない。
+    # ブラウザからは http://localhost:8080 でアクセス。
+    ports:
+      - "8080:3000"
+    # ★CSV永続化: ホストの ./data とコンテナの /app/data を同期。
+    #   管理画面から更新されたCSVはホスト側に残り、コンテナを削除しても消えない。
+    volumes:
+      - ./data:/app/data
+    environment:
+      - PORT=3000
+      - HOST=0.0.0.0
+      - DATA_DIR=/app/data
+    restart: unless-stopped

@@ -11,9 +11,9 @@ const { buildDepartmentSummary } = require('./scoring/departmentSummary');
  * 起動時にCSVを読み込み・集計し、結果をメモリにキャッシュする（ローカルアプリ前提）。
  */
 
-const DOCS_DIR = path.join(__dirname, '..', 'docs');
-const DATA_DIR = path.join(__dirname, '..', 'data');
-const DATA_CSV = path.join(DOCS_DIR, 'インセンティブ_データサンプル - 抽出データ.csv');
+// CSVは data/ に集約。DATA_DIR は環境変数で上書き可能（Dockerのボリュームマウント先と揃える）。
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+const DATA_CSV = path.join(DATA_DIR, '抽出データ.csv');
 const MASTER_CSV = path.join(DATA_DIR, '基準pt.csv');
 
 let cache = null;
