@@ -2,9 +2,14 @@
 
 const fs = require('fs');
 const express = require('express');
-const { getRanking, reload, DATA_CSV, MASTER_CSV } = require('../src/rankingService');
+const { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV } = require('../src/rankingService');
 const { loadCsvObjects, loadCsvRows } = require('../src/data/csvLoader');
-const { validateIncentiveData, validateMasterLayout } = require('../src/data/validation');
+const {
+  validateIncentiveData,
+  validateMasterLayout,
+  validateShuukeiLayout,
+} = require('../src/data/validation');
+const { getDisplayConfig } = require('../src/config');
 
 const router = express.Router();
 
@@ -20,6 +25,14 @@ const UPLOAD_TARGETS = {
       return validateIncentiveData(records, { kind: 'extract', label: '抽出データ.csv' });
     },
   },
+  shuukei: {
+    label: '集計.csv',
+    path: SHUUKEI_CSV,
+    validate(tmpPath) {
+      const rows = loadCsvRows(tmpPath);
+      return validateShuukeiLayout(rows, { label: '集計.csv' });
+    },
+  },
   master: {
     label: '基準pt.csv',
     path: MASTER_CSV,
@@ -29,6 +42,11 @@ const UPLOAD_TARGETS = {
     },
   },
 };
+
+/** 表示設定（タイトル・集計期間）を返す。 */
+router.get('/config', (req, res) => {
+  res.json(getDisplayConfig());
+});
 
 /** ランキング取得: 合計降順・順位付きの社員配列を返す。 */
 router.get('/ranking', (req, res) => {

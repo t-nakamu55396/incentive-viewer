@@ -5,7 +5,11 @@
  *
  * 既に集計・順位付け・賞判定済みの ranking 配列（buildRanking の戻り値）を
  * 部署単位に group-by して、ダッシュボード表示用のサマリーを生成する。
- * ranking には「対象FLG=1」の社員のみが含まれるため、ここでの集計対象も対象者のみ。
+ * ranking にはインセンティブ対象外（不備）社員も含まれるが、対象人数・賞内訳・
+ * 総ポイントの集計はインセンティブ対象者（不備でない社員）のみを数える。
+ *
+ * 並び順は基準pt.csv の部署マスタに登録された部署コードの順番に固定する
+ * （GB20 ⇒ HC10 ⇒ HC60 ⇒ HC70 ⇒ KB10 …）。マスタに無い部署は末尾にCD昇順で並べる。
  */
 
 /** 賞キー（aggregate.awardForRank と整合）。表示順もこの順。 */
@@ -52,6 +56,8 @@ function buildDepartmentSummary(ranking, masters) {
   for (const row of ranking) {
     const code = String(row.部署CD || '').trim();
     if (!code) continue;
+    // インセンティブ対象外（不備）社員は対象人数・賞内訳・総ポイントに数えない。
+    if (row.不備) continue;
     let dept = byDept.get(code);
     if (!dept) {
       // マスタに無い部署CD: 部署名はランキング側の値、無ければCDをフォールバック
@@ -70,7 +76,8 @@ function buildDepartmentSummary(ranking, masters) {
     dept.総ポイント += Number(row.合計) || 0;
   }
 
-  const total = ranking.length;
+  // 対象比率の母数はインセンティブ対象者（不備でない社員）の総数。
+  const total = ranking.reduce((n, row) => n + (row.不備 ? 0 : 1), 0);
   const list = [];
   for (const dept of byDept.values()) {
     list.push({
@@ -80,10 +87,15 @@ function buildDepartmentSummary(ranking, masters) {
     });
   }
 
-  // 総ポイント降順（同点は対象人数降順 → さらに部署CD昇順で安定化）
+  // 並び順は基準pt.csv の部署マスタの登録順に固定する。
+  // マスタ定義済みの部署はその登録順（Map の挿入順）、未定義の部署は末尾にCD昇順。
+  const orderIndex = new Map();
+  let idx = 0;
+  for (const code of deptMap.keys()) orderIndex.set(code, idx++);
   list.sort((a, b) => {
-    if (b.総ポイント !== a.総ポイント) return b.総ポイント - a.総ポイント;
-    if (b.対象人数 !== a.対象人数) return b.対象人数 - a.対象人数;
+    const ai = orderIndex.has(a.部署CD) ? orderIndex.get(a.部署CD) : Number.MAX_SAFE_INTEGER;
+    const bi = orderIndex.has(b.部署CD) ? orderIndex.get(b.部署CD) : Number.MAX_SAFE_INTEGER;
+    if (ai !== bi) return ai - bi;
     return a.部署CD.localeCompare(b.部署CD);
   });
 

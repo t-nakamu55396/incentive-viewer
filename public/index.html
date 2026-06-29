@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="ja" class="dark">
+<html lang="ja">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>開発インセンティブ ランキング</title>
     <link rel="stylesheet" href="/css/tailwind.css" />
-    <!-- 管理画面（ドラッグ＆ドロップ）専用スタイル。Tailwindビルドに依存せず確実に適用させる。 -->
+    <!-- 管理画面（ドラッグ＆ドロップ）専用スタイル。Tailwindビルドに依存せず確実に適用させる。
+         ライトモード基調に合わせた配色。 -->
     <style>
       .dropzone {
         position: relative;
@@ -18,40 +19,40 @@
         text-align: center;
         cursor: pointer;
         border-radius: 1rem;
-        border: 2px dashed rgba(245, 197, 24, 0.35);
+        border: 2px dashed rgba(184, 134, 11, 0.4);
         background:
-          radial-gradient(120% 120% at 50% 0%, rgba(245, 197, 24, 0.08), transparent 60%),
-          rgba(27, 35, 51, 0.45);
+          radial-gradient(120% 120% at 50% 0%, rgba(245, 197, 24, 0.1), transparent 60%),
+          rgba(248, 250, 252, 0.9);
         transition: border-color 0.25s ease, background 0.25s ease, transform 0.15s ease, box-shadow 0.25s ease;
       }
       .dropzone:hover,
       .dropzone:focus-visible {
-        border-color: rgba(245, 197, 24, 0.8);
+        border-color: rgba(184, 134, 11, 0.85);
         background:
-          radial-gradient(120% 120% at 50% 0%, rgba(245, 197, 24, 0.16), transparent 60%),
-          rgba(39, 51, 73, 0.6);
+          radial-gradient(120% 120% at 50% 0%, rgba(245, 197, 24, 0.2), transparent 60%),
+          rgba(255, 255, 255, 1);
         outline: none;
         transform: translateY(-2px);
-        box-shadow: 0 0 28px -8px rgba(245, 197, 24, 0.5);
+        box-shadow: 0 10px 28px -10px rgba(184, 134, 11, 0.45);
       }
       .dropzone.dz-dragover {
-        border-color: #f5c518;
+        border-color: #b8860b;
         border-style: solid;
         background:
-          radial-gradient(120% 120% at 50% 0%, rgba(245, 197, 24, 0.28), transparent 65%),
-          rgba(39, 51, 73, 0.75);
+          radial-gradient(120% 120% at 50% 0%, rgba(245, 197, 24, 0.3), transparent 65%),
+          rgba(255, 251, 235, 1);
         transform: scale(1.015);
-        box-shadow: 0 0 40px -6px rgba(245, 197, 24, 0.65);
+        box-shadow: 0 14px 40px -8px rgba(184, 134, 11, 0.5);
       }
       .dropzone.dz-busy { pointer-events: none; opacity: 0.6; }
-      .dz-icon { font-size: 2rem; line-height: 1; filter: drop-shadow(0 2px 10px rgba(245, 197, 24, 0.4)); }
-      .dz-title { font-weight: 700; color: #f1f5f9; }
-      .dz-sub { font-size: 0.75rem; color: #94a3b8; }
+      .dz-icon { font-size: 2rem; line-height: 1; filter: drop-shadow(0 2px 10px rgba(245, 197, 24, 0.45)); }
+      .dz-title { font-weight: 700; color: #1e293b; }
+      .dz-sub { font-size: 0.75rem; color: #64748b; }
       .dz-file {
         margin-top: 0.5rem;
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 0.75rem;
-        color: #f5c518;
+        color: #b8860b;
         word-break: break-all;
       }
       .dz-alert {
@@ -63,35 +64,28 @@
         animation: fade-in-up 0.4s ease-out both;
       }
       .dz-alert.dz-error {
-        border: 1px solid rgba(248, 113, 113, 0.5);
-        background: rgba(127, 29, 29, 0.35);
-        color: #fecaca;
+        border: 1px solid rgba(239, 68, 68, 0.45);
+        background: rgba(254, 226, 226, 0.85);
+        color: #991b1b;
       }
       .dz-alert.dz-success {
-        border: 1px solid rgba(52, 211, 153, 0.5);
-        background: rgba(6, 78, 59, 0.35);
-        color: #bbf7d0;
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        background: rgba(209, 250, 229, 0.85);
+        color: #065f46;
       }
       .dz-alert.dz-warn {
-        border: 1px solid rgba(245, 197, 24, 0.5);
-        background: rgba(120, 80, 6, 0.3);
-        color: #fde68a;
+        border: 1px solid rgba(217, 119, 6, 0.45);
+        background: rgba(254, 243, 199, 0.85);
+        color: #92400e;
       }
       .dz-alert b { font-weight: 700; }
       .dz-alert ul { margin: 0.4rem 0 0; padding-left: 1.1rem; list-style: disc; }
       .dz-alert li { margin-top: 0.2rem; }
     </style>
   </head>
-  <body class="min-h-screen bg-grad-app bg-ink-900 font-sans text-slate-100 antialiased">
-    <!-- ===== ホバーで展開する縦型サイドメニュー（最小時はロゴ＆アイコンのみ） ===== -->
-    <aside id="side-index" class="group fixed left-0 top-0 z-30 flex h-screen w-[4.75rem] flex-col overflow-hidden border-r border-white/10 bg-ink-800/85 px-3 py-4 shadow-card backdrop-blur transition-[width] duration-300 ease-out hover:w-64 focus-within:w-64">
-      <!-- 会社ロゴ：最小時は左端のアイコン（黒猫の楕円）だけ、展開時に社名まで滑らかに出現 -->
-      <a href="/" class="logo-block" aria-label="YSD 開発インセンティブ ランキング">
-        <img src="/img/YSD_B_カラー_白.png" alt="YSD" class="logo-img" />
-      </a>
-
-      <div class="my-3 h-px w-full bg-gradient-to-r from-gold/40 via-white/15 to-transparent"></div>
-
+  <body class="min-h-screen bg-grad-app bg-slate-100 font-sans text-slate-800 antialiased">
+    <!-- ===== ホバーで展開する縦型サイドメニュー（ダークレールのまま維持） ===== -->
+    <aside id="side-index" class="group fixed left-0 top-0 z-30 flex h-screen w-[4.75rem] flex-col overflow-hidden border-r border-white/10 bg-ink-800/95 px-3 py-4 shadow-card backdrop-blur transition-[width] duration-300 ease-out hover:w-64 focus-within:w-64">
       <nav class="flex flex-col gap-2">
         <button type="button" class="index-tab index-tab-active" data-view="ranking">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="nav-icon">
@@ -102,6 +96,14 @@
         <button type="button" class="index-tab" data-view="departments">
           <img src="/img/cat-paw.png" alt="部署集計" class="nav-icon" />
           <span class="nav-label">部署集計</span>
+        </button>
+        <button type="button" class="index-tab" data-view="rules">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="nav-icon">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            <path d="M9 7h7M9 11h7" />
+          </svg>
+          <span class="nav-label">ルール</span>
         </button>
         <button type="button" class="index-tab" data-view="admin">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="nav-icon">
@@ -115,77 +117,92 @@
 
     <!-- ===== メインコンテンツ（全幅） ===== -->
     <div class="flex min-h-screen flex-col pl-[5.5rem] sm:pl-24">
-      <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:py-12">
+      <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:py-12">
         <!-- ヘッダー（中央ヒーロー） -->
         <header class="mb-10 text-center">
-          <p class="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold">Incentive Award</p>
-          <h1 class="bg-grad-gold medal-text text-4xl font-extrabold tracking-tight sm:text-5xl">
+          <p class="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold-dark">Incentive Award</p>
+          <h1 id="page-title" class="bg-grad-gold medal-text text-4xl font-extrabold tracking-tight sm:text-5xl">
             開発インセンティブ ランキング
           </h1>
-          <p id="meta" class="mt-3 text-sm text-slate-400">読み込み中…</p>
+          <p id="meta" class="mt-3 text-sm text-slate-500">読み込み中…</p>
         </header>
 
         <!-- ===== ビュー1: 社員ランキング ===== -->
         <div id="view-ranking" class="view">
-          <!-- 表彰台（トップ3） -->
-          <section id="podium" class="mb-12 grid grid-cols-1 gap-5 sm:grid-cols-3 sm:items-end"></section>
+          <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <!-- 左: 表彰台＋全ランキング -->
+            <div class="min-w-0">
+              <!-- 表彰台（トップ3） -->
+              <section id="podium" class="mb-12 grid grid-cols-1 gap-5 sm:grid-cols-3 sm:items-end"></section>
 
-          <!-- ランキング表（全順位） -->
-          <section class="glass-card overflow-hidden">
-            <div class="border-b border-white/10 px-6 py-4">
-              <h2 class="text-lg font-bold text-slate-100">全ランキング</h2>
-              <p class="text-xs text-slate-400">
-                合計 = 品質(Avr) + 生産性(Ave) + 収益力(Add, 上限70) + 上長加点
-              </p>
+              <!-- ランキング表（全順位） -->
+              <section class="glass-card overflow-hidden">
+                <div class="border-b border-slate-200 px-6 py-4">
+                  <h2 class="text-lg font-bold text-slate-900">全ランキング</h2>
+                  <p class="text-xs text-slate-500">
+                    評価ポイント合計 = 品質(Avr) + 生産性(Ave) + 収益力(Add, 上限70) + 上長加点
+                  </p>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full min-w-[760px] text-left text-sm">
+                    <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th class="px-4 py-3">順位</th>
+                        <th class="px-4 py-3">部署</th>
+                        <th class="px-4 py-3">社員番号</th>
+                        <th class="px-4 py-3">社員名</th>
+                        <th class="px-4 py-3">賞</th>
+                        <th class="px-4 py-3">スキルポジション</th>
+                        <th class="px-4 py-3 text-right">品質</th>
+                        <th class="px-4 py-3 text-right">生産性</th>
+                        <th class="px-4 py-3 text-right">収益力</th>
+                        <th class="px-4 py-3 text-right">上長加点</th>
+                        <th class="px-4 py-3 text-right">評価ポイント合計</th>
+                      </tr>
+                    </thead>
+                    <tbody id="ranking-body" class="divide-y divide-slate-200"></tbody>
+                  </table>
+                </div>
+              </section>
             </div>
-            <div class="overflow-x-auto">
-              <table class="w-full min-w-[760px] text-left text-sm">
-                <thead class="bg-ink-700/60 text-xs uppercase tracking-wider text-slate-400">
-                  <tr>
-                    <th class="px-4 py-3">順位</th>
-                    <th class="px-4 py-3">部署</th>
-                    <th class="px-4 py-3">社員番号</th>
-                    <th class="px-4 py-3">社員名</th>
-                    <th class="px-4 py-3">賞</th>
-                    <th class="px-4 py-3">スキルポジション</th>
-                    <th class="px-4 py-3 text-right">品質</th>
-                    <th class="px-4 py-3 text-right">生産性</th>
-                    <th class="px-4 py-3 text-right">収益力</th>
-                    <th class="px-4 py-3 text-right">上長加点</th>
-                    <th class="px-4 py-3 text-right">合計</th>
-                  </tr>
-                </thead>
-                <tbody id="ranking-body" class="divide-y divide-white/5"></tbody>
-              </table>
-            </div>
-          </section>
+
+            <!-- 右: 評価基準の常時固定表示（品質の基準・収益力の基準） -->
+            <aside class="xl:sticky xl:top-6 xl:self-start">
+              <div id="criteria-panel" class="space-y-5"></div>
+            </aside>
+          </div>
         </div>
 
         <!-- ===== ビュー2: 部署別ダッシュボード ===== -->
         <div id="view-departments" class="view hidden">
           <div class="mb-6">
-            <h2 class="text-lg font-bold text-slate-100">部署別集計</h2>
-            <p class="text-xs text-slate-400">
-              インセンティブ対象者（対象FLG=1）を部署単位で集計。総獲得ポイントの高い順。
+            <h2 class="text-lg font-bold text-slate-900">部署別集計</h2>
+            <p class="text-xs text-slate-500">
+              インセンティブ対象者（対象FLG=1）を部署単位で集計。並び順は基準pt.csvの部署コード順。
             </p>
           </div>
           <div id="dept-grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"></div>
         </div>
 
-        <!-- ===== ビュー3: 管理（CSVアップロード） ===== -->
+        <!-- ===== ビュー3: インセンティブルールについて ===== -->
+        <div id="view-rules" class="view hidden">
+          <div id="rules-content" class="mx-auto max-w-4xl"></div>
+        </div>
+
+        <!-- ===== ビュー4: 管理（CSVアップロード） ===== -->
         <div id="view-admin" class="view hidden">
           <div class="mb-6">
-            <h2 class="text-lg font-bold text-slate-100">データ管理</h2>
-            <p class="text-xs text-slate-400">
+            <h2 class="text-lg font-bold text-slate-900">データ管理</h2>
+            <p class="text-xs text-slate-500">
               CSVを差し替えるとレイアウト・データ型チェックの後、サーバー上のファイルを上書きし即時に再集計します。
             </p>
           </div>
 
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <!-- 抽出データ -->
+            <!-- 抽出データ（更新頻度: 高） -->
             <section class="glass-card p-6">
-              <h3 class="text-base font-bold text-slate-50">抽出データ.csv</h3>
-              <p class="mt-1 text-xs text-slate-400">社員ごとの工番・品質・収益などの実績データ。</p>
+              <h3 class="text-base font-bold text-slate-900">抽出データ.csv</h3>
+              <p class="mt-1 text-xs text-slate-500">社員ごとの工番・品質・収益などの実績データ。<span class="font-semibold text-gold-dark">更新頻度：高</span></p>
               <div class="dropzone mt-4" data-kind="extract" tabindex="0" role="button" aria-label="抽出データCSVをアップロード">
                 <input type="file" accept=".csv,text/csv" class="dz-input" hidden />
                 <div class="dz-icon">📤</div>
@@ -196,10 +213,24 @@
               <div class="dz-alert" data-kind="extract" hidden></div>
             </section>
 
-            <!-- 基準pt -->
+            <!-- 集計（更新頻度: 高） -->
             <section class="glass-card p-6">
-              <h3 class="text-base font-bold text-slate-50">基準pt.csv</h3>
-              <p class="mt-1 text-xs text-slate-400">品質・規模・部署のマスタ（判定基準）データ。</p>
+              <h3 class="text-base font-bold text-slate-900">集計.csv</h3>
+              <p class="mt-1 text-xs text-slate-500">対象外（不備）社員の不備理由を含む集計データ。<span class="font-semibold text-gold-dark">更新頻度：高</span></p>
+              <div class="dropzone mt-4" data-kind="shuukei" tabindex="0" role="button" aria-label="集計CSVをアップロード">
+                <input type="file" accept=".csv,text/csv" class="dz-input" hidden />
+                <div class="dz-icon">📊</div>
+                <p class="dz-title">ここにCSVをドラッグ＆ドロップ</p>
+                <p class="dz-sub">またはクリックしてファイルを選択</p>
+                <p class="dz-file" hidden></p>
+              </div>
+              <div class="dz-alert" data-kind="shuukei" hidden></div>
+            </section>
+
+            <!-- 基準pt（更新頻度: 低 → 一番下に配置） -->
+            <section class="glass-card p-6 sm:col-span-2">
+              <h3 class="text-base font-bold text-slate-900">基準pt.csv</h3>
+              <p class="mt-1 text-xs text-slate-500">品質・規模・部署のマスタ（判定基準）データ。<span class="font-semibold text-slate-400">更新頻度：低</span></p>
               <div class="dropzone mt-4" data-kind="master" tabindex="0" role="button" aria-label="基準ptCSVをアップロード">
                 <input type="file" accept=".csv,text/csv" class="dz-input" hidden />
                 <div class="dz-icon">🗂️</div>
@@ -213,7 +244,7 @@
         </div>
       </main>
 
-      <footer class="mt-auto px-6 py-6 text-center text-xs text-slate-500">
+      <footer class="mt-auto px-6 py-6 text-center text-xs text-slate-400">
         my-local-app · 開発インセンティブ ランキング
       </footer>
     </div>

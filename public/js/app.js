@@ -46,6 +46,7 @@ async function init() {
   initTooltip();
   initSidebar();
   initAdmin();
+  renderRules(); // ルール画面は静的内容なので一度だけ描画
   try {
     const res = await fetch('/api/ranking');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -59,13 +60,20 @@ async function init() {
 function render(data) {
   const ranking = data.ranking || [];
   const total = data.totalEmployees ?? ranking.length;
+  const eligible = data.eligibleEmployees ?? total;
+
+  // タイトル・集計期間（設定ファイル/環境変数で可変）
+  const cfg = data.config || {};
+  if (cfg.title) document.getElementById('page-title').textContent = cfg.title;
+
   const meta = document.getElementById('meta');
-  const dt = data.generatedAt ? new Date(data.generatedAt) : null;
-  meta.textContent = `対象 ${total} 名` + (dt ? ` · 集計 ${dt.toLocaleString('ja-JP')}` : '');
+  const period = cfg.periodLabel ? `集計期間：${cfg.periodLabel}` : '';
+  meta.textContent = [period, `対象 ${eligible} 名 / 全 ${total} 名`].filter(Boolean).join('　|　');
 
   renderPodium(ranking.slice(0, 3));
   renderTable(ranking);
-  renderDepartments(data.departments || [], total);
+  renderDepartments(data.departments || [], eligible);
+  renderCriteria((data.masters || {}).quality || [], (data.masters || {}).scale || []);
 }
 
 // ===== サイドメニュー / ビュー切替 =====
@@ -76,7 +84,12 @@ function initSidebar() {
 }
 
 // 切替可能なビュー（data-view → 要素ID）
-const VIEW_IDS = { ranking: 'view-ranking', departments: 'view-departments', admin: 'view-admin' };
+const VIEW_IDS = {
+  ranking: 'view-ranking',
+  departments: 'view-departments',
+  rules: 'view-rules',
+  admin: 'view-admin',
+};
 
 /** メインコンテンツのビューを切り替える（フェード/スライドイン付き）。 */
 function switchView(view) {
@@ -135,35 +148,35 @@ function renderDepartments(departments, total) {
       <div class="absolute inset-x-0 top-0 h-1 ${isTop ? 'bg-grad-gold' : 'bg-grad-expect'}"></div>
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <span class="inline-block rounded-md bg-ink-700/70 px-2 py-0.5 font-mono text-[11px] text-slate-300">${escapeHtml(d.部署CD)}</span>
-          <h3 class="mt-1 truncate text-base font-bold text-slate-50">${escapeHtml(d.部署名)}</h3>
+          <span class="inline-block rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">${escapeHtml(d.部署CD)}</span>
+          <h3 class="mt-1 truncate text-base font-bold text-slate-900">${escapeHtml(d.部署名)}</h3>
         </div>
         ${isTop ? '<span class="award-chip award-top whitespace-nowrap">👑 TOP</span>' : ''}
       </div>
 
       <div class="mt-4 flex items-end justify-between">
         <div>
-          <p class="text-[10px] uppercase tracking-widest text-slate-500">対象人数</p>
-          <p class="text-2xl font-extrabold text-slate-100">${fmtInt(d.対象人数)}<span class="ml-1 text-xs font-medium text-slate-400">名</span></p>
+          <p class="text-[10px] uppercase tracking-widest text-slate-400">対象人数</p>
+          <p class="text-2xl font-extrabold text-slate-900">${fmtInt(d.対象人数)}<span class="ml-1 text-xs font-medium text-slate-500">名</span></p>
         </div>
         <div class="text-right">
-          <p class="text-[10px] uppercase tracking-widest text-slate-500">対象比率</p>
-          <p class="text-lg font-bold text-sky-300">${fmtRatio(ratio)}</p>
+          <p class="text-[10px] uppercase tracking-widest text-slate-400">対象比率</p>
+          <p class="text-lg font-bold text-sky-600">${fmtRatio(ratio)}</p>
         </div>
       </div>
-      <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-ink-700/70">
+      <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
         <div class="h-full rounded-full bg-grad-expect" style="width:${Math.min(100, ratio)}%"></div>
       </div>
 
       <div class="mt-4">
-        <p class="mb-1.5 text-[10px] uppercase tracking-widest text-slate-500">受賞内訳</p>
+        <p class="mb-1.5 text-[10px] uppercase tracking-widest text-slate-400">受賞内訳</p>
         <div class="flex flex-wrap gap-1.5">${deptAwardChips(d)}</div>
       </div>
 
-      <div class="mt-4 border-t border-white/10 pt-3">
-        <p class="text-[10px] uppercase tracking-widest text-slate-500">総獲得ポイント</p>
-        <p class="text-xl font-extrabold text-gold" data-count="${d.総ポイント || 0}">0.00</p>
-        <div class="mt-2 h-1 w-full overflow-hidden rounded-full bg-ink-700/70">
+      <div class="mt-4 border-t border-slate-200 pt-3">
+        <p class="text-[10px] uppercase tracking-widest text-slate-400">総獲得ポイント</p>
+        <p class="text-xl font-extrabold text-gold-dark" data-count="${d.総ポイント || 0}">0.00</p>
+        <div class="mt-2 h-1 w-full overflow-hidden rounded-full bg-slate-100">
           <div class="h-full rounded-full bg-grad-gold" style="width:${maxPt > 0 ? Math.round(((d.総ポイント || 0) / maxPt) * 100) : 0}%"></div>
         </div>
       </div>`;
@@ -172,6 +185,43 @@ function renderDepartments(departments, total) {
 
   // 総ポイントのカウントアップ
   grid.querySelectorAll('[data-count]').forEach((el) => countUp(el, Number(el.dataset.count)));
+}
+
+// ===== 評価基準の常時固定表示（品質の基準・収益力の基準） =====
+
+/** 1基準カード（タイトル＋区分の一覧）を生成する。 */
+function criteriaCard(title, accent, unitNote, rows) {
+  const body = rows
+    .map(
+      (r) => `
+      <li class="flex items-center justify-between gap-3 py-1.5">
+        <span class="text-slate-600">${escapeHtml(r.label)}</span>
+        <span class="shrink-0 rounded-md ${accent} px-2 py-0.5 text-xs font-bold text-white">${fmtPt(r.pt)}pt</span>
+      </li>`
+    )
+    .join('');
+  return `
+    <section class="glass-card overflow-hidden">
+      <div class="border-b border-slate-200 px-4 py-3">
+        <h3 class="text-sm font-bold text-slate-900">${escapeHtml(title)}</h3>
+        <p class="text-[11px] text-slate-400">${escapeHtml(unitNote)}</p>
+      </div>
+      <ul class="divide-y divide-slate-100 px-4 py-2 text-sm">${body}</ul>
+    </section>`;
+}
+
+/** 基準pt.csv 由来の品質・収益力の基準を右サイドパネルへ描画する。 */
+function renderCriteria(quality, scale) {
+  const panel = document.getElementById('criteria-panel');
+  if (!panel) return;
+  const intro = `
+    <div class="rounded-xl border border-gold-dark/20 bg-gold/10 px-4 py-3">
+      <p class="text-xs font-bold uppercase tracking-widest text-gold-dark">評価基準</p>
+      <p class="mt-0.5 text-xs text-slate-600">基準pt.csv に基づく品質・収益力の判定基準です。</p>
+    </div>`;
+  const q = criteriaCard('品質の基準', 'bg-emerald-500', '対工期進捗率 → 品質Pt', quality);
+  const s = criteriaCard('収益力の基準', 'bg-amber-500', '収益金額 → 規模Pt（合計上限70pt）', scale);
+  panel.innerHTML = intro + q + s;
 }
 
 // ===== 表彰台 =====
@@ -206,11 +256,11 @@ function renderPodium(top3) {
         ${row.順位}
       </div>
       <p class="${m.grad} medal-text ${isFirst ? 'text-sm' : 'text-xs'} font-bold uppercase tracking-widest">${m.label}</p>
-      <h3 class="mt-1 ${nameSize} font-bold text-slate-50">${escapeHtml(row.社員名)}</h3>
-      <p class="text-xs text-slate-400">${escapeHtml(row.部署名)} · ${escapeHtml(row.スキルポジション)}</p>
+      <h3 class="mt-1 ${nameSize} font-bold text-slate-900">${escapeHtml(row.社員名)}</h3>
+      <p class="text-xs text-slate-500">${escapeHtml(row.部署名)} · ${escapeHtml(row.スキルポジション)}</p>
       <div class="mt-2 flex justify-center">${awardBadge(row, true, isFirst)}</div>
       <p class="mt-4 cursor-help ${totalSize} font-extrabold ${m.grad} medal-text" data-count="${row.合計}" data-tip="合計">0.00</p>
-      <p class="text-[11px] uppercase tracking-widest text-slate-500">Total Point</p>
+      <p class="text-[11px] uppercase tracking-widest text-slate-400">評価ポイント合計</p>
       <div class="mt-4 grid grid-cols-3 gap-2 text-xs">
         ${miniStat('品質', row.品質)}
         ${miniStat('生産性', row.生産性)}
@@ -231,9 +281,9 @@ function renderPodium(top3) {
 
 function miniStat(label, value) {
   return `
-    <div class="cursor-help rounded-lg bg-ink-700/60 py-2 transition-colors hover:bg-ink-600/70" data-tip="${label}">
-      <p class="text-[10px] text-slate-400">${label}</p>
-      <p class="font-bold text-slate-100">${fmt2(value)}</p>
+    <div class="cursor-help rounded-lg bg-slate-100 py-2 transition-colors hover:bg-slate-200" data-tip="${label}">
+      <p class="text-[10px] text-slate-500">${label}</p>
+      <p class="font-bold text-slate-900">${fmt2(value)}</p>
     </div>`;
 }
 
@@ -243,26 +293,39 @@ function renderTable(ranking) {
   body.innerHTML = '';
   ranking.forEach((row, i) => {
     const tr = document.createElement('tr');
-    tr.className = 'animate-fade-in-up transition-colors hover:bg-white/5';
+    // 対象外（不備）社員は控えめに表示。
+    tr.className =
+      'animate-fade-in-up transition-colors hover:bg-slate-50' + (row.不備 ? ' bg-slate-50/60' : '');
     tr.style.animationDelay = `${Math.min(i * 0.04, 0.6)}s`;
+
+    const nameCls = row.不備 ? 'text-slate-500' : 'text-slate-900';
+    const totalCls = row.不備
+      ? 'text-slate-400'
+      : 'text-gold-dark hover:brightness-110';
     tr.innerHTML = `
       <td class="px-4 py-3">${rankBadge(row.順位)}</td>
       <td class="px-4 py-3">
-        <div class="font-medium text-slate-200">${escapeHtml(row.部署名)}</div>
-        <div class="text-xs text-slate-500">${escapeHtml(row.部署CD)}</div>
+        <div class="font-medium ${row.不備 ? 'text-slate-500' : 'text-slate-800'}">${escapeHtml(row.部署名)}</div>
+        <div class="text-xs text-slate-400">${escapeHtml(row.部署CD)}</div>
       </td>
-      <td class="px-4 py-3 font-mono text-slate-300">${escapeHtml(row.社員番号)}</td>
-      <td class="px-4 py-3 font-medium text-slate-100">${escapeHtml(row.社員名)}</td>
+      <td class="px-4 py-3 font-mono text-slate-600">${escapeHtml(row.社員番号)}</td>
+      <td class="px-4 py-3 font-medium ${nameCls}">${escapeHtml(row.社員名)}</td>
       <td class="px-4 py-3">${awardBadge(row)}</td>
-      <td class="px-4 py-3 text-slate-300">${escapeHtml(row.スキルポジション)}</td>
-      <td class="cursor-help px-4 py-3 text-right tabular-nums hover:text-white" data-tip="品質">${fmt2(row.品質)}</td>
-      <td class="cursor-help px-4 py-3 text-right tabular-nums hover:text-white" data-tip="生産性">${fmt2(row.生産性)}</td>
-      <td class="cursor-help px-4 py-3 text-right tabular-nums hover:text-white" data-tip="収益力">${fmt2(row.収益力)}</td>
-      <td class="px-4 py-3 text-right tabular-nums text-slate-400">${fmt2(row.上長加点)}</td>
-      <td class="cursor-help px-4 py-3 text-right text-base font-bold tabular-nums text-gold hover:brightness-125" data-tip="合計">${fmt2(row.合計)}</td>`;
+      <td class="px-4 py-3 text-slate-600">${escapeHtml(row.スキルポジション)}</td>
+      <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="品質">${fmt2(row.品質)}</td>
+      <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="生産性">${fmt2(row.生産性)}</td>
+      <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="収益力">${fmt2(row.収益力)}</td>
+      <td class="px-4 py-3 text-right tabular-nums text-slate-500">${fmt2(row.上長加点)}</td>
+      <td class="cursor-help px-4 py-3 text-right text-base font-bold tabular-nums ${totalCls}" data-tip="合計">${fmt2(row.合計)}</td>`;
 
-    const tips = buildTips(row);
-    tr.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, tips[el.dataset.tip]));
+    // 不備社員は全指標のホバーで「不備理由」を表示。それ以外は指標ごとの内訳を表示。
+    if (row.不備) {
+      const reasonTip = tipDeficiency(row);
+      tr.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, reasonTip));
+    } else {
+      const tips = buildTips(row);
+      tr.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, tips[el.dataset.tip]));
+    }
     body.appendChild(tr);
   });
 }
@@ -270,7 +333,7 @@ function renderTable(ranking) {
 function rankBadge(rank) {
   const cls = { 1: 'bg-grad-gold', 2: 'bg-grad-silver', 3: 'bg-grad-bronze' }[rank];
   if (cls) return `<span class="rank-badge ${cls} shadow-glow">${rank}</span>`;
-  return `<span class="rank-badge bg-ink-600 text-slate-200">${rank}</span>`;
+  return `<span class="rank-badge bg-slate-200 text-slate-700">${rank}</span>`;
 }
 
 // ===== ツールチップ内容の組み立て =====
@@ -302,8 +365,8 @@ function bulletList(items) {
 
 function tipQuality(row) {
   const lead =
-    `対工期進捗率の平均（${fmtPct(row.平均対工期)}）がマスタ基準の<b class="text-gold">【${escapeHtml(row.品質範囲)}】</b>に該当するため、` +
-    `品質ポイントは <b class="text-gold">${fmtPt(row.品質)}pt</b> です。`;
+    `対工期進捗率の平均は<b class="text-gold">${fmtPct(row.平均対工期)}</b>のため、` +
+    `品質ポイントは<b class="text-gold">${fmtPt(row.品質)}</b>ptです。`;
   const items = row.details.map(
     (d) =>
       `・対象案件：${escapeHtml(d.案件名)} / 工番：${escapeHtml(d.工番)} / 対工期：${fmtPct(d.対工期)}`
@@ -350,6 +413,198 @@ function tipTotal(row) {
   ];
   const lead = `<b class="text-gold">${escapeHtml(row.社員名)}</b> さんの合計 <b class="text-gold">${fmtPt(row.合計)}pt</b> の内訳です。`;
   return tipShell('合計ポイントの内訳', 'bg-gold', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}`);
+}
+
+/** 対象外（不備）社員のツールチップ。集計.csvの不備理由を表示する。 */
+function tipDeficiency(row) {
+  const reason = row.不備理由 && String(row.不備理由).trim()
+    ? escapeHtml(row.不備理由)
+    : '理由が登録されていません。';
+  const body =
+    `<p class="leading-relaxed text-slate-200"><b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんはインセンティブ対象外（対象FLG=0）です。</p>` +
+    `<div class="mt-2 rounded-lg border border-amber-300/30 bg-amber-400/10 px-3 py-2 leading-relaxed text-amber-100">` +
+    `<span class="mb-1 block text-[11px] font-bold uppercase tracking-widest text-amber-300">不備理由</span>${reason}</div>`;
+  return tipShell('インセンティブ対象外', 'bg-amber-400', body);
+}
+
+// ===== インセンティブルールについて（ドキュメントビューワー） =====
+
+/** 見出し付きセクションカード。 */
+function ruleSection(no, title, innerHtml) {
+  return `
+    <section class="glass-card mb-5 overflow-hidden animate-fade-in-up">
+      <div class="flex items-center gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-3.5">
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-grad-gold text-sm font-extrabold text-ink-900 shadow-glow">${no}</span>
+        <h2 class="text-base font-bold text-slate-900 sm:text-lg">${title}</h2>
+      </div>
+      <div class="space-y-3 px-5 py-4 text-sm leading-relaxed text-slate-700">${innerHtml}</div>
+    </section>`;
+}
+
+/** 箇条書き（ディスク）。 */
+function ruleList(items) {
+  return `<ul class="ml-5 list-disc space-y-1.5 marker:text-gold-dark">${items
+    .map((t) => `<li>${t}</li>`)
+    .join('')}</ul>`;
+}
+
+/** 計算例・補足を強調するボックス。 */
+function calcBox(title, html) {
+  return `
+    <div class="rounded-xl border border-gold-dark/25 bg-gold/10 px-4 py-3">
+      ${title ? `<p class="mb-1 text-xs font-bold uppercase tracking-widest text-gold-dark">${title}</p>` : ''}
+      <div class="font-mono text-[13px] leading-relaxed text-slate-700">${html}</div>
+    </div>`;
+}
+
+/** シンプルな2〜3列テーブル。 */
+function ruleTable(headers, rows, accentFirst = true) {
+  const head = headers
+    .map((h, i) => `<th class="px-3 py-2 text-left font-semibold ${i === 0 ? '' : 'text-right'}">${h}</th>`)
+    .join('');
+  const body = rows
+    .map(
+      (r) => `<tr class="border-t border-slate-100">${r
+        .map((c, i) =>
+          i === 0
+            ? `<td class="px-3 py-2 ${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}">${c}</td>`
+            : `<td class="px-3 py-2 text-right text-slate-700">${c}</td>`
+        )
+        .join('')}</tr>`
+    )
+    .join('');
+  return `
+    <div class="overflow-x-auto rounded-xl border border-slate-200">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+          <tr>${head}</tr>
+        </thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div>`;
+}
+
+/** ルール画面（システム開発 インセンティブルールについて）を描画する。 */
+function renderRules() {
+  const root = document.getElementById('rules-content');
+  if (!root) return;
+
+  const header = `
+    <div class="mb-6 rounded-2xl border border-gold-dark/20 px-6 py-7 text-center shadow-card"
+         style="background:linear-gradient(135deg,rgba(255,226,122,0.18),rgba(245,197,24,0.10));">
+      <p class="text-xs font-semibold uppercase tracking-[0.3em] text-gold-dark">Incentive Rule</p>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">システム開発 インセンティブ制度について</h1>
+      <p class="mt-2 text-xs text-slate-500">2026年4月1日 ｜ 事業推進本部 / デジタル開発・運用本部</p>
+      <p class="mt-4 inline-flex flex-wrap items-center justify-center gap-2 text-base font-bold text-slate-800">
+        <span>品質（質）</span><span class="text-gold-dark">✖</span>
+        <span>生産性（量）</span><span class="text-gold-dark">✖</span>
+        <span>収益力（規模）</span>
+      </p>
+    </div>`;
+
+  const s1 = ruleSection('1', '制度の目的と基本コンセプト', `
+    <p>本制度は、システム開発業務において、<b class="text-slate-900">「高品質・高生産性・高収益」</b>に貢献した社員を正当に評価し、報いるためのインセンティブ制度です。</p>
+    <p>高品質かつ高生産性で安定した成果を生み出す人材を評価の核とし、<b class="text-slate-900">「三位一体（品質 ✖ 生産性 ✖ 収益力）」</b>で未来を創る人材を育成することを目的としています。</p>`);
+
+  const s2 = ruleSection('2', '制度の概要', ruleList([
+    'システム開発業務に従事している正社員を対象とする。',
+    '但し、ＳＭＧ・部長は対象外とする。',
+    'なお、支給対象者については、支給日に在籍している者を対象とする。',
+  ]));
+
+  const s3 = ruleSection('3', 'インセンティブの算出基準', `
+    ${calcBox('算出式', '品質(MAX 100pt) ＋ 生産性(MAX 100pt) ＋ 収益力(MAX 70pt) ＋ 上長加減点(MAX ±30pt)')}
+    ${ruleList([
+      '本インセンティブは四半期単位で算出され、MAX300点の相対評価として実施する。',
+      '基本評価は 品質(100) + 生産性(100) + 収益力(70) の最大270ptで評価する。',
+      '調整評価として上長加減点(±30)を加味して、最終的なインセンティブスコアとする。',
+      '※上長加減点はシステム開発インセンティブ委員会で審議する。',
+    ])}`);
+
+  const s4 = ruleSection('4', 'インセンティブ対象となるシステム開発業務について', `
+    <p class="font-bold text-slate-900">① 対象となる業務</p>
+    ${ruleList(['お客様から受注したシステム開発案件', '社内決裁を取得した社内投資案件のシステム開発案件'])}
+    <p class="mt-3 font-bold text-slate-900">② 対象外となる業務（96名）</p>
+    ${ruleList([
+      '保守対応業務（39人）',
+      '顧客常駐案件（22人）',
+      '現調作業系',
+      '50万円未満の開発案件',
+      '維持メンテ案件（35人）',
+    ])}
+    <p class="mt-3 font-bold text-slate-900">③ インセンティブ評価外となる活動内容例</p>
+    ${ruleList([
+      '営業支援活動、新技術の導入等は「目標達成度評価」で実施',
+      '個人の純粋な技術力の向上に関する評価は「スキル評価」で実施',
+    ])}`);
+
+  const s5 = ruleSection('5', '品質（質）評価について', `
+    ${ruleList([
+      '個人の予定進捗に対する実績進捗の達成度で評価を行う（対象期間内のWBSの予定/実績より算出）。',
+      '但し、単一工番で作業時間が20時間未満の場合は対象外。',
+      '各プロジェクト毎に算出し、対象プロジェクトの平均値を評価ポイントとする。',
+    ])}
+    ${ruleTable(['付与ポイント', '進捗率', '評価条件・備考'], [
+      ['100pt', '120%以上', 'プロジェクト全体の進捗率の未達がないこと'],
+      ['80pt', '110%〜119%', 'プロジェクト全体の進捗率の未達がないこと'],
+      ['60pt', '104%〜109%', '期待を上回る成果'],
+      ['40pt', '98%〜103%', 'ほぼ期待通り'],
+      ['0pt', '97%以下', '納期遅延'],
+    ], false)}
+    ${calcBox('算出例', 'A-Prj 15h 100% → 対象外　B-Prj 100h 100% → 40pt　C-Prj 150h 97% → 0pt　D-Prj 200h 105% → 60pt<br>（40 + 0 + 60）/ 3Prj ＝ <b class="text-gold-dark">33.33pt</b>（対象Prjの平均値）')}`);
+
+  const s6 = ruleSection('6', '生産性（量）について', `
+    ${ruleList([
+      '収益に直結する稼働効率で評価を行う。',
+      '対象期間内の労働時間に対する、収益対応工番（投資開発案件含む）の割合から算出する（日報の作業時間から算出）。',
+      '※作業時間は、全開発工番の作業時間を加算する。',
+    ])}
+    ${calcBox('算出式', '生産性 ＝ 収支対応工番（投資案件含む） ÷ 期間内の総労働時間 ✖ 100')}
+    ${calcBox('算出例', 'A氏の3カ月の総労働時間 480h（A-Prj 15h / B-Prj 100h / C-Prj 150h / D-Prj 200h / 教育 15h）<br>収益対応 465h ÷ 480h ✖ 100 ＝ <b class="text-gold-dark">96.87%（pt）</b>')}`);
+
+  const s7 = ruleSection('7', '収益力について', `
+    ${ruleList([
+      '進行基準の収入金額を基準に評価を行う。',
+      '※投資案件は作業時間に単価(3,600円)を乗じ、粗利率20%を想定した金額を収入金額と見做す。',
+      '各プロジェクト毎に算出し、対象プロジェクトの合算値を評価ポイントとする（上限値70pt）。',
+    ])}
+    ${ruleTable(['付与ポイント', '収入金額レンジ'], [
+      ['70pt', '20,000千円以上'],
+      ['50pt', '10,000千円〜20,000千円未満'],
+      ['40pt', '5,000千円〜10,000千円未満'],
+      ['30pt', '3,000千円〜5,000千円未満'],
+      ['20pt', '2,000千円〜3,000千円未満'],
+      ['10pt', '1,000千円〜2,000千円未満'],
+      ['5pt', '500千円〜1,000千円未満'],
+      ['0pt', '〜500千円未満'],
+    ])}
+    ${calcBox('算出例', 'A-Prj 15h（20h未満のため対象外）　B-Prj 400千円 → 0pt　C-Prj 4,600千円 → 30pt　D-Prj 12,000千円 → 50pt<br>合算 0 + 30 + 50 ＝ 80pt → 上限値70ptのため <b class="text-gold-dark">70pt</b> とする')}`);
+
+  const s8 = ruleSection('8', '上長加点について', `
+    <p>評価者はプロジェクト案件の PL・PM・組織上長（部長または SMG）の3名の平均で評価する。</p>
+    <p class="mt-2 font-bold text-emerald-700">① 加点要素</p>
+    ${ruleList([
+      '顧客からプロジェクトとして高評価を受け、その中でも特に貢献した人',
+      'プロジェクトの重大課題に対し、解決をした人',
+    ])}
+    <p class="mt-3 font-bold text-rose-700">② 減点要素</p>
+    ${ruleList([
+      'コスト超過（赤字プロジェクト）となったプロジェクト全員　※計画粗利が未達の場合は減点対象',
+      '障害発生、顧客からの重大クレームを受けたプロジェクト全員',
+    ])}
+    <p class="mt-2 text-xs text-slate-500">※評価期間外に発生した場合は次評価期間で減点対象とする。上長加減点は開発インセンティブ委員会で審議する。</p>`);
+
+  const s9 = ruleSection('9', 'スコア算出例のまとめ', `
+    ${calcBox('', '品質評価(33.33pt) ＋ 生産性評価(96.87pt) ＋ 収益力評価(70pt) ＋ 上長加減点(±0pt)<br>　⇒ 評価ポイント <b class="text-gold-dark text-base">200.20pt</b>')}`);
+
+  const s10 = ruleSection('10', 'インセンティブ配分表 & サイクル', ruleTable(['対象期間', '委員会開催', '支給月'], [
+    ['4/1〜6/30', '8月', '8月度'],
+    ['7/1〜9/30', '11月', '11月度'],
+    ['10/1〜12/31', '2月', '2月度'],
+    ['1/1〜3/31', '5月', '5月度'],
+  ], false));
+
+  root.innerHTML = header + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10;
 }
 
 // ===== ツールチップ表示エンジン =====

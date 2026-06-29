@@ -22,7 +22,8 @@ module.exports = {
       },
       boxShadow: {
         glow: '0 0 24px -4px rgba(245,197,24,0.45)',
-        card: '0 10px 30px -12px rgba(0,0,0,0.7)',
+        // ライトモード向けの柔らかな影
+        card: '0 10px 30px -14px rgba(15,23,42,0.28)',
       },
       backgroundImage: {
         'grad-gold': 'linear-gradient(135deg,#ffe27a 0%,#f5c518 45%,#b8860b 100%)',
@@ -32,7 +33,8 @@ module.exports = {
         'grad-expect': 'linear-gradient(135deg,#5eead4 0%,#38bdf8 50%,#6366f1 100%)',
         // トップ賞: 光が流れるゴールド（shimmerアニメ用に幅広グラデ）
         'grad-top': 'linear-gradient(110deg,#b8860b 0%,#f5c518 25%,#fff6c2 50%,#f5c518 75%,#b8860b 100%)',
-        'grad-app': 'radial-gradient(1200px 600px at 20% -10%,#1b2333 0%,#0b0f1a 60%)',
+        // 画面全体の背景（ライトモード）。薄いゴールドの光をのせた明るいグレー。
+        'grad-app': 'radial-gradient(1200px 600px at 20% -10%,#ffffff 0%,#eef1f6 55%,#e7ebf2 100%)',
       },
       keyframes: {
         'fade-in-up': {

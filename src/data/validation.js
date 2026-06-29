@@ -34,7 +34,11 @@ const REQUIRED_EXTRACT_COLUMNS = [
 const NUMERIC_EXTRACT_COLUMNS = ['品質', '生産性(%)', '収益力', '合計'];
 
 // 基準pt.csv に必須の見出しトークン（縦積みレイアウトのマーカー）
-const REQUIRED_MASTER_TOKENS = ['品質（対工期進捗率）', '規模', 'Pt', '部署ＣＤ', '部署名'];
+const REQUIRED_MASTER_TOKENS = ['品質（対工期進捗率）', '規模', 'Pt', '部署ＣＤ', '部署名', '賞判定', '賞キー'];
+
+// 集計.csv で社員番号が入る列・不備理由が入る列のインデックス
+const SHUUKEI_EMP_ID_COL = 3;
+const SHUUKEI_REASON_COL = 11;
 
 // 1チェックあたりのエラー表示上限（アラートの肥大化を防ぐ）
 const MAX_DETAIL = 15;
@@ -187,6 +191,56 @@ function validateMasterLayout(rows, options = {}) {
     warnings.push('部署マスタの明細行（例: GB20, KB30）が見つかりませんでした。');
   }
 
+  // 賞判定マスタ行が最低1件あるか（賞キー: top/gold/silver/bronze/expect/none が出るか）
+  const AWARD_KEY_RE = /^(top|gold|silver|bronze|expect|none)$/i;
+  const hasAwardRow = rows.some((row) =>
+    Array.isArray(row) && row.some((c) => AWARD_KEY_RE.test(normalizeHeader(c)))
+  );
+  if (!hasAwardRow) {
+    warnings.push('賞判定マスタの明細行（賞キー: top/gold/silver/bronze/expect/none）が見つかりませんでした。');
+  }
+
+  return { ok: errors.length === 0, errors, warnings };
+}
+
+/**
+ * 集計.csv（縦積み二次元配列）のレイアウトチェック。
+ * - 社員番号が入る列（インデックス3）に 6〜8桁の社員番号行が最低1件あるか
+ * - 不備理由が入る列（インデックス11）が存在しうる列数を持つ行があるか
+ * 集計.csv は明細列が多く運用で増減し得るため、必須項目は最小限に留め
+ * 「社員番号 → 不備理由」を取り出せる構造かどうかだけを担保する。
+ * @param {string[][]} rows 生の二次元配列
+ * @param {{label?:string}} [options] label: エラー文に出すファイル名
+ * @returns {{ok:boolean, errors:string[], warnings:string[]}}
+ */
+function validateShuukeiLayout(rows, options = {}) {
+  const errors = [];
+  const warnings = [];
+  const label = options.label || '集計.csv';
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return { ok: false, errors: [`${label}にデータがありません。`], warnings };
+  }
+
+  let empRows = 0;
+  let reasonRows = 0;
+  for (const row of rows) {
+    if (!Array.isArray(row)) continue;
+    const id = String(row[SHUUKEI_EMP_ID_COL] == null ? '' : row[SHUUKEI_EMP_ID_COL]).trim();
+    if (/^\d{6,8}$/.test(id)) {
+      empRows += 1;
+      const reason = String(row[SHUUKEI_REASON_COL] == null ? '' : row[SHUUKEI_REASON_COL]).trim();
+      if (reason) reasonRows += 1;
+    }
+  }
+
+  if (empRows === 0) {
+    errors.push(`${label}に社員番号（${SHUUKEI_EMP_ID_COL + 1}列目に6〜8桁の数字）が1件も見つかりません。レイアウトを確認してください。`);
+  }
+  if (empRows > 0 && reasonRows === 0) {
+    warnings.push(`${label}の不備理由列（${SHUUKEI_REASON_COL + 1}列目）に値が見つかりませんでした。対象外社員のホバー表示が空になる可能性があります。`);
+  }
+
   return { ok: errors.length === 0, errors, warnings };
 }
 
@@ -214,6 +268,7 @@ function recordsFromMatrix(matrix) {
 module.exports = {
   validateIncentiveData,
   validateMasterLayout,
+  validateShuukeiLayout,
   recordsFromMatrix,
   REQUIRED_EXTRACT_COLUMNS,
   NUMERIC_EXTRACT_COLUMNS,

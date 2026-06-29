@@ -11,7 +11,11 @@ const { REVENUE_CAP, qualityTier, scaleTier } = require('./rules');
  *   - 生産性(Ave)… 対象工番の生産性(%)の平均（非数値は除外）
  *   - 収益力(Add)… 対象工番の規模Ptの合計（上限 REVENUE_CAP=70）
  *   - 上長加点 … 0固定
- * 集計対象は 対象FLG が 1 で始まる工番のみ。
+ * ポイントの集計対象は 対象FLG が 1 で始まる工番のみ。
+ *
+ * 対象FLG が 1 で始まる工番を1件も持たない社員（＝すべての工番が対象FLG=0）は
+ * 「インセンティブ対象外（不備）」社員として、品質・生産性・収益力をすべて0ptとし、
+ * 集計.csv 由来の「不備理由」を付与してランキングに行として表示する（生産性は計算対象外）。
  */
 
 // 抽出データCSVの正規化済みカラム名
@@ -37,23 +41,32 @@ function getManagerBonus(/* empId */) {
 }
 
 /**
- * 最終順位（ソート後）に応じた賞名を判定する。
- *   1位         → トップ賞
- *   2〜20位     → 金賞
- *   21〜50位    → 銀賞
- *   51〜100位   → 銅賞
- *   101〜150位  → 期待賞
- *   151位以上   → 支給無し
+ * 賞判定の既定区分（基準pt.csv に賞判定セクションが無い旧レイアウト用のフォールバック）。
+ * 通常は基準pt.csv の「賞判定」マスター（masters.awards）を参照する。
+ */
+const DEFAULT_AWARD_TIERS = [
+  { maxRank: 1, 賞: 'トップ賞', 賞キー: 'top' },
+  { maxRank: 20, 賞: '金賞', 賞キー: 'gold' },
+  { maxRank: 50, 賞: '銀賞', 賞キー: 'silver' },
+  { maxRank: 100, 賞: '銅賞', 賞キー: 'bronze' },
+  { maxRank: 150, 賞: '期待賞', 賞キー: 'expect' },
+  { maxRank: Infinity, 賞: '支給無し', 賞キー: 'none' },
+];
+
+/**
+ * 最終順位（ソート後）に応じた賞名を、賞判定マスターを参照して判定する。
+ * マスターは順位上限の昇順で、rank <= 上限 で最初に一致した区分を採用する。
  * @param {number} rank
+ * @param {Array<{maxRank:number, 賞:string, 賞キー:string}>} [awardMaster] 基準pt.csv 由来の賞判定マスター
  * @returns {{賞: string, 賞キー: string}}
  */
-function awardForRank(rank) {
-  if (rank === 1) return { 賞: 'トップ賞', 賞キー: 'top' };
-  if (rank <= 20) return { 賞: '金賞', 賞キー: 'gold' };
-  if (rank <= 50) return { 賞: '銀賞', 賞キー: 'silver' };
-  if (rank <= 100) return { 賞: '銅賞', 賞キー: 'bronze' };
-  if (rank <= 150) return { 賞: '期待賞', 賞キー: 'expect' };
-  return { 賞: '支給無し', 賞キー: 'none' };
+function awardForRank(rank, awardMaster) {
+  const tiers = Array.isArray(awardMaster) && awardMaster.length ? awardMaster : DEFAULT_AWARD_TIERS;
+  for (const t of tiers) {
+    if (rank <= t.maxRank) return { 賞: t.賞, 賞キー: t.賞キー };
+  }
+  const last = tiers[tiers.length - 1];
+  return last ? { 賞: last.賞, 賞キー: last.賞キー } : { 賞: '支給無し', 賞キー: 'none' };
 }
 
 /** 対象FLGが「1」で始まるなら集計対象。 */
@@ -70,16 +83,18 @@ function round2(n) {
  * 生データ＋マスターから社員別ランキングを生成する。
  * @param {Array<Object>} records 抽出データのレコード配列
  * @param {{quality:Array, scale:Array, departments:Map}} masters
+ * @param {Map<string,string>} [reasons] 社員番号→不備理由（集計.csv 由来）
  * @returns {Array<Object>} 合計降順・順位付きのランキング
  */
-function buildRanking(records, masters) {
+function buildRanking(records, masters, reasons = new Map()) {
   const byEmployee = new Map();
 
   for (const rec of records) {
-    if (!isEligible(rec)) continue;
     const empId = String(rec[COL.empId]).trim();
     if (!empId) continue;
 
+    // 社員枠を初回出現時に作成（対象FLG=0 のみの社員も行として残すため、
+    // 対象判定の前に枠を確保する）。基本情報はその社員の最初の行から採用。
     if (!byEmployee.has(empId)) {
       byEmployee.set(empId, {
         部署CD: String(rec[COL.dept]).trim(),
@@ -90,10 +105,15 @@ function buildRanking(records, masters) {
         _productivityVals: [],
         _progressVals: [],
         _scaleSum: 0,
+        _hasEligible: false, // 対象FLG=1 の工番を1件でも持つか
         details: [],
       });
     }
     const emp = byEmployee.get(empId);
+
+    // 対象FLG=0 の工番はポイント集計に算入しない（生産性も含め計算対象外）。
+    if (!isEligible(rec)) continue;
+    emp._hasEligible = true;
 
     // 品質Pt（対工期 → マスター換算）
     // 対工期（入力）が未入力（空欄）の場合は 0% とみなす（#DIV/0!等の非数値は従来どおり除外）。
@@ -141,15 +161,20 @@ function buildRanking(records, masters) {
 
   const ranking = [];
   for (const emp of byEmployee.values()) {
-    const 品質 = round2(mean(emp._qualityPts));
-    const 生産性 = round2(mean(emp._productivityVals));
-    const 収益力合計 = round2(emp._scaleSum); // 上限適用前の規模Pt合計
-    const 収益力 = round2(Math.min(REVENUE_CAP, emp._scaleSum));
+    // 対象FLG=1 の工番を持たない社員＝インセンティブ対象外（不備）。
+    // 品質・生産性・収益力はすべて0ptとし、不備理由を添える。
+    const 不備 = !emp._hasEligible;
+
+    const 品質 = 不備 ? 0 : round2(mean(emp._qualityPts));
+    // 生産性は不備社員を計算対象から除外（0pt）。
+    const 生産性 = 不備 ? 0 : round2(mean(emp._productivityVals));
+    const 収益力合計 = 不備 ? 0 : round2(emp._scaleSum); // 上限適用前の規模Pt合計
+    const 収益力 = 不備 ? 0 : round2(Math.min(REVENUE_CAP, emp._scaleSum));
     const 上長加点 = getManagerBonus(emp.社員番号);
     const 合計 = round2(品質 + 生産性 + 収益力 + 上長加点);
 
     // 品質の平均対工期と、その値が該当するマスタ範囲（ツールチップ文章用）
-    const 平均対工期 = emp._progressVals.length ? round2(mean(emp._progressVals)) : null;
+    const 平均対工期 = !不備 && emp._progressVals.length ? round2(mean(emp._progressVals)) : null;
     const 品質範囲 = qualityTier(平均対工期 == null ? NaN : 平均対工期, masters.quality).label;
 
     ranking.push({
@@ -167,6 +192,8 @@ function buildRanking(records, masters) {
       合計,
       平均対工期,
       品質範囲,
+      不備,
+      不備理由: 不備 ? (reasons.get(emp.社員番号) || '') : '',
       details: emp.details,
     });
   }
@@ -183,8 +210,8 @@ function buildRanking(records, masters) {
       prevRank = i + 1;
       prevScore = row.合計;
     }
-    // 確定した順位に応じて賞名を付与
-    const award = awardForRank(row.順位);
+    // 確定した順位に応じて賞名を付与（基準pt.csv の賞判定マスターを参照）
+    const award = awardForRank(row.順位, masters.awards);
     row.賞 = award.賞;
     row.賞キー = award.賞キー;
   });

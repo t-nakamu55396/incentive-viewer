@@ -4,14 +4,14 @@ const { loadCsvRows, parseNumber, parsePercent, normalizeHeader } = require('./c
 
 /**
  * マスター読込 (M2)
- * 基準pt.csv は「品質マスター」「規模マスター」「部署マスター」が
+ * 基準pt.csv は「品質マスター」「規模マスター」「部署マスター」「賞判定マスター」が
  * 1ファイルに縦積みされている。マーカー行で分割して構造化する。
  */
 
 /**
- * 縦積みCSVを3つのマスターに分解する。
+ * 縦積みCSVを各マスターに分解する。
  * @param {string} filePath
- * @returns {{ quality: Array, scale: Array, departments: Map<string,string> }}
+ * @returns {{ quality: Array, scale: Array, departments: Map<string,string>, awards: Array }}
  */
 function loadMasters(filePath) {
   const rows = loadCsvRows(filePath);
@@ -20,18 +20,22 @@ function loadMasters(filePath) {
   let qStart = -1;
   let sStart = -1;
   let dStart = -1;
+  let aStart = -1; // 賞判定
   rows.forEach((row, i) => {
     const c1 = normalizeHeader(row[1] || '');
     if (qStart === -1 && c1.includes('品質')) qStart = i + 1;
     else if (sStart === -1 && c1 === '規模') sStart = i + 1;
     else if (dStart === -1 && c1.includes('部署')) dStart = i + 1;
+    else if (aStart === -1 && c1.includes('賞')) aStart = i + 1;
   });
 
   const quality = parseQuality(rows.slice(qStart, sStart - 1));
   const scale = parseScale(rows.slice(sStart, dStart - 1));
-  const departments = parseDepartments(rows.slice(dStart));
+  // 賞判定セクションがあれば部署はその直前まで。無ければ末尾まで（旧レイアウト互換）。
+  const departments = parseDepartments(rows.slice(dStart, aStart === -1 ? undefined : aStart - 1));
+  const awards = aStart === -1 ? [] : parseAwards(rows.slice(aStart));
 
-  return { quality, scale, departments };
+  return { quality, scale, departments, awards };
 }
 
 /**
@@ -117,6 +121,28 @@ function parseDepartments(dataRows) {
     if (code && name) map.set(code, name);
   }
   return map;
+}
+
+/**
+ * 賞判定マスター: 順位上限 → 賞名・賞キー。
+ *   col1 = 順位上限（その順位までが該当。数値でなければ上限なし=Infinity の最下位区分）
+ *   col2 = 賞名 / col3 = 賞キー（画面のバッジ配色キー: top/gold/silver/bronze/expect/none）
+ * 順位上限の昇順に並べ、rank <= 上限 で最初に一致した区分を採用する。
+ * @param {string[][]} dataRows
+ * @returns {Array<{maxRank:number, 賞:string, 賞キー:string}>}
+ */
+function parseAwards(dataRows) {
+  const list = [];
+  for (const row of dataRows) {
+    const name = String(row[2] || '').trim();
+    const key = normalizeHeader(row[3] || '');
+    if (!name || !key) continue; // 賞名・賞キーが揃わない行は除外
+    let maxRank = parseNumber(row[1]);
+    if (!Number.isFinite(maxRank)) maxRank = Infinity; // 「以上」等の最下位（支給無し）区分
+    list.push({ maxRank, 賞: name, 賞キー: key });
+  }
+  list.sort((a, b) => a.maxRank - b.maxRank);
+  return list;
 }
 
 /** 行の末尾から最初に空でないセルを返す（Pt列が末尾にあるため）。 */
