@@ -476,6 +476,16 @@ function ruleTable(headers, rows, accentFirst = true) {
     </div>`;
 }
 
+/** 算出例イメージ（PNG）を、キャプション付きの図として表示する。 */
+function ruleImage(src, caption) {
+  return `
+    <figure class="mt-1">
+      <img src="${src}" alt="${escapeHtml(caption)}" loading="lazy"
+           class="w-full max-w-3xl rounded-lg border border-slate-200 shadow-sm" />
+      <figcaption class="mt-1.5 text-xs text-slate-400">${escapeHtml(caption)}</figcaption>
+    </figure>`;
+}
+
 /** ルール画面（システム開発 インセンティブルールについて）を描画する。 */
 function renderRules() {
   const root = document.getElementById('rules-content');
@@ -543,7 +553,8 @@ function renderRules() {
       ['40pt', '98%〜103%', 'ほぼ期待通り'],
       ['0pt', '97%以下', '納期遅延'],
     ], false)}
-    ${calcBox('算出例', 'A-Prj 15h 100% → 対象外　B-Prj 100h 100% → 40pt　C-Prj 150h 97% → 0pt　D-Prj 200h 105% → 60pt<br>（40 + 0 + 60）/ 3Prj ＝ <b class="text-gold-dark">33.33pt</b>（対象Prjの平均値）')}`);
+    ${calcBox('算出例', 'A-Prj 15h 100% → 対象外　B-Prj 100h 100% → 40pt　C-Prj 150h 97% → 0pt　D-Prj 200h 105% → 60pt<br>（40 + 0 + 60）/ 3Prj ＝ <b class="text-gold-dark">33.33pt</b>（対象Prjの平均値）')}
+    ${ruleImage('/img/rule-quality-example.png', '品質（質）評価の算出例')}`);
 
   const s6 = ruleSection('6', '生産性（量）について', `
     ${ruleList([
@@ -552,7 +563,8 @@ function renderRules() {
       '※作業時間は、全開発工番の作業時間を加算する。',
     ])}
     ${calcBox('算出式', '生産性 ＝ 収支対応工番（投資案件含む） ÷ 期間内の総労働時間 ✖ 100')}
-    ${calcBox('算出例', 'A氏の3カ月の総労働時間 480h（A-Prj 15h / B-Prj 100h / C-Prj 150h / D-Prj 200h / 教育 15h）<br>収益対応 465h ÷ 480h ✖ 100 ＝ <b class="text-gold-dark">96.87%（pt）</b>')}`);
+    ${calcBox('算出例', 'A氏の3カ月の総労働時間 480h（A-Prj 15h / B-Prj 100h / C-Prj 150h / D-Prj 200h / 教育 15h）<br>収益対応 465h ÷ 480h ✖ 100 ＝ <b class="text-gold-dark">96.87%（pt）</b>')}
+    ${ruleImage('/img/rule-productivity-example.png', '生産性（量）の算出例')}`);
 
   const s7 = ruleSection('7', '収益力について', `
     ${ruleList([
@@ -570,7 +582,8 @@ function renderRules() {
       ['5pt', '500千円〜1,000千円未満'],
       ['0pt', '〜500千円未満'],
     ])}
-    ${calcBox('算出例', 'A-Prj 15h（20h未満のため対象外）　B-Prj 400千円 → 0pt　C-Prj 4,600千円 → 30pt　D-Prj 12,000千円 → 50pt<br>合算 0 + 30 + 50 ＝ 80pt → 上限値70ptのため <b class="text-gold-dark">70pt</b> とする')}`);
+    ${calcBox('算出例', 'A-Prj 15h（20h未満のため対象外）　B-Prj 400千円 → 0pt　C-Prj 4,600千円 → 30pt　D-Prj 12,000千円 → 50pt<br>合算 0 + 30 + 50 ＝ 80pt → 上限値70ptのため <b class="text-gold-dark">70pt</b> とする')}
+    ${ruleImage('/img/rule-revenue-example.png', '収益力の算出例')}`);
 
   const s8 = ruleSection('8', '上長加点について', `
     <p>評価者はプロジェクト案件の PL・PM・組織上長（部長または SMG）の3名の平均で評価する。</p>
