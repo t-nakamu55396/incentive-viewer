@@ -9,7 +9,7 @@ const {
   validateMasterLayout,
   validateShuukeiLayout,
 } = require('../src/data/validation');
-const { getDisplayConfig } = require('../src/config');
+const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
 
 const router = express.Router();
 
@@ -46,6 +46,19 @@ const UPLOAD_TARGETS = {
 /** 表示設定（タイトル・集計期間）を返す。 */
 router.get('/config', (req, res) => {
   res.json(getDisplayConfig());
+});
+
+/**
+ * 表示設定（メインタイトル・集計期間）を保存する（管理画面のフォームから）。
+ * ボディ: { title: string, periodLabel: string }
+ */
+router.post('/admin/config', (req, res) => {
+  const { title, periodLabel } = req.body || {};
+  const result = saveDisplayConfig({ title, periodLabel });
+  if (!result.ok) {
+    return res.status(422).json({ ok: false, errors: result.errors });
+  }
+  return res.json({ ok: true, config: result.config });
 });
 
 /** ランキング取得: 合計降順・順位付きの社員配列を返す。 */

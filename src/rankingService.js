@@ -52,9 +52,11 @@ function reload() {
   return cache;
 }
 
-/** キャッシュを返す（未生成なら生成）。 */
+/** キャッシュを返す（未生成なら生成）。表示設定は毎回最新を反映する。 */
 function getRanking() {
   if (!cache) reload();
+  // 管理画面から保存された表示設定（タイトル・集計期間）を再集計なしで即反映する。
+  cache.config = getDisplayConfig();
   return cache;
 }
 

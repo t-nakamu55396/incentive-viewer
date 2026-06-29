@@ -42,10 +42,14 @@ const fmtHours = (n) => (n == null ? '—' : `${Number(n).toLocaleString('ja-JP'
 
 document.addEventListener('DOMContentLoaded', init);
 
+// 現在の対象者総数（タイトル下メタの再描画に使う）
+let currentTotal = 0;
+
 async function init() {
   initTooltip();
   initSidebar();
   initAdmin();
+  initConfigForm();
   renderRules(); // ルール画面は静的内容なので一度だけ描画
   try {
     const res = await fetch('/api/ranking');
@@ -57,22 +61,26 @@ async function init() {
   }
 }
 
+/** 保存済みの表示設定（タイトル・集計期間）を画面最上部に反映する。 */
+function applyDisplayConfig(cfg) {
+  cfg = cfg || {};
+  if (cfg.title) document.getElementById('page-title').textContent = cfg.title;
+  const meta = document.getElementById('meta');
+  const period = cfg.periodLabel ? `集計期間：${cfg.periodLabel}` : '';
+  meta.textContent = [period, `対象 ${currentTotal} 名`].filter(Boolean).join('　|　');
+}
+
 function render(data) {
   const ranking = data.ranking || [];
   // 一覧表示される有効な対象者の総数（対象外者は除外済み・FLG0表示者も算入）
-  const total = data.totalEmployees ?? ranking.length;
+  currentTotal = data.totalEmployees ?? ranking.length;
 
-  // タイトル・集計期間（設定ファイル/環境変数で可変）
-  const cfg = data.config || {};
-  if (cfg.title) document.getElementById('page-title').textContent = cfg.title;
-
-  const meta = document.getElementById('meta');
-  const period = cfg.periodLabel ? `集計期間：${cfg.periodLabel}` : '';
-  meta.textContent = [period, `対象 ${total} 名`].filter(Boolean).join('　|　');
+  // タイトル・集計期間（管理画面から保存された設定を動的に表示）
+  applyDisplayConfig(data.config || {});
 
   renderPodium(ranking.slice(0, 3));
   renderTable(ranking);
-  renderDepartments(data.departments || [], total);
+  renderDepartments(data.departments || [], currentTotal);
   renderCriteria((data.masters || {}).quality || [], (data.masters || {}).scale || []);
 }
 
@@ -407,15 +415,15 @@ function tipTotal(row) {
   return tipShell('合計ポイントの内訳', 'bg-gold', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}`);
 }
 
-/** 対象外（不備）社員のツールチップ。集計.csvの不備理由を表示する。 */
+/** 対象外社員のツールチップ。集計.csvの理由を表示する。 */
 function tipDeficiency(row) {
   const reason = row.不備理由 && String(row.不備理由).trim()
     ? escapeHtml(row.不備理由)
     : '理由が登録されていません。';
   const body =
-    `<p class="leading-relaxed text-slate-200"><b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんはインセンティブ対象外（対象FLG=0）です。</p>` +
+    `<p class="leading-relaxed text-slate-200"><b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんはインセンティブ対象外です。</p>` +
     `<div class="mt-2 rounded-lg border border-amber-300/30 bg-amber-400/10 px-3 py-2 leading-relaxed text-amber-100">` +
-    `<span class="mb-1 block text-[11px] font-bold uppercase tracking-widest text-amber-300">不備理由</span>${reason}</div>`;
+    `<span class="mb-1 block text-[11px] font-bold uppercase tracking-widest text-amber-300">理由</span>${reason}</div>`;
   return tipShell('インセンティブ対象外', 'bg-amber-400', body);
 }
 
@@ -675,6 +683,68 @@ function countUp(el, target) {
     if (t < 1) requestAnimationFrame(step);
   }
   requestAnimationFrame(step);
+}
+
+// ===== 管理画面：表示設定（タイトル・集計期間） =====
+
+/** 表示設定フォームを初期化し、保存ボタンにサーバー保存＆即時反映を紐付ける。 */
+function initConfigForm() {
+  const titleEl = document.getElementById('cfg-title');
+  const periodEl = document.getElementById('cfg-period');
+  const saveBtn = document.getElementById('cfg-save');
+  const alertBox = document.getElementById('cfg-alert');
+  if (!titleEl || !periodEl || !saveBtn) return;
+
+  // 現在の保存値をフォームへ読み込む
+  fetch('/api/config')
+    .then((res) => (res.ok ? res.json() : null))
+    .then((cfg) => {
+      if (!cfg) return;
+      titleEl.value = cfg.title || '';
+      periodEl.value = cfg.periodLabel || '';
+    })
+    .catch(() => { /* 取得失敗時はプレースホルダーのまま */ });
+
+  // 集計期間の許容形式（サーバー側 config.js と同一ルール）: YYYY/MM 単体 or YYYY/MM～YYYY/MM
+  const ym = '\\d{4}/(0[1-9]|1[0-2])';
+  const periodRe = new RegExp(`^${ym}(\\s*[~〜～\\-–ー]\\s*${ym})?$`);
+
+  saveBtn.addEventListener('click', async () => {
+    const title = titleEl.value.trim();
+    const periodLabel = periodEl.value.trim();
+    if (!title || !periodLabel) {
+      showAlert(alertBox, 'error', '<b>メインタイトルと集計期間を入力してください。</b>');
+      return;
+    }
+    if (!periodRe.test(periodLabel)) {
+      showAlert(alertBox, 'error', '<b>集計期間の形式が正しくありません。</b>', [
+        '「YYYY/MM」または「YYYY/MM～YYYY/MM」の形式で入力してください（例: 2026/01～2026/03）。',
+      ]);
+      return;
+    }
+    saveBtn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, periodLabel }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showAlert(alertBox, 'error', '<b>設定の保存に失敗しました。</b>', data.errors || []);
+        return;
+      }
+      // 画面最上部のタイトル・集計期間へ即時反映
+      applyDisplayConfig(data.config);
+      titleEl.value = data.config.title;
+      periodEl.value = data.config.periodLabel;
+      showAlert(alertBox, 'success', '<b>表示設定を保存しました。</b>ランキング・部署集計の表示に反映しました。');
+    } catch (err) {
+      showAlert(alertBox, 'error', '<b>設定の保存に失敗しました。</b>', [escapeHtml(err.message)]);
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
 }
 
 // ===== 管理画面（CSVアップロード） =====

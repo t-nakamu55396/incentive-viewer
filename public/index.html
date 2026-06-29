@@ -198,6 +198,35 @@
             </p>
           </div>
 
+          <!-- 表示設定（メインタイトル・集計期間） -->
+          <section class="glass-card mb-6 p-6">
+            <h3 class="text-base font-bold text-slate-900">表示設定</h3>
+            <p class="mt-1 text-xs text-slate-500">
+              ランキング・部署集計の最上部に表示する「メインタイトル」と「集計期間」を変更できます。保存すると即時に反映されます。
+            </p>
+            <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label class="block">
+                <span class="mb-1 block text-xs font-semibold text-slate-600">メインタイトル</span>
+                <input id="cfg-title" type="text" maxlength="200"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30"
+                  placeholder="54期第4四半期 開発インセンティブ ランキング" />
+              </label>
+              <label class="block">
+                <span class="mb-1 block text-xs font-semibold text-slate-600">集計期間</span>
+                <input id="cfg-period" type="text" maxlength="200"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30"
+                  placeholder="2026/01～2026/03" />
+              </label>
+            </div>
+            <div class="mt-4">
+              <button id="cfg-save" type="button"
+                class="rounded-lg bg-grad-gold px-5 py-2 text-sm font-bold text-ink-900 shadow-glow transition hover:brightness-105 disabled:opacity-60">
+                設定を保存
+              </button>
+            </div>
+            <div class="dz-alert" id="cfg-alert" hidden></div>
+          </section>
+
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <!-- 抽出データ（更新頻度: 高） -->
             <section class="glass-card p-6">
