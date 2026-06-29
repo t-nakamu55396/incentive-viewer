@@ -84,14 +84,17 @@ function round2(n) {
  * @param {Array<Object>} records 抽出データのレコード配列
  * @param {{quality:Array, scale:Array, departments:Map}} masters
  * @param {Map<string,string>} [reasons] 社員番号→不備理由（集計.csv 由来）
+ * @param {Set<string>} [excludedIds] 集計.csv「対象外者」セクションの社員番号（FLG問わず完全除外）
  * @returns {Array<Object>} 合計降順・順位付きのランキング
  */
-function buildRanking(records, masters, reasons = new Map()) {
+function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set()) {
   const byEmployee = new Map();
 
   for (const rec of records) {
     const empId = String(rec[COL.empId]).trim();
     if (!empId) continue;
+    // 「対象外者」リストに載る社員は対象FLGに関わらず一覧から完全除外（行を作らない）。
+    if (excludedIds.has(empId)) continue;
 
     // 社員枠を初回出現時に作成（対象FLG=0 のみの社員も行として残すため、
     // 対象判定の前に枠を確保する）。基本情報はその社員の最初の行から採用。

@@ -43,4 +43,32 @@ function loadDeficiencyReasons(filePath) {
   return map;
 }
 
-module.exports = { loadDeficiencyReasons, isEmployeeId, COL_EMP_ID, COL_REASON };
+/**
+ * 集計.csv 下部の「【開発インセンティブ対象外者】」セクションに記載された社員番号を抽出する。
+ *
+ * このマーカー行（いずれかのセルに「対象外者」を含む行）以降に列挙された社員は、
+ * 対象FLGに関わらずランキングの一覧表示から完全に除外する（維持メンテ/サポート/常駐者 等）。
+ * マーカーが存在しない集計.csv では空Set（除外なし）を返す。
+ * @param {string} filePath
+ * @returns {Set<string>} 除外対象の社員番号
+ */
+function loadExcludedEmployees(filePath) {
+  const rows = loadCsvRows(filePath);
+  const excluded = new Set();
+  let inSection = false;
+  for (const row of rows) {
+    if (!Array.isArray(row)) continue;
+    if (!inSection) {
+      // マーカー検出: いずれかのセルに「対象外者」を含む行
+      if (row.some((c) => String(c == null ? '' : c).includes('対象外者'))) {
+        inSection = true;
+      }
+      continue;
+    }
+    const id = String(row[COL_EMP_ID] == null ? '' : row[COL_EMP_ID]).trim();
+    if (isEmployeeId(id)) excluded.add(id);
+  }
+  return excluded;
+}
+
+module.exports = { loadDeficiencyReasons, loadExcludedEmployees, isEmployeeId, COL_EMP_ID, COL_REASON };

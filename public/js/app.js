@@ -59,8 +59,8 @@ async function init() {
 
 function render(data) {
   const ranking = data.ranking || [];
+  // 一覧表示される有効な対象者の総数（対象外者は除外済み・FLG0表示者も算入）
   const total = data.totalEmployees ?? ranking.length;
-  const eligible = data.eligibleEmployees ?? total;
 
   // タイトル・集計期間（設定ファイル/環境変数で可変）
   const cfg = data.config || {};
@@ -68,11 +68,11 @@ function render(data) {
 
   const meta = document.getElementById('meta');
   const period = cfg.periodLabel ? `集計期間：${cfg.periodLabel}` : '';
-  meta.textContent = [period, `対象 ${eligible} 名 / 全 ${total} 名`].filter(Boolean).join('　|　');
+  meta.textContent = [period, `対象 ${total} 名`].filter(Boolean).join('　|　');
 
   renderPodium(ranking.slice(0, 3));
   renderTable(ranking);
-  renderDepartments(data.departments || [], eligible);
+  renderDepartments(data.departments || [], total);
   renderCriteria((data.masters || {}).quality || [], (data.masters || {}).scale || []);
 }
 
@@ -137,21 +137,19 @@ function renderDepartments(departments, total) {
   const maxPt = departments.reduce((m, d) => Math.max(m, d.総ポイント || 0), 0);
 
   departments.forEach((d, i) => {
-    const isTop = i === 0 && (d.総ポイント || 0) > 0;
     const ratio = d.対象比率 || 0;
+    // すべての部署を完全に同一デザインのフラットなカードで表示（順位による特別装飾なし）。
     const card = document.createElement('article');
     card.className =
-      `glass-card relative overflow-hidden p-5 animate-fade-in-up transition-transform hover:-translate-y-0.5` +
-      (isTop ? ' ring-2 ring-gold/70 shadow-glow' : '');
+      'glass-card relative overflow-hidden p-5 animate-fade-in-up transition-transform hover:-translate-y-0.5';
     card.style.animationDelay = `${Math.min(i * 0.06, 0.4)}s`;
     card.innerHTML = `
-      <div class="absolute inset-x-0 top-0 h-1 ${isTop ? 'bg-grad-gold' : 'bg-grad-expect'}"></div>
+      <div class="absolute inset-x-0 top-0 h-1 bg-grad-expect"></div>
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
           <span class="inline-block rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">${escapeHtml(d.部署CD)}</span>
           <h3 class="mt-1 truncate text-base font-bold text-slate-900">${escapeHtml(d.部署名)}</h3>
         </div>
-        ${isTop ? '<span class="award-chip award-top whitespace-nowrap">👑 TOP</span>' : ''}
       </div>
 
       <div class="mt-4 flex items-end justify-between">
@@ -190,7 +188,7 @@ function renderDepartments(departments, total) {
 // ===== 評価基準の常時固定表示（品質の基準・収益力の基準） =====
 
 /** 1基準カード（タイトル＋区分の一覧）を生成する。 */
-function criteriaCard(title, accent, unitNote, rows) {
+function criteriaCard(title, accent, rows) {
   const body = rows
     .map(
       (r) => `
@@ -204,24 +202,18 @@ function criteriaCard(title, accent, unitNote, rows) {
     <section class="glass-card overflow-hidden">
       <div class="border-b border-slate-200 px-4 py-3">
         <h3 class="text-sm font-bold text-slate-900">${escapeHtml(title)}</h3>
-        <p class="text-[11px] text-slate-400">${escapeHtml(unitNote)}</p>
       </div>
       <ul class="divide-y divide-slate-100 px-4 py-2 text-sm">${body}</ul>
     </section>`;
 }
 
-/** 基準pt.csv 由来の品質・収益力の基準を右サイドパネルへ描画する。 */
+/** 基準pt.csv 由来の品質・収益力の基準を右サイドパネルへ描画する（基準テーブルのみ）。 */
 function renderCriteria(quality, scale) {
   const panel = document.getElementById('criteria-panel');
   if (!panel) return;
-  const intro = `
-    <div class="rounded-xl border border-gold-dark/20 bg-gold/10 px-4 py-3">
-      <p class="text-xs font-bold uppercase tracking-widest text-gold-dark">評価基準</p>
-      <p class="mt-0.5 text-xs text-slate-600">基準pt.csv に基づく品質・収益力の判定基準です。</p>
-    </div>`;
-  const q = criteriaCard('品質の基準', 'bg-emerald-500', '対工期進捗率 → 品質Pt', quality);
-  const s = criteriaCard('収益力の基準', 'bg-amber-500', '収益金額 → 規模Pt（合計上限70pt）', scale);
-  panel.innerHTML = intro + q + s;
+  const q = criteriaCard('品質の基準', 'bg-emerald-500', quality);
+  const s = criteriaCard('収益力の基準', 'bg-amber-500', scale);
+  panel.innerHTML = q + s;
 }
 
 // ===== 表彰台 =====

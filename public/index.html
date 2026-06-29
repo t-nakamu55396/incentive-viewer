@@ -178,7 +178,7 @@
           <div class="mb-6">
             <h2 class="text-lg font-bold text-slate-900">部署別集計</h2>
             <p class="text-xs text-slate-500">
-              インセンティブ対象者（対象FLG=1）を部署単位で集計。並び順は基準pt.csvの部署コード順。
+              インセンティブ担当者を部署単位で集計。
             </p>
           </div>
           <div id="dept-grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"></div>
@@ -227,8 +227,8 @@
               <div class="dz-alert" data-kind="shuukei" hidden></div>
             </section>
 
-            <!-- 基準pt（更新頻度: 低 → 一番下に配置） -->
-            <section class="glass-card p-6 sm:col-span-2">
+            <!-- 基準pt（更新頻度: 低 → 一番下に配置。サイズは他カードと統一） -->
+            <section class="glass-card p-6">
               <h3 class="text-base font-bold text-slate-900">基準pt.csv</h3>
               <p class="mt-1 text-xs text-slate-500">品質・規模・部署のマスタ（判定基準）データ。<span class="font-semibold text-slate-400">更新頻度：低</span></p>
               <div class="dropzone mt-4" data-kind="master" tabindex="0" role="button" aria-label="基準ptCSVをアップロード">

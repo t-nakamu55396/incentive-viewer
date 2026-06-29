@@ -5,8 +5,9 @@
  *
  * 既に集計・順位付け・賞判定済みの ranking 配列（buildRanking の戻り値）を
  * 部署単位に group-by して、ダッシュボード表示用のサマリーを生成する。
- * ranking にはインセンティブ対象外（不備）社員も含まれるが、対象人数・賞内訳・
- * 総ポイントの集計はインセンティブ対象者（不備でない社員）のみを数える。
+ * ranking には一覧表示される全社員（対象FLG=0で不備理由を持つ表示対象者も含む）が入り、
+ * その全員を「集計対象者」として対象人数・賞内訳・総ポイントに数える
+ * （対象外者リストの社員は buildRanking で既に除外済み）。
  *
  * 並び順は基準pt.csv の部署マスタに登録された部署コードの順番に固定する
  * （GB20 ⇒ HC10 ⇒ HC60 ⇒ HC70 ⇒ KB10 …）。マスタに無い部署は末尾にCD昇順で並べる。
@@ -56,8 +57,6 @@ function buildDepartmentSummary(ranking, masters) {
   for (const row of ranking) {
     const code = String(row.部署CD || '').trim();
     if (!code) continue;
-    // インセンティブ対象外（不備）社員は対象人数・賞内訳・総ポイントに数えない。
-    if (row.不備) continue;
     let dept = byDept.get(code);
     if (!dept) {
       // マスタに無い部署CD: 部署名はランキング側の値、無ければCDをフォールバック
@@ -76,8 +75,8 @@ function buildDepartmentSummary(ranking, masters) {
     dept.総ポイント += Number(row.合計) || 0;
   }
 
-  // 対象比率の母数はインセンティブ対象者（不備でない社員）の総数。
-  const total = ranking.reduce((n, row) => n + (row.不備 ? 0 : 1), 0);
+  // 対象比率の母数は一覧表示される全対象者（＝ranking の総数）。
+  const total = ranking.length;
   const list = [];
   for (const dept of byDept.values()) {
     list.push({

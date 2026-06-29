@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
 const { loadMasters } = require('./data/masters');
-const { loadDeficiencyReasons } = require('./data/shuukei');
+const { loadDeficiencyReasons, loadExcludedEmployees } = require('./data/shuukei');
 const { buildRanking } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
 const { getDisplayConfig } = require('./config');
@@ -26,18 +26,19 @@ let cache = null;
 function reload() {
   const { records } = loadCsvObjects(DATA_CSV);
   const masters = loadMasters(MASTER_CSV);
-  // 集計.csv は無くても動作させる（不備理由が空になるだけ）。
+  // 集計.csv は無くても動作させる（不備理由・対象外者除外が無効になるだけ）。
   let reasons = new Map();
+  let excluded = new Set();
   if (fs.existsSync(SHUUKEI_CSV)) {
     try {
       reasons = loadDeficiencyReasons(SHUUKEI_CSV);
+      excluded = loadExcludedEmployees(SHUUKEI_CSV);
     } catch (e) {
-      console.warn('集計.csv の読み込みに失敗（不備理由なしで継続）:', e.message);
+      console.warn('集計.csv の読み込みに失敗（不備理由・対象外者除外なしで継続）:', e.message);
     }
   }
-  const ranking = buildRanking(records, masters, reasons);
+  const ranking = buildRanking(records, masters, reasons, excluded);
   const departments = buildDepartmentSummary(ranking, masters);
-  const eligibleCount = ranking.reduce((n, r) => n + (r.不備 ? 0 : 1), 0);
   cache = {
     ranking,
     departments,
@@ -45,8 +46,8 @@ function reload() {
     masters: { quality: masters.quality, scale: masters.scale },
     config: getDisplayConfig(),
     generatedAt: new Date().toISOString(),
+    // 一覧表示される全対象者（対象外者を除外後）の人数。
     totalEmployees: ranking.length,
-    eligibleEmployees: eligibleCount,
   };
   return cache;
 }
