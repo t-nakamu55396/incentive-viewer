@@ -85,9 +85,10 @@ function round2(n) {
  * @param {{quality:Array, scale:Array, departments:Map}} masters
  * @param {Map<string,string>} [reasons] 社員番号→不備理由（集計.csv 由来）
  * @param {Set<string>} [excludedIds] 集計.csv「対象外者」セクションの社員番号（FLG問わず完全除外）
+ * @param {Map<string,Array<{工番:string,工番名:string}>>} [allWorks] 社員番号→全工番リスト（抽出データ(ALL).csv 由来）
  * @returns {Array<Object>} 合計降順・順位付きのランキング
  */
-function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set()) {
+function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map()) {
   const byEmployee = new Map();
 
   for (const rec of records) {
@@ -180,6 +181,14 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     const 平均対工期 = !不備 && emp._progressVals.length ? round2(mean(emp._progressVals)) : null;
     const 品質範囲 = qualityTier(平均対工期 == null ? NaN : 平均対工期, masters.quality).label;
 
+    // 対象外案件: 抽出データ(ALL).csv に載るが、抽出データ.csv で対象FLG=1 でない工番。
+    // details には対象FLG=1 の工番のみ積まれているため、それを対象工番Setとし、
+    // ALL.csv の全工番のうち含まれないもの（FLG=0 / 抽出データ.csv に未登録）を対象外案件とする。
+    const eligibleNos = new Set(emp.details.map((d) => String(d.工番).trim()));
+    const 対象外案件 = (allWorks.get(emp.社員番号) || []).filter(
+      (w) => !eligibleNos.has(String(w.工番).trim())
+    );
+
     ranking.push({
       部署CD: emp.部署CD,
       部署名: masters.departments.get(emp.部署CD) || '',
@@ -197,6 +206,7 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       品質範囲,
       不備,
       不備理由: 不備 ? (reasons.get(emp.社員番号) || '') : '',
+      対象外案件,
       details: emp.details,
     });
   }

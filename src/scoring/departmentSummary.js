@@ -37,7 +37,7 @@ function emptyAwards() {
  * ランキング配列とマスターから部署別サマリーを生成する。
  * @param {Array<Object>} ranking buildRanking の戻り値（部署CD/賞キー/合計 を含む）
  * @param {{departments: Map<string,string>}} masters
- * @returns {Array<{部署CD,部署名,対象人数,賞,総ポイント,対象比率}>} 総ポイント降順
+ * @returns {Array<{部署CD,部署名,対象人数,賞,総ポイント,対象比率,受賞者数,受賞者比率}>} 総ポイント降順
  */
 function buildDepartmentSummary(ranking, masters) {
   const byDept = new Map();
@@ -79,10 +79,18 @@ function buildDepartmentSummary(ranking, masters) {
   const total = ranking.length;
   const list = [];
   for (const dept of byDept.values()) {
+    // 受賞者＝支給無し(none)以外の賞を受けた人（トップ/金/銀/銅/期待賞）。
+    const 受賞者数 = AWARD_KEYS.reduce(
+      (sum, k) => (k === 'none' ? sum : sum + (dept.賞[k] || 0)),
+      0
+    );
     list.push({
       ...dept,
       総ポイント: round2(dept.総ポイント),
       対象比率: total > 0 ? round1((dept.対象人数 / total) * 100) : 0,
+      受賞者数,
+      // 部署内の受賞者比率＝部署内受賞者数 ÷ 部署内対象人数。
+      受賞者比率: dept.対象人数 > 0 ? round1((受賞者数 / dept.対象人数) * 100) : 0,
     });
   }
 

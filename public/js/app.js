@@ -86,9 +86,20 @@ function render(data) {
 
 // ===== サイドメニュー / ビュー切替 =====
 function initSidebar() {
+  const aside = document.getElementById('side-index');
   document.querySelectorAll('.index-tab').forEach((btn) => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
+  // タブ選択後はボタンにフォーカスが残り focus-within で開いたままになるため、
+  // メニューからマウスが外れた（mouseleave）時点で内部のフォーカスを解除し、即座に縮小する。
+  if (aside) {
+    aside.addEventListener('mouseleave', () => {
+      const active = document.activeElement;
+      if (active && aside.contains(active) && typeof active.blur === 'function') {
+        active.blur();
+      }
+    });
+  }
 }
 
 // 切替可能なビュー（data-view → 要素ID）
@@ -160,14 +171,24 @@ function renderDepartments(departments, total) {
         </div>
       </div>
 
-      <div class="mt-4 flex items-end justify-between">
-        <div>
-          <p class="text-[10px] uppercase tracking-widest text-slate-400">対象人数</p>
-          <p class="text-2xl font-extrabold text-slate-900">${fmtInt(d.対象人数)}<span class="ml-1 text-xs font-medium text-slate-500">名</span></p>
+      <div class="mt-4 flex items-end justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-[10px] uppercase tracking-widest text-slate-400">受賞者 / 対象人数</p>
+          <p class="text-xl font-extrabold text-slate-900">
+            <span class="text-emerald-600">${fmtInt(d.受賞者数)}</span>
+            <span class="mx-0.5 text-sm font-bold text-slate-400">/</span>
+            ${fmtInt(d.対象人数)}<span class="ml-0.5 text-xs font-medium text-slate-500">名</span>
+          </p>
         </div>
-        <div class="text-right">
-          <p class="text-[10px] uppercase tracking-widest text-slate-400">対象比率</p>
-          <p class="text-lg font-bold text-sky-600">${fmtRatio(ratio)}</p>
+        <div class="flex shrink-0 gap-4 text-right">
+          <div>
+            <p class="text-[10px] uppercase tracking-widest text-slate-400">部署比率</p>
+            <p class="text-sm font-bold text-sky-600">${fmtRatio(ratio)}</p>
+          </div>
+          <div>
+            <p class="text-[10px] uppercase tracking-widest text-slate-400">受賞者比率</p>
+            <p class="text-sm font-bold text-emerald-600">${fmtRatio(d.受賞者比率)}</p>
+          </div>
         </div>
       </div>
       <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
@@ -363,6 +384,18 @@ function bulletList(items) {
     .join('')}</ul>`;
 }
 
+/**
+ * 対象外案件の箇条書きブロック（無ければ空文字）。品質／不備ツールチップ共通。
+ * 抽出データ(ALL).csv に載るが、抽出データ.csv で対象FLG=1 でない工番を一覧表示する。
+ */
+function outOfScopeBlock(row) {
+  if (!Array.isArray(row.対象外案件) || !row.対象外案件.length) return '';
+  const items = row.対象外案件.map(
+    (w) => `・工番：${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)}`
+  );
+  return `<p class="mt-3 border-t border-white/10 pt-2 font-bold text-slate-100">[対象外案件]</p>${bulletList(items)}`;
+}
+
 function tipQuality(row) {
   const lead =
     `対工期進捗率の平均は<b class="text-gold">${fmtPct(row.平均対工期)}</b>のため、` +
@@ -371,7 +404,7 @@ function tipQuality(row) {
     (d) =>
       `・対象案件：${escapeHtml(d.案件名)} / 工番：${escapeHtml(d.工番)} / 対工期：${fmtPct(d.対工期)}`
   );
-  return tipShell('品質ポイント', 'bg-emerald-400', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}`);
+  return tipShell('品質ポイント', 'bg-emerald-400', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}${outOfScopeBlock(row)}`);
 }
 
 function tipProductivity(row) {
@@ -423,7 +456,8 @@ function tipDeficiency(row) {
   const body =
     `<p class="leading-relaxed text-slate-200"><b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんはインセンティブ対象外です。</p>` +
     `<div class="mt-2 rounded-lg border border-amber-300/30 bg-amber-400/10 px-3 py-2 leading-relaxed text-amber-100">` +
-    `<span class="mb-1 block text-[11px] font-bold uppercase tracking-widest text-amber-300">理由</span>${reason}</div>`;
+    `<span class="mb-1 block text-[11px] font-bold uppercase tracking-widest text-amber-300">理由</span>${reason}</div>` +
+    outOfScopeBlock(row);
   return tipShell('インセンティブ対象外', 'bg-amber-400', body);
 }
 

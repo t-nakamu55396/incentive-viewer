@@ -36,6 +36,9 @@ const NUMERIC_EXTRACT_COLUMNS = ['品質', '生産性(%)', '収益力', '合計'
 // 基準pt.csv に必須の見出しトークン（縦積みレイアウトのマーカー）
 const REQUIRED_MASTER_TOKENS = ['品質（対工期進捗率）', '規模', 'Pt', '部署ＣＤ', '部署名', '賞判定', '賞キー'];
 
+// 抽出データ(ALL).csv に必須の列（対象外案件の判定に使用）
+const REQUIRED_EXTRACT_ALL_COLUMNS = ['社員番号', '工番', '工番名'];
+
 // 集計.csv で社員番号が入る列・不備理由が入る列のインデックス
 const SHUUKEI_EMP_ID_COL = 3;
 const SHUUKEI_REASON_COL = 11;
@@ -245,6 +248,34 @@ function validateShuukeiLayout(rows, options = {}) {
 }
 
 /**
+ * 抽出データ(ALL).csv（オブジェクト配列）のレイアウトチェック。
+ * 対象外案件の判定に使う必須列（社員番号・工番・工番名）の存在のみを担保する。
+ * 値の型チェックは行わない（工番名は任意のテキストのため）。
+ * @param {Array<Object>} records ヘッダーをキーに持つレコード配列
+ * @param {{label?:string}} [options] label: エラー文に出すファイル名
+ * @returns {{ok:boolean, errors:string[], warnings:string[]}}
+ */
+function validateAllExtractLayout(records, options = {}) {
+  const errors = [];
+  const warnings = [];
+  const label = options.label || '抽出データ(ALL).csv';
+
+  if (!Array.isArray(records) || records.length === 0) {
+    return { ok: false, errors: [`${label}にデータがありません（ヘッダーのみ、または0行）。`], warnings };
+  }
+
+  const colIndex = buildColumnIndex(records);
+  const missing = REQUIRED_EXTRACT_ALL_COLUMNS.filter(
+    (col) => colIndex.get(normalizeHeader(col)) === undefined
+  );
+  for (const col of missing) {
+    errors.push(`${label}に『${col}』列が見つかりません。`);
+  }
+
+  return { ok: errors.length === 0, errors, warnings };
+}
+
+/**
  * 二次元配列（1行目ヘッダー）をオブジェクト配列に変換する。
  * Google Sheets API 等から取得した values をそのまま渡せる。
  * @param {Array<Array<*>>} matrix
@@ -269,8 +300,10 @@ module.exports = {
   validateIncentiveData,
   validateMasterLayout,
   validateShuukeiLayout,
+  validateAllExtractLayout,
   recordsFromMatrix,
   REQUIRED_EXTRACT_COLUMNS,
   NUMERIC_EXTRACT_COLUMNS,
   REQUIRED_MASTER_TOKENS,
+  REQUIRED_EXTRACT_ALL_COLUMNS,
 };

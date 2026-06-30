@@ -167,8 +167,9 @@
             </div>
 
             <!-- 右: 評価基準の常時固定表示（品質の基準・収益力の基準） -->
+            <!-- 小型ノートPCでも下部が切れないよう、PC表示では画面高に応じた高さ制限＋独立スクロール -->
             <aside class="xl:sticky xl:top-6 xl:self-start">
-              <div id="criteria-panel" class="space-y-5"></div>
+              <div id="criteria-panel" class="space-y-5 xl:h-[calc(100vh-140px)] xl:overflow-y-auto xl:pr-1"></div>
             </aside>
           </div>
         </div>
@@ -178,7 +179,7 @@
           <div class="mb-6">
             <h2 class="text-lg font-bold text-slate-900">部署別集計</h2>
             <p class="text-xs text-slate-500">
-              インセンティブ担当者を部署単位で集計。
+              インセンティブ対象者を部署単位で集計。
             </p>
           </div>
           <div id="dept-grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"></div>
@@ -240,6 +241,20 @@
                 <p class="dz-file" hidden></p>
               </div>
               <div class="dz-alert" data-kind="extract" hidden></div>
+            </section>
+
+            <!-- 抽出データ(ALL)（更新頻度: 低 / 対象外案件の判定に使用） -->
+            <section class="glass-card p-6">
+              <h3 class="text-base font-bold text-slate-900">抽出データ(ALL).csv</h3>
+              <p class="mt-1 text-xs text-slate-500">社員ごとの全工番（案件）一覧。品質の対象外案件の判定に使用。<span class="font-semibold text-slate-400">更新頻度：低</span></p>
+              <div class="dropzone mt-4" data-kind="extract-all" tabindex="0" role="button" aria-label="抽出データ(ALL)CSVをアップロード">
+                <input type="file" accept=".csv,text/csv" class="dz-input" hidden />
+                <div class="dz-icon">📥</div>
+                <p class="dz-title">ここにCSVをドラッグ＆ドロップ</p>
+                <p class="dz-sub">またはクリックしてファイルを選択</p>
+                <p class="dz-file" hidden></p>
+              </div>
+              <div class="dz-alert" data-kind="extract-all" hidden></div>
             </section>
 
             <!-- 集計（更新頻度: 高） -->

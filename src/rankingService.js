@@ -5,6 +5,7 @@ const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
 const { loadMasters } = require('./data/masters');
 const { loadDeficiencyReasons, loadExcludedEmployees } = require('./data/shuukei');
+const { loadAllExtract } = require('./data/extractAll');
 const { buildRanking } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
 const { getDisplayConfig } = require('./config');
@@ -19,6 +20,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const DATA_CSV = path.join(DATA_DIR, '抽出データ.csv');
 const MASTER_CSV = path.join(DATA_DIR, '基準pt.csv');
 const SHUUKEI_CSV = path.join(DATA_DIR, '集計.csv');
+const EXTRACT_ALL_CSV = path.join(DATA_DIR, '抽出データ(ALL).csv');
 
 let cache = null;
 
@@ -37,7 +39,16 @@ function reload() {
       console.warn('集計.csv の読み込みに失敗（不備理由・対象外者除外なしで継続）:', e.message);
     }
   }
-  const ranking = buildRanking(records, masters, reasons, excluded);
+  // 抽出データ(ALL).csv は無くても動作させる（対象外案件の表示が無効になるだけ）。
+  let allWorks = new Map();
+  if (fs.existsSync(EXTRACT_ALL_CSV)) {
+    try {
+      allWorks = loadAllExtract(EXTRACT_ALL_CSV);
+    } catch (e) {
+      console.warn('抽出データ(ALL).csv の読み込みに失敗（対象外案件なしで継続）:', e.message);
+    }
+  }
+  const ranking = buildRanking(records, masters, reasons, excluded, allWorks);
   const departments = buildDepartmentSummary(ranking, masters);
   cache = {
     ranking,
@@ -60,4 +71,4 @@ function getRanking() {
   return cache;
 }
 
-module.exports = { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV };
+module.exports = { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV };

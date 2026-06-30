@@ -2,12 +2,13 @@
 
 const fs = require('fs');
 const express = require('express');
-const { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV } = require('../src/rankingService');
+const { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV } = require('../src/rankingService');
 const { loadCsvObjects, loadCsvRows } = require('../src/data/csvLoader');
 const {
   validateIncentiveData,
   validateMasterLayout,
   validateShuukeiLayout,
+  validateAllExtractLayout,
 } = require('../src/data/validation');
 const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
 
@@ -23,6 +24,14 @@ const UPLOAD_TARGETS = {
     validate(tmpPath) {
       const { records } = loadCsvObjects(tmpPath);
       return validateIncentiveData(records, { kind: 'extract', label: '抽出データ.csv' });
+    },
+  },
+  'extract-all': {
+    label: '抽出データ(ALL).csv',
+    path: EXTRACT_ALL_CSV,
+    validate(tmpPath) {
+      const { records } = loadCsvObjects(tmpPath);
+      return validateAllExtractLayout(records, { label: '抽出データ(ALL).csv' });
     },
   },
   shuukei: {
