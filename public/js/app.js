@@ -229,10 +229,10 @@ function criteriaCard(title, accent, rows) {
     .join('');
   return `
     <section class="glass-card overflow-hidden">
-      <div class="border-b border-slate-200 px-4 py-3">
+      <div class="border-b border-slate-200 px-3 py-3">
         <h3 class="text-sm font-bold text-slate-900">${escapeHtml(title)}</h3>
       </div>
-      <ul class="divide-y divide-slate-100 px-4 py-2 text-sm">${body}</ul>
+      <ul class="divide-y divide-slate-100 px-3 py-2 text-sm">${body}</ul>
     </section>`;
 }
 
