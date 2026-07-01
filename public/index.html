@@ -284,6 +284,20 @@
               </div>
               <div class="dz-alert" data-kind="master" hidden></div>
             </section>
+
+            <!-- AI評価（更新頻度: 低 / 社員名ホバーのAI講評表示に使用） -->
+            <section class="glass-card p-6">
+              <h3 class="text-base font-bold text-slate-900">AI評価.csv</h3>
+              <p class="mt-1 text-xs text-slate-500">社員名ホバーで表示するAI講評データ。<span class="font-semibold text-slate-400">更新頻度：低</span></p>
+              <div class="dropzone mt-4" data-kind="ai-rating" tabindex="0" role="button" aria-label="AI評価CSVをアップロード">
+                <input type="file" accept=".csv,text/csv" class="dz-input" hidden />
+                <div class="dz-icon">🤖</div>
+                <p class="dz-title">ここにCSVをドラッグ＆ドロップ</p>
+                <p class="dz-sub">またはクリックしてファイルを選択</p>
+                <p class="dz-file" hidden></p>
+              </div>
+              <div class="dz-alert" data-kind="ai-rating" hidden></div>
+            </section>
           </div>
         </div>
       </main>

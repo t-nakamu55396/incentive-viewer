@@ -86,9 +86,10 @@ function round2(n) {
  * @param {Map<string,string>} [reasons] 社員番号→不備理由（集計.csv 由来）
  * @param {Set<string>} [excludedIds] 集計.csv「対象外者」セクションの社員番号（FLG問わず完全除外）
  * @param {Map<string,Array<{工番:string,工番名:string}>>} [allWorks] 社員番号→全工番リスト（抽出データ(ALL).csv 由来）
+ * @param {Map<string,string>} [aiRatings] 社員番号→AI評価テキスト（AI評価.csv 由来。社員名ホバー表示用）
  * @returns {Array<Object>} 合計降順・順位付きのランキング
  */
-function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map()) {
+function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map()) {
   const byEmployee = new Map();
 
   for (const rec of records) {
@@ -207,6 +208,7 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       不備,
       不備理由: 不備 ? (reasons.get(emp.社員番号) || '') : '',
       対象外案件,
+      aiEvaluation: aiRatings.get(emp.社員番号) || '',
       details: emp.details,
     });
   }

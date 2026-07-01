@@ -330,7 +330,7 @@ function renderTable(ranking) {
         <div class="text-xs text-slate-400">${escapeHtml(row.部署CD)}</div>
       </td>
       <td class="px-4 py-3 font-mono text-slate-600">${escapeHtml(row.社員番号)}</td>
-      <td class="px-4 py-3 font-medium ${nameCls}">${escapeHtml(row.社員名)}</td>
+      <td class="js-name-tip cursor-help px-4 py-3 font-medium ${nameCls}">${escapeHtml(row.社員名)}</td>
       <td class="px-4 py-3">${awardBadge(row)}</td>
       <td class="px-4 py-3 text-slate-600">${escapeHtml(row.スキルポジション)}</td>
       <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="品質">${fmt2(row.品質)}</td>
@@ -347,6 +347,8 @@ function renderTable(ranking) {
       const tips = buildTips(row);
       tr.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, tips[el.dataset.tip]));
     }
+    // 社員名ホバーはAI評価を表示（不備・非不備を問わず。AI評価が無ければ非表示）。
+    attachTip(tr.querySelector('.js-name-tip'), tipAI(row));
     body.appendChild(tr);
   });
 }
@@ -385,15 +387,42 @@ function bulletList(items) {
 }
 
 /**
- * 対象外案件の箇条書きブロック（無ければ空文字）。品質／不備ツールチップ共通。
+ * 工番リストのセクション（薄い境界線で区切った見出し＋スクロール可能な箇条書き）。
+ * 件数が多くてもツールチップが画面を突き抜けないよう max-h-36 + overflow-y-auto を付与。
+ * ホイールでスクロールできるよう .tip-scroll を付与（attachTip の wheel ハンドラが参照）。
+ */
+function workSection(label, items) {
+  if (!items.length) return '';
+  const lis = items.map((t) => `<li class="leading-relaxed">${t}</li>`).join('');
+  return `
+    <p class="mt-3 border-t border-white/10 pt-2 font-bold text-slate-100">${label}</p>
+    <ul class="tip-scroll mt-1.5 max-h-36 space-y-1 overflow-y-auto overscroll-contain pr-1 text-slate-300">${lis}</ul>`;
+}
+
+/**
+ * 対象外案件の箇条書きセクション（無ければ空文字）。品質／不備ツールチップ共通。
  * 抽出データ(ALL).csv に載るが、抽出データ.csv で対象FLG=1 でない工番を一覧表示する。
  */
 function outOfScopeBlock(row) {
   if (!Array.isArray(row.対象外案件) || !row.対象外案件.length) return '';
   const items = row.対象外案件.map(
-    (w) => `・工番：${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)}`
+    (w) => `・${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)}`
   );
-  return `<p class="mt-3 border-t border-white/10 pt-2 font-bold text-slate-100">[対象外案件]</p>${bulletList(items)}`;
+  return workSection('[対象外案件]', items);
+}
+
+/**
+ * 社員名ホバー時のAI評価ツールチップ（AI評価.csv 由来の講評文）。
+ * 長文でも枠を突き抜けないよう max-h-48 + overflow-y-auto、
+ * .tip-scroll でホイールをツールチップ内スクロールに閉じ込める（onTipWheel 参照）。
+ * 改行は whitespace-pre-line で保持。AI評価が空なら空文字を返し、attachTip 側で非表示。
+ */
+function tipAI(row) {
+  const text = row.aiEvaluation;
+  if (!text) return '';
+  const body =
+    `<div class="tip-scroll max-h-48 overflow-y-auto overscroll-contain whitespace-pre-line pr-1 leading-relaxed text-slate-200">${escapeHtml(text)}</div>`;
+  return tipShell('AI評価', 'bg-violet-400', body);
 }
 
 function tipQuality(row) {
@@ -402,9 +431,13 @@ function tipQuality(row) {
     `品質ポイントは<b class="text-gold">${fmtPt(row.品質)}</b>ptです。`;
   const items = row.details.map(
     (d) =>
-      `・対象案件：${escapeHtml(d.案件名)} / 工番：${escapeHtml(d.工番)} / 対工期：${fmtPct(d.対工期)}`
+      `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対工期：${fmtPct(d.対工期)}`
   );
-  return tipShell('品質ポイント', 'bg-emerald-400', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}${outOfScopeBlock(row)}`);
+  const body =
+    `<p class="leading-relaxed text-slate-200">${lead}</p>` +
+    workSection('[対象案件]', items) +
+    outOfScopeBlock(row);
+  return tipShell('品質ポイント', 'bg-emerald-400', body);
 }
 
 function tipProductivity(row) {
@@ -670,6 +703,31 @@ function attachTip(el, html) {
   el.addEventListener('mouseenter', () => showTip(html));
   el.addEventListener('mousemove', moveTip);
   el.addEventListener('mouseleave', hideTip);
+  // ホバーしたまま（カーソルはセル上、ツールチップは pointer-events-none）ホイールを回すと、
+  // 画面全体ではなくツールチップ内のリスト（.tip-scroll）を優先してスクロールさせる。
+  el.addEventListener('wheel', onTipWheel, { passive: false });
+}
+
+/**
+ * セル上でのホイール操作をツールチップ内のスクロール領域へ転送する。
+ * 表示中の .tip-scroll のうち、ホイール方向にまだスクロール余地があるものを動かし、
+ * その場合のみ既定の画面スクロールを抑止する（端まで来たら通常スクロールに戻す）。
+ */
+function onTipWheel(e) {
+  if (!tooltipEl || tooltipEl.classList.contains('hidden')) return;
+  const scrollers = tooltipEl.querySelectorAll('.tip-scroll');
+  if (!scrollers.length) return;
+  const delta = e.deltaY;
+  for (const sc of scrollers) {
+    if (sc.scrollHeight <= sc.clientHeight) continue; // スクロール不要
+    const atTop = sc.scrollTop <= 0;
+    const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+    if ((delta > 0 && !atBottom) || (delta < 0 && !atTop)) {
+      sc.scrollTop += delta;
+      e.preventDefault();
+      return;
+    }
+  }
 }
 
 function showTip(html) {
