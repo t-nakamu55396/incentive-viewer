@@ -690,22 +690,70 @@ function renderRules() {
 // ===== ツールチップ表示エンジン =====
 let tooltipEl = null;
 let tipHideTimer = null;
+// クリック固定（ロック）状態。ロック中はホバーによる表示切替・追従・非表示を停止し、
+// ツールチップ自体を操作可能（pointer-events 有効）にしてスクロール／テキスト選択を許可する。
+let tipLocked = false;
+let tipLockEl = null; // ロックの起点となったセル要素
 
 function initTooltip() {
   tooltipEl = document.createElement('div');
   tooltipEl.className =
     'pointer-events-none fixed z-50 hidden max-w-sm rounded-xl border border-white/10 bg-ink-800/90 p-4 text-xs leading-relaxed text-slate-200 opacity-0 shadow-card backdrop-blur transition-opacity duration-200';
   document.body.appendChild(tooltipEl);
+
+  // 固定中（pointer-events 有効）にツールチップ上でホイールを回した際も、
+  // 内部リスト（.tip-scroll）を優先スクロールさせる（非スクロール余白上でも取りこぼさない）。
+  tooltipEl.addEventListener('wheel', onTipWheel, { passive: false });
+
+  // アウトサイドクリックで固定解除。ツールチップ内部および data-tip セル上のクリックは
+  // それぞれの挙動（内部操作／トグル・切替）を優先するため対象外にする。
+  document.addEventListener('click', (e) => {
+    if (!tipLocked) return;
+    if (tooltipEl.contains(e.target)) return; // 内部操作（スクロール/選択）は維持
+    if (e.target.closest('[data-tip]')) return; // セルのクリックは各自のトグルへ委譲
+    unlockTip();
+  });
 }
 
 function attachTip(el, html) {
   if (!html) return;
-  el.addEventListener('mouseenter', () => showTip(html));
-  el.addEventListener('mousemove', moveTip);
-  el.addEventListener('mouseleave', hideTip);
+  // 通常のホバー表示（ロック中は抑止して固定表示を優先）。
+  el.addEventListener('mouseenter', () => { if (!tipLocked) showTip(html); });
+  el.addEventListener('mousemove', (e) => { if (!tipLocked) moveTip(e); });
+  el.addEventListener('mouseleave', () => { if (!tipLocked) hideTip(); });
   // ホバーしたまま（カーソルはセル上、ツールチップは pointer-events-none）ホイールを回すと、
   // 画面全体ではなくツールチップ内のリスト（.tip-scroll）を優先してスクロールさせる。
   el.addEventListener('wheel', onTipWheel, { passive: false });
+  // クリックで固定モードへ昇格／解除（トグル）。
+  el.addEventListener('click', (e) => toggleTipLock(el, html, e));
+}
+
+/**
+ * クリックによるツールチップの固定（ロック）トグル。
+ * - 同じセルを再クリック → 解除して閉じる
+ * - 別セルをクリック → そのセルの内容へ固定を切り替え（クリック位置に配置）
+ * ロック中は pointer-events を有効化し、内部スクロールバー操作・テキスト選択・コピーを可能にする。
+ */
+function toggleTipLock(el, html, e) {
+  if (!html) return;
+  e.stopPropagation(); // document のアウトサイドクリックへ伝播させない
+  if (tipLocked && tipLockEl === el) {
+    unlockTip();
+    return;
+  }
+  tipLocked = true;
+  tipLockEl = el;
+  showTip(html);
+  placeTip(e.clientX, e.clientY); // クリック位置に固定配置
+  tooltipEl.classList.remove('pointer-events-none'); // 内部操作を許可
+}
+
+/** 固定を解除し、通常のホバー挙動（pointer-events 無効）へ戻して閉じる。 */
+function unlockTip() {
+  tipLocked = false;
+  tipLockEl = null;
+  tooltipEl.classList.add('pointer-events-none');
+  hideTip();
 }
 
 /**
@@ -743,12 +791,17 @@ function showTip(html) {
 }
 
 function moveTip(e) {
+  placeTip(e.clientX, e.clientY);
+}
+
+/** 指定座標を起点にツールチップを配置（画面端では反転してはみ出しを防ぐ）。 */
+function placeTip(clientX, clientY) {
   const pad = 16;
   const rect = tooltipEl.getBoundingClientRect();
-  let x = e.clientX + pad;
-  let y = e.clientY + pad;
-  if (x + rect.width > window.innerWidth - 8) x = e.clientX - rect.width - pad;
-  if (y + rect.height > window.innerHeight - 8) y = e.clientY - rect.height - pad;
+  let x = clientX + pad;
+  let y = clientY + pad;
+  if (x + rect.width > window.innerWidth - 8) x = clientX - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 8) y = clientY - rect.height - pad;
   tooltipEl.style.left = `${Math.max(8, x)}px`;
   tooltipEl.style.top = `${Math.max(8, y)}px`;
 }
