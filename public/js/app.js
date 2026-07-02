@@ -221,18 +221,18 @@ function criteriaCard(title, accent, rows) {
   const body = rows
     .map(
       (r) => `
-      <li class="flex items-center justify-between gap-3 py-1.5">
-        <span class="text-slate-600">${escapeHtml(r.label)}</span>
-        <span class="shrink-0 rounded-md ${accent} px-2 py-0.5 text-xs font-bold text-white">${fmtPt(r.pt)}pt</span>
+      <li class="flex items-center justify-between gap-1 py-1">
+        <span class="min-w-0 truncate text-slate-600">${escapeHtml(r.label)}</span>
+        <span class="shrink-0 rounded ${accent} px-1 py-0.5 text-[10px] font-bold tabular-nums text-white">${fmtPt(r.pt)}pt</span>
       </li>`
     )
     .join('');
   return `
     <section class="glass-card overflow-hidden">
-      <div class="border-b border-slate-200 px-3 py-3">
-        <h3 class="text-sm font-bold text-slate-900">${escapeHtml(title)}</h3>
+      <div class="border-b border-slate-200 px-2 py-2">
+        <h3 class="text-xs font-bold text-slate-900">${escapeHtml(title)}</h3>
       </div>
-      <ul class="divide-y divide-slate-100 px-3 py-2 text-sm">${body}</ul>
+      <ul class="divide-y divide-slate-100 px-2 py-1.5 text-[11px]">${body}</ul>
     </section>`;
 }
 
