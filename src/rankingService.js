@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
 const { loadMasters } = require('./data/masters');
-const { loadDeficiencyReasons, loadExcludedEmployees } = require('./data/shuukei');
+const { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds } = require('./data/shuukei');
 const { loadAllExtract } = require('./data/extractAll');
 const { loadAiRating } = require('./data/aiRating');
 const { buildRanking } = require('./scoring/aggregate');
@@ -33,12 +33,14 @@ function reload() {
   // 集計.csv は無くても動作させる（不備理由・対象外者除外が無効になるだけ）。
   let reasons = new Map();
   let excluded = new Set();
+  let validEmployeeIds = new Set(); // 有効な社員番号（集計.csv の社員マスタ）
   if (fs.existsSync(SHUUKEI_CSV)) {
     try {
       reasons = loadDeficiencyReasons(SHUUKEI_CSV);
       excluded = loadExcludedEmployees(SHUUKEI_CSV);
+      validEmployeeIds = loadValidEmployeeIds(SHUUKEI_CSV);
     } catch (e) {
-      console.warn('集計.csv の読み込みに失敗（不備理由・対象外者除外なしで継続）:', e.message);
+      console.warn('集計.csv の読み込みに失敗（不備理由・対象外者除外・有効社員フィルタリングなしで継続）:', e.message);
     }
   }
   // 抽出データ(ALL).csv は無くても動作させる（対象外案件の表示が無効になるだけ）。
@@ -59,7 +61,7 @@ function reload() {
       console.warn('AI評価.csv の読み込みに失敗（AI評価表示なしで継続）:', e.message);
     }
   }
-  const ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiRatings);
+  const ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiRatings, validEmployeeIds);
   const departments = buildDepartmentSummary(ranking, masters);
   cache = {
     ranking,

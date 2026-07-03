@@ -71,4 +71,42 @@ function loadExcludedEmployees(filePath) {
   return excluded;
 }
 
-module.exports = { loadDeficiencyReasons, loadExcludedEmployees, isEmployeeId, COL_EMP_ID, COL_REASON };
+/**
+ * 集計.csv のデータ明細行（ヘッダー行以降、通常13-14行目）から有効な社員番号を抽出する。
+ * メインマスタに記載されている社員のみをフィルタリングするため、
+ * 抽出データなどに存在しても集計.csvに記載されていない社員は完全に除外する。
+ * @param {string} filePath
+ * @returns {Set<string>} 有効な社員番号のSet
+ */
+function loadValidEmployeeIds(filePath) {
+  const rows = loadCsvRows(filePath);
+  const validIds = new Set();
+  let foundHeader = false;
+
+  for (const row of rows) {
+    if (!Array.isArray(row)) continue;
+
+    // ヘッダー行の判定：「順位」を含むセルがあれば、その行以降が社員データ
+    if (!foundHeader) {
+      if (row.some((c) => String(c == null ? '' : c).trim() === '順位')) {
+        foundHeader = true;
+      }
+      continue;
+    }
+
+    // ヘッダー以降のデータ行から社員番号を抽出
+    // 対象外者セクション開始後は処理を中止
+    if (row.some((c) => String(c == null ? '' : c).includes('対象外者'))) {
+      break;
+    }
+
+    const id = String(row[COL_EMP_ID] == null ? '' : row[COL_EMP_ID]).trim();
+    if (isEmployeeId(id)) {
+      validIds.add(id);
+    }
+  }
+
+  return validIds;
+}
+
+module.exports = { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, isEmployeeId, COL_EMP_ID, COL_REASON };

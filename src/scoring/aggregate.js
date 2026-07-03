@@ -87,9 +87,10 @@ function round2(n) {
  * @param {Set<string>} [excludedIds] 集計.csv「対象外者」セクションの社員番号（FLG問わず完全除外）
  * @param {Map<string,Array<{工番:string,工番名:string}>>} [allWorks] 社員番号→全工番リスト（抽出データ(ALL).csv 由来）
  * @param {Map<string,string>} [aiRatings] 社員番号→AI評価テキスト（AI評価.csv 由来。社員名ホバー表示用）
+ * @param {Set<string>} [validEmployeeIds] 集計.csv の有効社員番号（このSetに含まれる社員のみ処理対象）
  * @returns {Array<Object>} 合計降順・順位付きのランキング
  */
-function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map()) {
+function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set()) {
   const byEmployee = new Map();
 
   for (const rec of records) {
@@ -97,6 +98,9 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     if (!empId) continue;
     // 「対象外者」リストに載る社員は対象FLGに関わらず一覧から完全除外（行を作らない）。
     if (excludedIds.has(empId)) continue;
+    // 集計.csv の有効社員番号リストが存在する場合、その中に含まれている社員のみを処理対象とする。
+    // （集計.csvに記載されていない社員は、他のCSVにあってもシステム全体から完全除外）
+    if (validEmployeeIds.size > 0 && !validEmployeeIds.has(empId)) continue;
 
     // 社員枠を初回出現時に作成（対象FLG=0 のみの社員も行として残すため、
     // 対象判定の前に枠を確保する）。基本情報はその社員の最初の行から採用。
