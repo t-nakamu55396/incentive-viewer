@@ -59,6 +59,11 @@ async function init() {
   } catch (err) {
     document.getElementById('meta').textContent = 'データの取得に失敗しました: ' + err.message;
   }
+
+  // ウィンドウリサイズ時にテーブルに合わせてサマリー幅を再調整
+  window.addEventListener('resize', () => {
+    requestAnimationFrame(alignSummaryToTableColumns);
+  });
 }
 
 /** 保存済みの表示設定（タイトル・集計期間）を画面最上部に反映する。 */
@@ -80,6 +85,7 @@ function render(data) {
 
   renderPodium(ranking.slice(0, 3));
   renderTable(ranking);
+  renderRankingSummary(ranking, data.excludedEmployeesCount || 0);
   renderDepartments(data.departments || [], currentTotal);
   renderCriteria((data.masters || {}).quality || [], (data.masters || {}).scale || []);
 }
@@ -308,6 +314,37 @@ function miniStat(label, value) {
     </div>`;
 }
 
+// ===== ランキング表のサマリー（タイトル右側） =====
+function renderRankingSummary(ranking, excludedCount) {
+  const summaryEl = document.getElementById('ranking-summary');
+  if (!summaryEl) return;
+
+  // ランキングから各賞の人数をカウント
+  const awardCounts = {
+    top: 0,
+    gold: 0,
+    silver: 0,
+    bronze: 0,
+    expect: 0,
+    none: 0,
+  };
+
+  ranking.forEach((row) => {
+    const key = row.賞キー || 'none';
+    if (awardCounts.hasOwnProperty(key)) {
+      awardCounts[key]++;
+    }
+  });
+
+  // インセンティブ対象者計（支給無しを含む）
+  const incentiveTotal = awardCounts.top + awardCounts.gold + awardCounts.silver + awardCounts.bronze + awardCounts.expect + awardCounts.none;
+  const overallTotal = incentiveTotal + excludedCount;
+
+  const summaryText = `インセンティブ対象者計：${incentiveTotal}名（トップ賞：${awardCounts.top}名 金賞：${awardCounts.gold}名 銀賞：${awardCounts.silver}名 銅賞：${awardCounts.bronze}名 期待賞：${awardCounts.expect}名 支給無し：${awardCounts.none}名） インセンティブ対象者外：${excludedCount}名 合計：${overallTotal}名`;
+
+  summaryEl.textContent = summaryText;
+}
+
 // ===== ランキング表 =====
 function renderTable(ranking) {
   const body = document.getElementById('ranking-body');
@@ -351,6 +388,39 @@ function renderTable(ranking) {
     attachTip(tr.querySelector('.js-name-tip'), tipAI(row));
     body.appendChild(tr);
   });
+
+  // テーブル列幅に合わせてサマリーテキストの幅を制限（次フレームで実行・レイアウト完了後）
+  requestAnimationFrame(alignSummaryToTableColumns);
+}
+
+/** テーブルの「スキルポジション」列から「評価ポイント合計」列までの幅に合わせてサマリーテキストを制限。 */
+function alignSummaryToTableColumns() {
+  const table = document.querySelector('table');
+  const summaryEl = document.getElementById('ranking-summary');
+  if (!table || !summaryEl) return;
+
+  const thead = table.querySelector('thead tr');
+  if (!thead) return;
+
+  const ths = thead.querySelectorAll('th');
+  // スキルポジション列は7番目（インデックス6: 順位,部署,社員番号,社員名,賞,スキルポジション）
+  // 評価ポイント合計列は11番目（インデックス10）
+  if (ths.length < 11) return;
+
+  const skillPositionTh = ths[5]; // スキルポジション
+  const totalPtTh = ths[10]; // 評価ポイント合計
+
+  const rect1 = skillPositionTh.getBoundingClientRect();
+  const rect2 = totalPtTh.getBoundingClientRect();
+
+  if (rect1.width === 0 || rect2.width === 0) return; // レイアウト未確定
+
+  // スキルポジション左端から評価ポイント合計右端までの幅
+  const targetWidth = rect2.right - rect1.left;
+
+  if (targetWidth > 0) {
+    summaryEl.style.maxWidth = targetWidth + 'px';
+  }
 }
 
 function rankBadge(rank) {
@@ -408,7 +478,7 @@ function outOfScopeBlock(row) {
   const items = row.対象外案件.map(
     (w) => `・${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)}`
   );
-  return workSection('[対象外案件]', items);
+  return workSection('[対象外案件・開発作業以外]', items);
 }
 
 /**
@@ -450,24 +520,32 @@ function tipProductivity(row) {
     `<b class="text-sky-300">${fmtPct(row.生産性)}</b> が生産性ポイントです。`;
   const items = row.details.map(
     (d) =>
-      `・対象案件：${escapeHtml(d.案件名)} / 工番：${escapeHtml(d.工番)} / 対応時間：${fmtHours(d.算出対象時間)}`
+      `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対応時間：${fmtHours(d.算出対象時間)}`
   );
-  return tipShell('生産性ポイント', 'bg-sky-400', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}`);
+  const body =
+    `<p class="leading-relaxed text-slate-200">${lead}</p>` +
+    workSection('[対象案件]', items);
+  return tipShell('生産性ポイント', 'bg-sky-400', body);
 }
 
 function tipRevenue(row) {
   const capped = row.収益力合計 > row.収益力;
+  const totalRevenue = row.details.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
   let lead =
-    `対象案件の収益力ポイントの合計 <b class="text-amber-300">${fmtPt(row.収益力合計)}pt</b> が収益力ポイントです。` +
-    `<span class="text-slate-400">（上限は${fmtPt(row.収益上限)}pt）</span>`;
+    `対象案件の収益金額合計は<b class="text-amber-300">${fmtYen(totalRevenue)}</b>のため、` +
+    `収益力ポイントは<b class="text-amber-300">${fmtPt(row.収益力)}</b>ptです。` +
+    `<span class="text-slate-400">（上限は70pt）</span>`;
   if (capped) {
     lead += `<br>上限を超えたため <b class="text-amber-300">${fmtPt(row.収益力)}pt</b> に補正しています。`;
   }
   const items = row.details.map(
     (d) =>
-      `・対象案件：${escapeHtml(d.案件名)} / 工番：${escapeHtml(d.工番)} / 収益金額：${fmtYen(d.収益金額)} / 規模基準：${escapeHtml(d.規模範囲)} / 収益力pt：<b class="text-amber-300">${fmtPt(d.収益力pt)}pt</b>`
+      `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 収益金額：${fmtYen(d.収益金額)}`
   );
-  return tipShell('収益力ポイント', 'bg-amber-400', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}`);
+  const body =
+    `<p class="leading-relaxed text-slate-200">${lead}</p>` +
+    workSection('[対象案件]', items);
+  return tipShell('収益力ポイント', 'bg-amber-400', body);
 }
 
 function tipTotal(row) {
@@ -645,7 +723,7 @@ function renderRules() {
     ${ruleList([
       '進行基準の収入金額を基準に評価を行う。',
       '※投資案件は作業時間に単価(3,600円)を乗じ、粗利率20%を想定した金額を収入金額と見做す。',
-      '各プロジェクト毎に算出し、対象プロジェクトの合算値を評価ポイントとする（上限値70pt）。',
+      'インセンティブ対象とする各プロジェクトの収益金額の合算値で評価ポイントを算出する（上限値70pt）。',
     ])}
     ${ruleTable(['付与ポイント', '収入金額レンジ'], [
       ['70pt', '20,000千円以上'],
@@ -669,7 +747,7 @@ function renderRules() {
     ])}
     <p class="mt-3 font-bold text-rose-700">② 減点要素</p>
     ${ruleList([
-      'コスト超過（赤字プロジェクト）となったプロジェクト全員　※計画粗利が未達の場合は減点対象',
+      'コスト超過（赤字プロジェクト）となったプロジェクト全員',
       '障害発生、顧客からの重大クレームを受けたプロジェクト全員',
     ])}
     <p class="mt-2 text-xs text-slate-500">※評価期間外に発生した場合は次評価期間で減点対象とする。上長加減点は開発インセンティブ委員会で審議する。</p>`);

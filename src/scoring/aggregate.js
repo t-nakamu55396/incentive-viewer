@@ -109,7 +109,7 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
         _qualityPts: [],
         _productivityVals: [],
         _progressVals: [],
-        _scaleSum: 0,
+        _revenueAmounts: [],  // 対象FLG=1 の収益金額をすべて格納（合計算出用）
         _hasEligible: false, // 対象FLG=1 の工番を1件でも持つか
         details: [],
       });
@@ -139,15 +139,17 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       emp._productivityVals.push(prod);
     }
 
-    // 収益力（規模Pt合計）
+    // 収益力（対象FLG=1 の収益金額をすべて集めて、後で合計してから マスター換算）
     const amount = parseNumber(rec[COL.revenue]);
-    const sTier = scaleTier(amount, masters.scale);
-    emp._scaleSum += sTier.pt;
+    if (Number.isFinite(amount)) {
+      emp._revenueAmounts.push(amount);
+    }
 
     // 案件（工番）単位の明細 ＝ ツールチップの内訳表示に使用
     const calcHours = parseNumber(rec[COL.calcHours]);
     const totalHours = parseNumber(rec[COL.totalHours]);
     const revenueHours = parseNumber(rec[COL.revenueHours]);
+    const sTier = scaleTier(amount, masters.scale);  // ツールチップ用に1案件ごとのPtも計算
     emp.details.push({
       案件名: String(rec[COL.project]).trim(),
       工番: String(rec[COL.workNo]).trim(),
@@ -173,8 +175,16 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     const 品質 = 不備 ? 0 : round2(mean(emp._qualityPts));
     // 生産性は不備社員を計算対象から除外（0pt）。
     const 生産性 = 不備 ? 0 : round2(mean(emp._productivityVals));
-    const 収益力合計 = 不備 ? 0 : round2(emp._scaleSum); // 上限適用前の規模Pt合計
-    const 収益力 = 不備 ? 0 : round2(Math.min(REVENUE_CAP, emp._scaleSum));
+
+    // 収益力：対象FLGが1の収益金額を合計してから、その合計でマスタを参照してPtを決定
+    // ※基準pt.csvの規模マスタを動的に参照して、社員ごとの合計金額に対応するPtを取得
+    let 収益力合計 = 0;
+    if (!不備 && emp._revenueAmounts.length > 0) {
+      const totalRevenue = emp._revenueAmounts.reduce((sum, amount) => sum + amount, 0);
+      const revenueTier = scaleTier(totalRevenue, masters.scale);
+      収益力合計 = revenueTier.pt;
+    }
+    const 収益力 = 不備 ? 0 : round2(Math.min(REVENUE_CAP, 収益力合計));
     const 上長加点 = getManagerBonus(emp.社員番号);
     const 合計 = round2(品質 + 生産性 + 収益力 + 上長加点);
 

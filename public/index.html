@@ -138,10 +138,13 @@
               <!-- ランキング表（全順位） -->
               <section class="glass-card overflow-hidden">
                 <div class="border-b border-slate-200 px-6 py-4">
-                  <h2 class="text-lg font-bold text-slate-900">全ランキング</h2>
-                  <p class="text-xs text-slate-500">
-                    評価ポイント合計 = 品質(Avr) + 生産性(Ave) + 収益力(Add, 上限70) + 上長加点
-                  </p>
+                  <h2 class="mb-3 text-lg font-bold text-slate-900">全ランキング</h2>
+                  <div class="flex items-center justify-between gap-6">
+                    <p class="text-xs text-slate-500">
+                      評価ポイント合計 = 品質(Avr) + 生産性(Ave) + 収益力(Add, 上限70) + 上長加点
+                    </p>
+                    <p id="ranking-summary" class="shrink-0 text-right text-xs text-slate-500 tracking-tighter"></p>
+                  </div>
                 </div>
                 <div class="overflow-x-auto">
                   <table class="w-full min-w-[760px] text-left text-sm">

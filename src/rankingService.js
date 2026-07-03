@@ -70,6 +70,8 @@ function reload() {
     generatedAt: new Date().toISOString(),
     // 一覧表示される全対象者（対象外者を除外後）の人数。
     totalEmployees: ranking.length,
+    // インセンティブ対象外者の人数（サマリー表示用）。
+    excludedEmployeesCount: excluded.size,
   };
   return cache;
 }
