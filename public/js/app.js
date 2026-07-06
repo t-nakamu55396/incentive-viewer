@@ -133,6 +133,9 @@ function switchView(view) {
   document.querySelectorAll('.index-tab').forEach((btn) =>
     btn.classList.toggle('index-tab-active', btn.dataset.view === view)
   );
+
+  // 画面切り替え時のスクロール位置をトップにリセット
+  window.scrollTo(0, 0);
 }
 
 // ===== 部署別ダッシュボード =====
