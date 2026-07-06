@@ -609,13 +609,43 @@ function renderRankingSummary(ranking, excludedCount) {
     }
   });
 
-  // インセンティブ対象者計（支給無しを含む）
+  // 集計値
   const incentiveTotal = awardCounts.top + awardCounts.gold + awardCounts.silver + awardCounts.bronze + awardCounts.expect + awardCounts.none;
   const overallTotal = incentiveTotal + excludedCount;
 
-  const summaryText = `インセンティブ対象者計：${incentiveTotal}名（トップ賞：${awardCounts.top}名 金賞：${awardCounts.gold}名 銀賞：${awardCounts.silver}名 銅賞：${awardCounts.bronze}名 期待賞：${awardCounts.expect}名 支給無し：${awardCounts.none}名） インセンティブ対象者外：${excludedCount}名 合計：${overallTotal}名`;
+  // 【上段】全体サマリー
+  const overviewHtml = `
+    <div class="flex gap-4 text-xs text-slate-600 font-medium">
+      <span>インセンティブ対象：<span class="font-semibold text-slate-900">${incentiveTotal}</span>名</span>
+      <span>対象外：<span class="font-semibold text-slate-900">${excludedCount}</span>名</span>
+      <span class="font-bold text-slate-900">合計：<span class="font-bold text-slate-900">${overallTotal}</span>名</span>
+    </div>
+  `;
 
-  summaryEl.textContent = summaryText;
+  // 【下段】賞別内訳（バッジ形式）
+  const awardBadges = [
+    { key: 'top', label: 'トップ賞', emoji: '👑', bgClass: 'bg-amber-50', textClass: 'text-amber-700', borderClass: 'border-amber-200' },
+    { key: 'gold', label: '金賞', emoji: '🥇', bgClass: 'bg-amber-50', textClass: 'text-amber-700', borderClass: 'border-amber-200' },
+    { key: 'silver', label: '銀賞', emoji: '🥈', bgClass: 'bg-slate-50', textClass: 'text-slate-600', borderClass: 'border-slate-200' },
+    { key: 'bronze', label: '銅賞', emoji: '🥉', bgClass: 'bg-orange-50', textClass: 'text-orange-700', borderClass: 'border-orange-200' },
+    { key: 'expect', label: '期待賞', emoji: '✨', bgClass: 'bg-blue-50', textClass: 'text-blue-600', borderClass: 'border-blue-200' },
+    { key: 'none', label: '支給無し', bgClass: 'bg-gray-50', textClass: 'text-gray-500', borderClass: 'border-gray-200' },
+  ];
+
+  const badgesHtml = awardBadges.map(award => {
+    const count = awardCounts[award.key];
+    const emojiStr = award.emoji ? `<span aria-hidden="true">${award.emoji}</span> ` : '';
+    return `
+      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${award.bgClass} ${award.textClass} ${award.borderClass}">
+        ${emojiStr}${award.label}: <span class="font-bold text-slate-900 mx-0.5">${count}</span>名
+      </span>
+    `;
+  }).join('');
+
+  const badgesContainerHtml = `<div class="flex gap-2 flex-wrap justify-end">${badgesHtml}</div>`;
+
+  // DOM更新
+  summaryEl.innerHTML = overviewHtml + badgesContainerHtml;
 }
 
 // ===== ランキング表 =====
