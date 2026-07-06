@@ -235,10 +235,6 @@ function renderDepartments(departments, total) {
   const chart2Html = generateBarChart('部署別 受賞比率（%）の比較', chartData2, '#f59e0b', '%', 'ratio');
   chartsContainer.innerHTML = chart1Html + chart2Html;
 
-  // グラフのツールチップ機能（各グラフを独立して処理）
-  attachChartTooltips(departments, 'awards');
-  attachChartTooltips(departments, 'ratio');
-
   // 表形式でデータを描画
   departments.forEach((d, i) => {
     const tr = document.createElement('tr');
