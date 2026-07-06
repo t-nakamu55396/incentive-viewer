@@ -139,85 +139,155 @@ function switchView(view) {
 const fmtInt = (n) => Number(n || 0).toLocaleString('ja-JP');
 const fmtRatio = (n) => `${Number(n || 0).toFixed(1)}%`;
 
-/** 部署カードの賞内訳チップ（人数つき。0件は控えめ表示）。 */
-function deptAwardChips(dept) {
-  const order = ['top', 'gold', 'silver', 'bronze', 'expect'];
-  const counts = dept.賞 || {};
-  const chips = order
-    .map((key) => {
-      const a = AWARDS[key];
-      const n = counts[key] || 0;
-      const dim = n === 0 ? ' opacity-40' : '';
-      return `<span class="award-chip ${a.cls}${dim}" title="${escapeHtml(a.label)}">${a.icon}<b class="ml-0.5">${n}</b></span>`;
+/**
+ * SVG バーチャート（横棒グラフ）を生成する。
+ * @param {string} title グラフのタイトル
+ * @param {Array<{name: string, value: number}>} data 棒グラフのデータ
+ * @param {string} barColor 棒の色（Tailwind の bg-* クラスから変換したカラーコード）
+ * @param {string} unit 単位（"人" または "%"）
+ */
+function generateBarChart(title, data, barColor, unit) {
+  if (!data || !data.length) return '';
+
+  const maxValue = Math.max(...data.map(d => d.value));
+  const barHeight = 36;
+  const margin = { top: 40, right: 80, bottom: 30, left: 150 };
+  const height = data.length * barHeight + margin.top + margin.bottom;
+  const width = 700;
+  const chartWidth = width - margin.left - margin.right;
+
+  // グリッドライン
+  let gridLines = '';
+  const gridSteps = 5;
+  for (let i = 0; i <= gridSteps; i++) {
+    const x = margin.left + (i / gridSteps) * chartWidth;
+    const value = (i / gridSteps) * maxValue;
+    gridLines += `
+      <line x1="${x}" y1="${margin.top}" x2="${x}" y2="${height - margin.bottom}" stroke="#e2e8f0" stroke-width="1" />
+      <text x="${x}" y="${height - margin.bottom + 18}" font-size="11" text-anchor="middle" fill="#94a3b8">${fmtInt(Math.round(value))}</text>`;
+  }
+
+  // 棒グラフ
+  const bars = data
+    .map((d, i) => {
+      const barWidth = (d.value / maxValue) * chartWidth;
+      const y = margin.top + i * barHeight + 10;
+      const labelX = margin.left - 12;
+      const valueX = margin.left + barWidth + 8;
+
+      return `
+        <g class="dept-bar-group" data-dept="${escapeHtml(d.name)}" data-value="${d.value}">
+          <rect x="${margin.left}" y="${y}" width="${barWidth}" height="26" fill="${barColor}" rx="4"
+            class="transition-all hover:brightness-110 cursor-pointer" style="filter: drop-shadow(0 2px 4px rgba(245,197,24,0.1));" />
+          <text x="${labelX}" y="${y + 16}" font-size="13" font-weight="500" text-anchor="end" fill="#475569">${escapeHtml(d.name.substring(0, 10))}</text>
+          <text x="${margin.left + barWidth + 10}" y="${y + 16}" font-size="13" font-weight="bold" fill="#1e293b">${fmtInt(d.value)}${unit}</text>
+        </g>`;
     })
     .join('');
-  return chips;
+
+  return `
+    <div class="glass-card p-6 animate-fade-in-up">
+      <h3 class="mb-1 text-base font-bold text-slate-900">${escapeHtml(title)}</h3>
+      <p class="mb-4 text-xs text-slate-500">部署ごとの状況を比較できます</p>
+      <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="w-full" style="max-width: 100%; height: auto; overflow: visible;">
+        <!-- グリッドライン背景 -->
+        ${gridLines}
+        <!-- 軸ライン -->
+        <line x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height - margin.bottom}" stroke="#cbd5e1" stroke-width="2" />
+        <line x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}" stroke="#cbd5e1" stroke-width="2" />
+        <!-- 棒グラフ -->
+        ${bars}
+      </svg>
+    </div>`;
 }
 
-/** 部署別サマリーをカードグリッドに描画する。 */
+/**
+ * 部署別集計を表形式で描画する。
+ */
 function renderDepartments(departments, total) {
-  const grid = document.getElementById('dept-grid');
-  if (!grid) return;
-  grid.innerHTML = '';
-  const maxPt = departments.reduce((m, d) => Math.max(m, d.総ポイント || 0), 0);
+  const chartsContainer = document.getElementById('dept-charts');
+  const tableBody = document.getElementById('dept-table-body');
 
+  if (!chartsContainer || !tableBody) return;
+
+  chartsContainer.innerHTML = '';
+  tableBody.innerHTML = '';
+
+  if (!departments || !departments.length) {
+    tableBody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-slate-500">データがありません</td></tr>';
+    return;
+  }
+
+  // グラフ用データ準備
+  const chartData1 = departments.map(d => ({
+    name: d.部署名,
+    value: d.受賞者数,
+  }));
+
+  const chartData2 = departments.map(d => ({
+    name: d.部署名,
+    value: d.受賞者比率,
+  }));
+
+  // グラフを描画（上部）
+  const chart1Html = generateBarChart('部署別 受賞者数の比較', chartData1, '#10b981', '人');
+  const chart2Html = generateBarChart('部署別 受賞比率（%）の比較', chartData2, '#f59e0b', '%');
+  chartsContainer.innerHTML = chart1Html + chart2Html;
+
+  // グラフのツールチップ機能（後述）
+  attachChartTooltips(departments);
+
+  // 表形式でデータを描画
   departments.forEach((d, i) => {
-    const ratio = d.対象比率 || 0;
-    // すべての部署を完全に同一デザインのフラットなカードで表示（順位による特別装飾なし）。
-    const card = document.createElement('article');
-    card.className =
-      'glass-card relative overflow-hidden p-5 animate-fade-in-up transition-transform hover:-translate-y-0.5';
-    card.style.animationDelay = `${Math.min(i * 0.06, 0.4)}s`;
-    card.innerHTML = `
-      <div class="absolute inset-x-0 top-0 h-1 bg-grad-expect"></div>
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <span class="inline-block rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">${escapeHtml(d.部署CD)}</span>
-          <h3 class="mt-1 truncate text-base font-bold text-slate-900">${escapeHtml(d.部署名)}</h3>
-        </div>
-      </div>
+    const tr = document.createElement('tr');
+    tr.className = 'animate-fade-in-up transition-all hover:bg-gradient-to-r hover:from-amber-50/50 hover:to-transparent';
+    tr.style.animationDelay = `${Math.min(i * 0.05, 0.5)}s`;
 
-      <div class="mt-4 flex items-end justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-[10px] uppercase tracking-widest text-slate-400">受賞者 / 対象人数</p>
-          <p class="text-xl font-extrabold text-slate-900">
-            <span class="text-emerald-600">${fmtInt(d.受賞者数)}</span>
-            <span class="mx-0.5 text-sm font-bold text-slate-400">/</span>
-            ${fmtInt(d.対象人数)}<span class="ml-0.5 text-xs font-medium text-slate-500">名</span>
-          </p>
-        </div>
-        <div class="flex shrink-0 gap-4 text-right">
-          <div>
-            <p class="text-[10px] uppercase tracking-widest text-slate-400">部署比率</p>
-            <p class="text-sm font-bold text-sky-600">${fmtRatio(ratio)}</p>
-          </div>
-          <div>
-            <p class="text-[10px] uppercase tracking-widest text-slate-400">受賞者比率</p>
-            <p class="text-sm font-bold text-emerald-600">${fmtRatio(d.受賞者比率)}</p>
-          </div>
-        </div>
-      </div>
-      <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-        <div class="h-full rounded-full bg-grad-expect" style="width:${Math.min(100, ratio)}%"></div>
-      </div>
-
-      <div class="mt-4">
-        <p class="mb-1.5 text-[10px] uppercase tracking-widest text-slate-400">受賞内訳</p>
-        <div class="flex flex-wrap gap-1.5">${deptAwardChips(d)}</div>
-      </div>
-
-      <div class="mt-4 border-t border-slate-200 pt-3">
-        <p class="text-[10px] uppercase tracking-widest text-slate-400">総獲得ポイント</p>
-        <p class="text-xl font-extrabold text-gold-dark" data-count="${d.総ポイント || 0}">0.00</p>
-        <div class="mt-2 h-1 w-full overflow-hidden rounded-full bg-slate-100">
-          <div class="h-full rounded-full bg-grad-gold" style="width:${maxPt > 0 ? Math.round(((d.総ポイント || 0) / maxPt) * 100) : 0}%"></div>
-        </div>
-      </div>`;
-    grid.appendChild(card);
+    tr.innerHTML = `
+      <td class="px-6 py-4 font-medium text-slate-900">
+        <span class="inline-block rounded-md bg-slate-200/60 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-700 mr-2">${escapeHtml(d.部署CD)}</span>
+        <span class="font-semibold">${escapeHtml(d.部署名)}</span>
+      </td>
+      <td class="px-6 py-4 text-right tabular-nums font-semibold text-slate-700">${fmtInt(d.対象人数)}</td>
+      <td class="px-6 py-4 text-right tabular-nums font-bold text-emerald-600">${fmtInt(d.受賞者数)}</td>
+      <td class="px-6 py-4 text-center tabular-nums text-slate-700 font-medium">${fmtInt(d.受賞者数)}<span class="text-slate-400 font-normal"> / </span>${fmtInt(d.対象人数)}</td>
+      <td class="px-6 py-4 text-right tabular-nums">
+        <span class="inline-block rounded-lg bg-sky-100 text-sky-700 px-3 py-1 font-bold text-sm">${fmtRatio(d.受賞者比率)}</span>
+      </td>
+      <td class="px-6 py-4 text-right tabular-nums">
+        <span class="inline-block rounded-lg bg-amber-100 text-amber-700 px-3 py-1 font-bold text-sm">${fmtRatio(d.部署全体比率)}</span>
+      </td>
+    `;
+    tableBody.appendChild(tr);
   });
+}
 
-  // 総ポイントのカウントアップ
-  grid.querySelectorAll('[data-count]').forEach((el) => countUp(el, Number(el.dataset.count)));
+/** グラフのバーにツールチップ機能を追加する。 */
+function attachChartTooltips(departments) {
+  const deptMap = new Map(departments.map(d => [d.部署名, d]));
+  document.querySelectorAll('.dept-bar-group').forEach(group => {
+    const deptName = group.dataset.dept;
+    const dept = deptMap.get(deptName);
+    if (!dept) return;
+
+    const rect = group.querySelector('rect');
+    rect.addEventListener('mouseenter', (e) => {
+      const tooltip = document.createElement('div');
+      tooltip.className = 'fixed z-50 bg-slate-900 text-slate-50 px-3 py-2 rounded-lg text-xs whitespace-nowrap shadow-lg pointer-events-none';
+      tooltip.textContent = `${escapeHtml(dept.部署名)}: 受賞者 ${dept.受賞者数} 名（${dept.対象人数} 名中）`;
+      document.body.appendChild(tooltip);
+
+      const rect_pos = group.getBoundingClientRect();
+      tooltip.style.left = (rect_pos.left + rect_pos.width / 2 - tooltip.offsetWidth / 2) + 'px';
+      tooltip.style.top = (rect_pos.top - 35) + 'px';
+
+      rect.dataset.tooltip = tooltip.id = 'chart-tip-' + Math.random();
+      rect.addEventListener('mouseleave', () => {
+        tooltip.remove();
+        delete rect.dataset.tooltip;
+      });
+    });
+  });
 }
 
 // ===== 評価基準の常時固定表示（品質の基準・収益力の基準） =====

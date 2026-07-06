@@ -77,6 +77,10 @@ function buildDepartmentSummary(ranking, masters) {
 
   // 対象比率の母数は一覧表示される全対象者（＝ranking の総数）。
   const total = ranking.length;
+
+  // 全受賞者数（全部署の受賞者を合計）
+  let totalAwardsCount = 0;
+
   const list = [];
   for (const dept of byDept.values()) {
     // 受賞者＝支給無し(none)以外の賞を受けた人（トップ/金/銀/銅/期待賞）。
@@ -84,6 +88,7 @@ function buildDepartmentSummary(ranking, masters) {
       (sum, k) => (k === 'none' ? sum : sum + (dept.賞[k] || 0)),
       0
     );
+    totalAwardsCount += 受賞者数;
     list.push({
       ...dept,
       総ポイント: round2(dept.総ポイント),
@@ -92,6 +97,11 @@ function buildDepartmentSummary(ranking, masters) {
       // 部署内の受賞者比率＝部署内受賞者数 ÷ 部署内対象人数。
       受賞者比率: dept.対象人数 > 0 ? round1((受賞者数 / dept.対象人数) * 100) : 0,
     });
+  }
+
+  // 部署全体比率（全受賞者数に対するその部署の受賞者の占有率）を追加
+  for (const dept of list) {
+    dept.部署全体比率 = totalAwardsCount > 0 ? round1((dept.受賞者数 / totalAwardsCount) * 100) : 0;
   }
 
   // 並び順は基準pt.csv の部署マスタの登録順に固定する。
