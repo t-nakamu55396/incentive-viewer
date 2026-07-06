@@ -145,8 +145,9 @@ const fmtRatio = (n) => `${Number(n || 0).toFixed(1)}%`;
  * @param {Array<{name: string, value: number}>} data 棒グラフのデータ
  * @param {string} barColor 棒の色（Tailwind の bg-* クラスから変換したカラーコード）
  * @param {string} unit 単位（"人" または "%"）
+ * @param {string} chartId 一意なチャート識別子（ツールチップ分離用）
  */
-function generateBarChart(title, data, barColor, unit) {
+function generateBarChart(title, data, barColor, unit, chartId) {
   if (!data || !data.length) return '';
 
   const maxValue = Math.max(...data.map(d => d.value));
@@ -167,7 +168,7 @@ function generateBarChart(title, data, barColor, unit) {
       <text x="${x}" y="${height - margin.bottom + 18}" font-size="11" text-anchor="middle" fill="#94a3b8">${fmtInt(Math.round(value))}</text>`;
   }
 
-  // 棒グラフ
+  // 棒グラフ（一意のクラスで分離）
   const bars = data
     .map((d, i) => {
       const barWidth = (d.value / maxValue) * chartWidth;
@@ -176,7 +177,7 @@ function generateBarChart(title, data, barColor, unit) {
       const valueX = margin.left + barWidth + 8;
 
       return `
-        <g class="dept-bar-group" data-dept="${escapeHtml(d.name)}" data-value="${d.value}">
+        <g class="dept-bar-group dept-bar-group-${chartId}" data-dept="${escapeHtml(d.name)}" data-value="${d.value}">
           <rect x="${margin.left}" y="${y}" width="${barWidth}" height="26" fill="${barColor}" rx="4"
             class="transition-all hover:brightness-110 cursor-pointer" style="filter: drop-shadow(0 2px 4px rgba(245,197,24,0.1));" />
           <text x="${labelX}" y="${y + 16}" font-size="13" font-weight="500" text-anchor="end" fill="#475569">${escapeHtml(d.name.substring(0, 10))}</text>
@@ -186,7 +187,7 @@ function generateBarChart(title, data, barColor, unit) {
     .join('');
 
   return `
-    <div class="glass-card p-6 animate-fade-in-up">
+    <div class="relative glass-card p-6 animate-fade-in-up" data-chart-id="${chartId}">
       <h3 class="mb-1 text-base font-bold text-slate-900">${escapeHtml(title)}</h3>
       <p class="mb-4 text-xs text-slate-500">部署ごとの状況を比較できます</p>
       <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="w-full" style="max-width: 100%; height: auto; overflow: visible;">
@@ -229,13 +230,14 @@ function renderDepartments(departments, total) {
     value: d.受賞者比率,
   }));
 
-  // グラフを描画
-  const chart1Html = generateBarChart('部署別 受賞者数の比較', chartData1, '#10b981', '人');
-  const chart2Html = generateBarChart('部署別 受賞比率（%）の比較', chartData2, '#f59e0b', '%');
+  // グラフを描画（chartId を一意に指定）
+  const chart1Html = generateBarChart('部署別 受賞者数の比較', chartData1, '#10b981', '人', 'awards');
+  const chart2Html = generateBarChart('部署別 受賞比率（%）の比較', chartData2, '#f59e0b', '%', 'ratio');
   chartsContainer.innerHTML = chart1Html + chart2Html;
 
-  // グラフのツールチップ機能
-  attachChartTooltips(departments);
+  // グラフのツールチップ機能（各グラフを独立して処理）
+  attachChartTooltips(departments, 'awards');
+  attachChartTooltips(departments, 'ratio');
 
   // 表形式でデータを描画
   departments.forEach((d, i) => {
@@ -299,9 +301,16 @@ function createTotalRow(departments) {
 }
 
 /** グラフのバーにツールチップ機能を追加する。 */
-function attachChartTooltips(departments) {
+/**
+ * グラフのツールチップ機能を付与する。
+ * @param {Array<Object>} departments 部署別データの配列
+ * @param {string} chartId グラフの一意識別子（ツールチップ分離用）
+ */
+function attachChartTooltips(departments, chartId) {
   const deptMap = new Map(departments.map(d => [d.部署名, d]));
-  document.querySelectorAll('.dept-bar-group').forEach(group => {
+  // 特定のグラフのみを対象に（クラスセレクタで分離）
+  const selector = `.dept-bar-group-${chartId}`;
+  document.querySelectorAll(selector).forEach(group => {
     const deptName = group.dataset.dept;
     const dept = deptMap.get(deptName);
     if (!dept) return;
@@ -309,12 +318,12 @@ function attachChartTooltips(departments) {
     const rect = group.querySelector('rect');
     rect.addEventListener('mouseenter', (e) => {
       const tooltip = document.createElement('div');
-      // whitespace-nowrap を削除、w-auto + max-w-sm で自動拡張 + 最大幅制限
+      // w-auto + max-w-sm で自動拡張 + 最大幅制限、position: fixed で絶対配置
       tooltip.className = 'fixed z-50 bg-slate-900 text-slate-50 px-3 py-2 rounded-lg text-xs shadow-lg pointer-events-auto w-auto max-w-sm break-words leading-relaxed';
       tooltip.textContent = `${escapeHtml(dept.部署名)}: 受賞者 ${dept.受賞者数} 名（${dept.対象人数} 名中）`;
       document.body.appendChild(tooltip);
 
-      // ツールチップの位置を計算（画面端でのはみ出し防止）
+      // ツールチップの位置を計算（ビューポート座標を基準に）
       const rect_pos = group.getBoundingClientRect();
       let left = rect_pos.left + rect_pos.width / 2;
       let top = rect_pos.top - 40;
@@ -322,18 +331,19 @@ function attachChartTooltips(departments) {
       // 次フレームで幅を取得して位置を調整（レイアウト完了後）
       requestAnimationFrame(() => {
         const tooltipRect = tooltip.getBoundingClientRect();
+        const padding = 8;
 
         // 左端でのはみ出し防止
-        if (left - tooltipRect.width / 2 < 8) {
-          left = tooltipRect.width / 2 + 8;
+        if (left - tooltipRect.width / 2 < padding) {
+          left = tooltipRect.width / 2 + padding;
         }
         // 右端でのはみ出し防止
-        if (left + tooltipRect.width / 2 > window.innerWidth - 8) {
-          left = window.innerWidth - tooltipRect.width / 2 - 8;
+        if (left + tooltipRect.width / 2 > window.innerWidth - padding) {
+          left = window.innerWidth - tooltipRect.width / 2 - padding;
         }
         // 上端でのはみ出し防止（上に表示できない場合は下に移動）
-        if (top < 8) {
-          top = rect_pos.bottom + 8;
+        if (top < padding) {
+          top = rect_pos.bottom + padding;
         }
 
         tooltip.style.left = (left - tooltipRect.width / 2) + 'px';
