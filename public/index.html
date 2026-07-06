@@ -187,7 +187,7 @@
           </div>
 
           <!-- 表形式セクション（最上部）-->
-          <section class="glass-card overflow-hidden mb-8">
+          <section class="glass-card overflow-hidden mb-12">
             <div class="border-b border-slate-200 px-6 py-4">
               <h3 class="text-base font-bold text-slate-900">部署別詳細集計</h3>
             </div>
@@ -208,8 +208,32 @@
             </div>
           </section>
 
+          <!-- 賞別・部署内訳詳細マスタ表（新規）-->
+          <section class="glass-card overflow-hidden mb-12">
+            <div class="border-b border-slate-200 px-6 py-4">
+              <h3 class="text-base font-bold text-slate-900">賞別・部署内訳詳細</h3>
+              <p class="text-xs text-slate-500 mt-1">部署ごとの各賞別受賞人数を詳細に確認できます。受賞人数が多いほど濃く表示されます。</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[1000px] text-left text-sm">
+                <thead class="bg-slate-100 border-b-2 border-slate-200">
+                  <tr>
+                    <th class="px-6 py-4 font-bold text-slate-800 uppercase tracking-widest text-xs">部署名</th>
+                    <th class="px-6 py-4 text-center"><span class="award-badge award-top text-xs"><span aria-hidden="true">👑</span>トップ賞</span></th>
+                    <th class="px-6 py-4 text-center"><span class="award-badge award-gold text-xs"><span aria-hidden="true">🥇</span>金賞</span></th>
+                    <th class="px-6 py-4 text-center"><span class="award-badge award-silver text-xs"><span aria-hidden="true">🥈</span>銀賞</span></th>
+                    <th class="px-6 py-4 text-center"><span class="award-badge award-bronze text-xs"><span aria-hidden="true">🥉</span>銅賞</span></th>
+                    <th class="px-6 py-4 text-center"><span class="award-badge award-expect text-xs"><span aria-hidden="true">✨</span>期待賞</span></th>
+                    <th class="px-6 py-4 font-bold text-slate-800 uppercase tracking-widest text-xs text-center">合計</th>
+                  </tr>
+                </thead>
+                <tbody id="award-detail-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </section>
+
           <!-- グラフセクション（下部）-->
-          <div id="dept-charts" class="relative grid grid-cols-1 gap-6 lg:grid-cols-2"></div>
+          <div id="dept-charts" class="relative grid grid-cols-1 gap-6 lg:grid-cols-2 mb-12"></div>
         </div>
 
         <!-- ===== ビュー3: インセンティブルールについて ===== -->

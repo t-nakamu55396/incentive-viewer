@@ -2,6 +2,17 @@
 module.exports = {
   darkMode: 'class',
   content: ['./public/**/*.{html,js}'],
+  safelist: [
+    'bg-blue-50/50',
+    'bg-blue-50',
+    'bg-blue-100/70',
+    'text-slate-200',
+    'text-slate-700',
+    'text-slate-800',
+    'text-slate-900',
+    'font-semibold',
+    'bg-slate-50/40',
+  ],
   theme: {
     extend: {
       colors: {

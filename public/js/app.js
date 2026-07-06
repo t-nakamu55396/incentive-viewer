@@ -211,14 +211,17 @@ function generateBarChart(title, data, barColor, unit, chartId) {
 function renderDepartments(departments, total) {
   const chartsContainer = document.getElementById('dept-charts');
   const tableBody = document.getElementById('dept-table-body');
+  const awardDetailBody = document.getElementById('award-detail-table-body');
 
   if (!chartsContainer || !tableBody) return;
 
   chartsContainer.innerHTML = '';
   tableBody.innerHTML = '';
+  if (awardDetailBody) awardDetailBody.innerHTML = '';
 
   if (!departments || !departments.length) {
     tableBody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-slate-500">データがありません</td></tr>';
+    if (awardDetailBody) awardDetailBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-slate-500">データがありません</td></tr>';
     return;
   }
 
@@ -265,6 +268,138 @@ function renderDepartments(departments, total) {
   // 合計行を追加
   const totalRow = createTotalRow(departments);
   tableBody.appendChild(totalRow);
+
+  // 賞別・部署内訳詳細テーブルを描画
+  if (awardDetailBody) {
+    renderAwardDetailTable(departments, awardDetailBody);
+  }
+}
+
+/**
+ * セルの人数に応じて背景色クラスを返す。
+ * @param {*} count 人数（文字列・数値混在の可能性を考慮）
+ * @param {boolean} isNoneColumn 支給無し列かどうか
+ * @returns {string} Tailwindのクラス名文字列
+ */
+function getCellBgClass(count, isNoneColumn) {
+  // 数値への厳格なキャスト（型変換）
+  const numCount = Number(count) || 0;
+
+  // 支給無し列はヒートマップを適用しない
+  if (isNoneColumn) {
+    return numCount === 0 ? 'text-slate-200' : 'text-slate-700';
+  }
+
+  // 受賞者セルのヒートマップ（0 → 1-3 → 4-9 → 10+）
+  if (numCount === 0) {
+    return 'text-slate-200';
+  } else if (numCount >= 10) {
+    return 'bg-blue-100/70 text-slate-900 font-semibold';
+  } else if (numCount >= 4) {
+    return 'bg-blue-50 text-slate-800 font-semibold';
+  } else if (numCount >= 1) {
+    return 'bg-blue-50/50 text-slate-700 font-semibold';
+  }
+  return '';
+}
+
+/**
+ * 賞別・部署内訳詳細テーブルを描画する。
+ * @param {Array<Object>} departments 部署別データの配列
+ * @param {HTMLTableSectionElement} tbody テーブルボディ要素
+ */
+function renderAwardDetailTable(departments, tbody) {
+  if (!departments || !departments.length) return;
+
+  // 支給無し（'none'）を除外
+  const AWARD_KEYS = ['top', 'gold', 'silver', 'bronze', 'expect'];
+
+  // 部署ごとに行を生成
+  departments.forEach((d, i) => {
+    const tr = document.createElement('tr');
+    // ゼブラ柄（奇数・偶数で背景色を明示的に指定）+ ホバー効果
+    const isEven = i % 2 === 0;
+    const bgColor = isEven ? 'bg-slate-50/40' : 'bg-white';
+    tr.className = `animate-fade-in-up transition-colors ${bgColor} hover:bg-blue-50/30`;
+    tr.style.animationDelay = `${Math.min(i * 0.05, 0.5)}s`;
+
+    // 部署名セル
+    let html = `
+      <td class="px-6 py-4 font-medium text-slate-900">
+        <span class="inline-block rounded-md bg-slate-200/60 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-700 mr-2">${escapeHtml(d.部署CD)}</span>
+        <span class="font-semibold">${escapeHtml(d.部署名)}</span>
+      </td>`;
+
+    // 各賞ごとのカウントセル（受賞者（トップ〜期待賞）のみ）
+    let deptTotal = 0;
+    for (let keyIdx = 0; keyIdx < AWARD_KEYS.length; keyIdx++) {
+      const key = AWARD_KEYS[keyIdx];
+      const count = Number(d.賞 && d.賞[key] ? d.賞[key] : 0);
+      deptTotal += count;
+
+      const bgClass = getCellBgClass(count, false);
+      const cellClass = `px-6 py-4 text-center tabular-nums ${bgClass}`;
+
+      html += `<td class="${cellClass}">${fmtInt(count)}</td>`;
+    }
+
+    // 合計セル（部署内の全賞合計）
+    html += `<td class="px-6 py-4 text-center tabular-nums font-bold text-emerald-600">${fmtInt(deptTotal)}</td>`;
+    html += '</tr>';
+
+    tr.innerHTML = html;
+    tbody.appendChild(tr);
+  });
+
+  // 合計行を追加
+  const totalRow = createAwardDetailTotalRow(departments);
+  tbody.appendChild(totalRow);
+}
+
+/**
+ * 賞別内訳テーブル用の合計行を生成する。
+ * @param {Array<Object>} departments 部署別データの配列
+ * @returns {HTMLTableRowElement} 合計行
+ */
+function createAwardDetailTotalRow(departments) {
+  const tr = document.createElement('tr');
+  // 合計行は固定スタイル（ゼブラ柄・ホバーは適用しない）
+  tr.className = 'border-t-2 border-slate-300 bg-slate-100 font-bold transition-colors';
+
+  // 支給無し（'none'）を除外
+  const AWARD_KEYS = ['top', 'gold', 'silver', 'bronze', 'expect'];
+
+  // 合計値を計算（型変換を厳格に）
+  const totals = {};
+  let grandTotal = 0;
+  for (const key of AWARD_KEYS) {
+    totals[key] = 0;
+    for (const dept of departments) {
+      const count = Number(dept.賞 && dept.賞[key] ? dept.賞[key] : 0);
+      totals[key] += count;
+      grandTotal += count;
+    }
+  }
+
+  let html = `<td class="px-6 py-4 text-slate-900"><span class="text-base">合計</span></td>`;
+
+  // 各賞の合計（ヒートマップを適用）
+  for (let keyIdx = 0; keyIdx < AWARD_KEYS.length; keyIdx++) {
+    const key = AWARD_KEYS[keyIdx];
+    const count = totals[key];
+
+    const bgClass = getCellBgClass(count, false);
+    const cellClass = `px-6 py-4 text-center tabular-nums font-bold ${bgClass}`;
+
+    html += `<td class="${cellClass}">${fmtInt(count)}</td>`;
+  }
+
+  // 全体合計
+  html += `<td class="px-6 py-4 text-center tabular-nums font-bold text-emerald-700">${fmtInt(grandTotal)}</td>`;
+  html += '</tr>';
+
+  tr.innerHTML = html;
+  return tr;
 }
 
 /**
