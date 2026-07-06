@@ -282,7 +282,6 @@ function createTotalRow(departments) {
 
   tr.innerHTML = `
     <td class="px-6 py-4 font-bold text-slate-900">
-      <span class="inline-block rounded-md bg-slate-400/30 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-700 mr-2">計</span>
       <span class="text-base">合計</span>
     </td>
     <td class="px-6 py-4 text-right tabular-nums font-bold text-slate-900">${fmtInt(totalTargets)}</td>
