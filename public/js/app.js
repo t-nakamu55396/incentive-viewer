@@ -309,13 +309,36 @@ function attachChartTooltips(departments) {
     const rect = group.querySelector('rect');
     rect.addEventListener('mouseenter', (e) => {
       const tooltip = document.createElement('div');
-      tooltip.className = 'fixed z-50 bg-slate-900 text-slate-50 px-3 py-2 rounded-lg text-xs whitespace-nowrap shadow-lg pointer-events-none';
+      // whitespace-nowrap を削除、w-auto + max-w-sm で自動拡張 + 最大幅制限
+      tooltip.className = 'fixed z-50 bg-slate-900 text-slate-50 px-3 py-2 rounded-lg text-xs shadow-lg pointer-events-auto w-auto max-w-sm break-words leading-relaxed';
       tooltip.textContent = `${escapeHtml(dept.部署名)}: 受賞者 ${dept.受賞者数} 名（${dept.対象人数} 名中）`;
       document.body.appendChild(tooltip);
 
+      // ツールチップの位置を計算（画面端でのはみ出し防止）
       const rect_pos = group.getBoundingClientRect();
-      tooltip.style.left = (rect_pos.left + rect_pos.width / 2 - tooltip.offsetWidth / 2) + 'px';
-      tooltip.style.top = (rect_pos.top - 35) + 'px';
+      let left = rect_pos.left + rect_pos.width / 2;
+      let top = rect_pos.top - 40;
+
+      // 次フレームで幅を取得して位置を調整（レイアウト完了後）
+      requestAnimationFrame(() => {
+        const tooltipRect = tooltip.getBoundingClientRect();
+
+        // 左端でのはみ出し防止
+        if (left - tooltipRect.width / 2 < 8) {
+          left = tooltipRect.width / 2 + 8;
+        }
+        // 右端でのはみ出し防止
+        if (left + tooltipRect.width / 2 > window.innerWidth - 8) {
+          left = window.innerWidth - tooltipRect.width / 2 - 8;
+        }
+        // 上端でのはみ出し防止（上に表示できない場合は下に移動）
+        if (top < 8) {
+          top = rect_pos.bottom + 8;
+        }
+
+        tooltip.style.left = (left - tooltipRect.width / 2) + 'px';
+        tooltip.style.top = top + 'px';
+      });
 
       rect.dataset.tooltip = tooltip.id = 'chart-tip-' + Math.random();
       rect.addEventListener('mouseleave', () => {
