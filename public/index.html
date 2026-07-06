@@ -182,15 +182,12 @@
           <div class="mb-6">
             <h2 class="text-lg font-bold text-slate-900">部署別集計</h2>
             <p class="text-xs text-slate-500">
-              インセンティブ対象者を部署単位で集計。詳細な比較分析はグラフをご参照ください。
+              インセンティブ対象者を部署単位で集計。表で詳細を確認し、グラフで比較分析できます。
             </p>
           </div>
 
-          <!-- グラフセクション -->
-          <div id="dept-charts" class="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2"></div>
-
-          <!-- 表形式セクション -->
-          <section class="glass-card overflow-hidden">
+          <!-- 表形式セクション（最上部）-->
+          <section class="glass-card overflow-hidden mb-8">
             <div class="border-b border-slate-200 px-6 py-4">
               <h3 class="text-base font-bold text-slate-900">部署別詳細集計</h3>
             </div>
@@ -210,6 +207,9 @@
               </table>
             </div>
           </section>
+
+          <!-- グラフセクション（下部）-->
+          <div id="dept-charts" class="grid grid-cols-1 gap-6 lg:grid-cols-2"></div>
         </div>
 
         <!-- ===== ビュー3: インセンティブルールについて ===== -->

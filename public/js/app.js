@@ -229,12 +229,12 @@ function renderDepartments(departments, total) {
     value: d.受賞者比率,
   }));
 
-  // グラフを描画（上部）
+  // グラフを描画
   const chart1Html = generateBarChart('部署別 受賞者数の比較', chartData1, '#10b981', '人');
   const chart2Html = generateBarChart('部署別 受賞比率（%）の比較', chartData2, '#f59e0b', '%');
   chartsContainer.innerHTML = chart1Html + chart2Html;
 
-  // グラフのツールチップ機能（後述）
+  // グラフのツールチップ機能
   attachChartTooltips(departments);
 
   // 表形式でデータを描画
@@ -260,6 +260,43 @@ function renderDepartments(departments, total) {
     `;
     tableBody.appendChild(tr);
   });
+
+  // 合計行を追加
+  const totalRow = createTotalRow(departments);
+  tableBody.appendChild(totalRow);
+}
+
+/**
+ * 合計行を生成する。
+ * @param {Array<Object>} departments 部署別データの配列
+ * @returns {HTMLTableRowElement} 合計行
+ */
+function createTotalRow(departments) {
+  const tr = document.createElement('tr');
+  tr.className = 'border-t-2 border-slate-300 bg-gradient-to-r from-slate-100/80 to-slate-50/50 hover:bg-gradient-to-r hover:from-slate-100 hover:to-slate-50';
+
+  // 全体の合計値を計算
+  const totalTargets = departments.reduce((sum, d) => sum + d.対象人数, 0);
+  const totalAwards = departments.reduce((sum, d) => sum + d.受賞者数, 0);
+  const overallRatio = totalTargets > 0 ? (totalAwards / totalTargets) * 100 : 0;
+
+  tr.innerHTML = `
+    <td class="px-6 py-4 font-bold text-slate-900">
+      <span class="inline-block rounded-md bg-slate-400/30 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-700 mr-2">計</span>
+      <span class="text-base">合計</span>
+    </td>
+    <td class="px-6 py-4 text-right tabular-nums font-bold text-slate-900">${fmtInt(totalTargets)}</td>
+    <td class="px-6 py-4 text-right tabular-nums font-bold text-emerald-700">${fmtInt(totalAwards)}</td>
+    <td class="px-6 py-4 text-center tabular-nums font-bold text-slate-900">${fmtInt(totalAwards)}<span class="text-slate-400"> / </span>${fmtInt(totalTargets)}</td>
+    <td class="px-6 py-4 text-right tabular-nums">
+      <span class="inline-block rounded-lg bg-sky-200 text-sky-800 px-3 py-1 font-bold text-sm">${fmtRatio(overallRatio)}</span>
+    </td>
+    <td class="px-6 py-4 text-right tabular-nums font-semibold text-slate-700">
+      <span class="text-slate-400">—</span>
+    </td>
+  `;
+
+  return tr;
 }
 
 /** グラフのバーにツールチップ機能を追加する。 */
