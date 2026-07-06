@@ -452,8 +452,8 @@ function attachChartTooltips(departments, chartId) {
     const rect = group.querySelector('rect');
     rect.addEventListener('mouseenter', (e) => {
       const tooltip = document.createElement('div');
-      // w-auto + max-w-sm で自動拡張 + 最大幅制限、position: fixed で絶対配置
-      tooltip.className = 'fixed z-50 bg-slate-900 text-slate-50 px-3 py-2 rounded-lg text-xs shadow-lg pointer-events-auto w-auto max-w-sm break-words leading-relaxed';
+      // w-auto + max-w-3xl で自動拡張 + 十分な幅を確保、position: fixed で絶対配置
+      tooltip.className = 'fixed z-50 bg-slate-900 text-slate-50 px-3 py-2 rounded-lg text-xs shadow-lg pointer-events-auto w-auto max-w-3xl break-words leading-relaxed';
       tooltip.textContent = `${escapeHtml(dept.部署名)}: 受賞者 ${dept.受賞者数} 名（${dept.対象人数} 名中）`;
       document.body.appendChild(tooltip);
 
@@ -819,8 +819,7 @@ function tipProductivity(row) {
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   };
   const lead =
-    `「収益対応時間${fmtPt(avg('収益対応時間'))}時間÷総労働時間${fmtPt(avg('総労働時間'))}時間」 ` +
-    `<b class="text-sky-300">${fmtPct(row.生産性)}</b> が生産性ポイントです。`;
+    `「収益対応時間${fmtPt(avg('収益対応時間'))}時間÷総労働時間${fmtPt(avg('総労働時間'))}時間」 <span class="text-sky-300 font-semibold">${fmtPct(row.生産性)}</span> が生産性ポイントです。`;
   const items = row.details.map(
     (d) =>
       `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対応時間：${fmtHours(d.算出対象時間)}`
@@ -835,11 +834,9 @@ function tipRevenue(row) {
   const capped = row.収益力合計 > row.収益力;
   const totalRevenue = row.details.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
   let lead =
-    `対象案件の収益金額合計は<b class="text-amber-300">${fmtYen(totalRevenue)}</b>のため、` +
-    `収益力ポイントは<b class="text-amber-300">${fmtPt(row.収益力)}</b>ptです。` +
-    `<span class="text-slate-400">（上限は70pt）</span>`;
+    `対象案件の収益金額合計は<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>のため、収益力ポイントは<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt（上限70pt）です。`;
   if (capped) {
-    lead += `<br>上限を超えたため <b class="text-amber-300">${fmtPt(row.収益力)}pt</b> に補正しています。`;
+    lead += ` 上限を超えたため <span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt に補正しています。`;
   }
   const items = row.details.map(
     (d) =>
@@ -1079,7 +1076,7 @@ let tipLockEl = null; // ロックの起点となったセル要素
 function initTooltip() {
   tooltipEl = document.createElement('div');
   tooltipEl.className =
-    'pointer-events-none fixed z-50 hidden max-w-sm rounded-xl border border-white/10 bg-ink-800/90 p-4 text-xs leading-relaxed text-slate-200 opacity-0 shadow-card backdrop-blur transition-opacity duration-200';
+    'pointer-events-none fixed z-50 hidden max-w-3xl rounded-xl border border-white/10 bg-ink-800/90 p-4 text-xs leading-relaxed text-slate-200 opacity-0 shadow-card backdrop-blur transition-opacity duration-200';
   document.body.appendChild(tooltipEl);
 
   // 固定中（pointer-events 有効）にツールチップ上でホイールを回した際も、
