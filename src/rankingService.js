@@ -4,9 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
 const { loadMasters } = require('./data/masters');
-const { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds } = require('./data/shuukei');
-const { loadAllExtract } = require('./data/extractAll');
-const { loadAiRating } = require('./data/aiRating');
+const { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations } = require('./data/shuukei');
+const { loadAllExtract, loadOutOfScopeReasons } = require('./data/extractAll');
 const { buildRanking } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
 const { getDisplayConfig } = require('./config');
@@ -22,7 +21,6 @@ const DATA_CSV = path.join(DATA_DIR, '抽出データ.csv');
 const MASTER_CSV = path.join(DATA_DIR, '基準pt.csv');
 const SHUUKEI_CSV = path.join(DATA_DIR, '集計.csv');
 const EXTRACT_ALL_CSV = path.join(DATA_DIR, '抽出データ(ALL).csv');
-const AI_RATING_CSV = path.join(DATA_DIR, 'AI評価.csv');
 
 let cache = null;
 
@@ -52,16 +50,25 @@ function reload() {
       console.warn('抽出データ(ALL).csv の読み込みに失敗（対象外案件なしで継続）:', e.message);
     }
   }
-  // AI評価.csv は無くても動作させる（社員名ホバーのAI評価表示が無効になるだけ）。
-  let aiRatings = new Map();
-  if (fs.existsSync(AI_RATING_CSV)) {
+  // 抽出データ.csv から対象外理由を読み込む
+  let outOfScopeReasons = new Map();
+  if (fs.existsSync(DATA_CSV)) {
     try {
-      aiRatings = loadAiRating(AI_RATING_CSV);
+      outOfScopeReasons = loadOutOfScopeReasons(DATA_CSV);
     } catch (e) {
-      console.warn('AI評価.csv の読み込みに失敗（AI評価表示なしで継続）:', e.message);
+      console.warn('抽出データ.csv の対象外理由読み込みに失敗（対象外理由表示なしで継続）:', e.message);
     }
   }
-  const ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiRatings, validEmployeeIds);
+  // AI評価は集計.csv から読み込む（AI評価列が無い場合は空Mapが返される）。
+  let aiEvaluations = new Map();
+  if (fs.existsSync(SHUUKEI_CSV)) {
+    try {
+      aiEvaluations = loadAiEvaluations(SHUUKEI_CSV);
+    } catch (e) {
+      console.warn('集計.csv のAI評価読み込みに失敗（AI評価表示なしで継続）:', e.message);
+    }
+  }
+  const ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons);
   const departments = buildDepartmentSummary(ranking, masters);
   cache = {
     ranking,
@@ -86,4 +93,4 @@ function getRanking() {
   return cache;
 }
 
-module.exports = { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV, AI_RATING_CSV };
+module.exports = { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV };

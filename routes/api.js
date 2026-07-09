@@ -2,14 +2,13 @@
 
 const fs = require('fs');
 const express = require('express');
-const { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV, AI_RATING_CSV } = require('../src/rankingService');
+const { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV } = require('../src/rankingService');
 const { loadCsvObjects, loadCsvRows } = require('../src/data/csvLoader');
 const {
   validateIncentiveData,
   validateMasterLayout,
   validateShuukeiLayout,
   validateAllExtractLayout,
-  validateAiRating,
 } = require('../src/data/validation');
 const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
 
@@ -49,14 +48,6 @@ const UPLOAD_TARGETS = {
     validate(tmpPath) {
       const rows = loadCsvRows(tmpPath);
       return validateMasterLayout(rows, { label: '基準pt.csv' });
-    },
-  },
-  'ai-rating': {
-    label: 'AI評価.csv',
-    path: AI_RATING_CSV,
-    validate(tmpPath) {
-      const { records } = loadCsvObjects(tmpPath);
-      return validateAiRating(records, { label: 'AI評価.csv' });
     },
   },
 };

@@ -1,6 +1,6 @@
 'use strict';
 
-const { loadCsvRows, normalizeHeader } = require('./csvLoader');
+const { loadCsvRows, loadCsvObjects, normalizeHeader } = require('./csvLoader');
 
 /**
  * 集計.csv 読込
@@ -109,4 +109,60 @@ function loadValidEmployeeIds(filePath) {
   return validIds;
 }
 
-module.exports = { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, isEmployeeId, COL_EMP_ID, COL_REASON };
+/**
+ * 集計.csv から 社員番号 → AI評価 の Map を構築する。
+ * 集計.csv は最初にサマリーセクションがあるため、ヘッダー行（「順位」を含む行）を検出してから
+ * AI評価列を抽出する。同一社員番号が複数行ある場合は、AI評価が入っている行を優先する。
+ * @param {string} filePath
+ * @returns {Map<string,string>}
+ */
+function loadAiEvaluations(filePath) {
+  try {
+    const rows = loadCsvRows(filePath);
+    const map = new Map();
+    let headerRowIdx = -1;
+    let aiEvalColIdx = -1;
+
+    // ヘッダー行を検出（「順位」を含む行）
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (!Array.isArray(row)) continue;
+      if (row.some((c) => String(c == null ? '' : c).trim() === '順位')) {
+        headerRowIdx = i;
+        // AI評価列のインデックスを検出
+        for (let j = 0; j < row.length; j++) {
+          if (String(row[j] == null ? '' : row[j]).trim() === 'AI評価') {
+            aiEvalColIdx = j;
+            break;
+          }
+        }
+        break;
+      }
+    }
+
+    // ヘッダー行またはAI評価列が見つからない場合は空Mapを返す
+    if (headerRowIdx < 0 || aiEvalColIdx < 0) {
+      return new Map();
+    }
+
+    // ヘッダー行の次行以降を処理
+    const empIdColIdx = 3; // 社員番号は4列目（0-indexed で3）
+    for (let i = headerRowIdx + 1; i < rows.length; i++) {
+      const row = rows[i];
+      if (!Array.isArray(row)) continue;
+      const empId = String(row[empIdColIdx] == null ? '' : row[empIdColIdx]).trim();
+      if (!isEmployeeId(empId)) continue;
+      const aiEval = String(row[aiEvalColIdx] == null ? '' : row[aiEvalColIdx]).trim();
+      // 既に評価つきで登録済みなら上書きしない
+      if (map.has(empId) && map.get(empId)) continue;
+      map.set(empId, aiEval);
+    }
+
+    return map;
+  } catch (e) {
+    // エラーが発生した場合は空Mapを返す
+    return new Map();
+  }
+}
+
+module.exports = { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations, isEmployeeId, COL_EMP_ID, COL_REASON };

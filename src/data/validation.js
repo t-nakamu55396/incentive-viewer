@@ -39,9 +39,6 @@ const REQUIRED_MASTER_TOKENS = ['品質（対工期進捗率）', '規模', 'Pt'
 // 抽出データ(ALL).csv に必須の列（対象外案件の判定に使用）
 const REQUIRED_EXTRACT_ALL_COLUMNS = ['社員番号', '工番', '工番名'];
 
-// AI評価.csv に必須の列（社員名ホバー時のAI講評表示に使用）
-const REQUIRED_AI_RATING_COLUMNS = ['社員番号', 'AI評価'];
-
 // 集計.csv で社員番号が入る列・不備理由が入る列のインデックス
 const SHUUKEI_EMP_ID_COL = 3;
 const SHUUKEI_REASON_COL = 11;
@@ -279,33 +276,6 @@ function validateAllExtractLayout(records, options = {}) {
 }
 
 /**
- * AI評価.csv（オブジェクト配列）のレイアウトチェック。
- * 必須列（社員番号 / AI評価）がすべて存在するかを確認する。
- * @param {Array<Object>} records ヘッダーをキーに持つレコード配列
- * @param {{label?:string}} [options] label: エラー文に出すファイル名
- * @returns {{ok:boolean, errors:string[], warnings:string[]}}
- */
-function validateAiRating(records, options = {}) {
-  const errors = [];
-  const warnings = [];
-  const label = options.label || 'AI評価.csv';
-
-  if (!Array.isArray(records) || records.length === 0) {
-    return { ok: false, errors: [`${label}にデータがありません（ヘッダーのみ、または0行）。`], warnings };
-  }
-
-  const colIndex = buildColumnIndex(records);
-  const missing = REQUIRED_AI_RATING_COLUMNS.filter(
-    (col) => colIndex.get(normalizeHeader(col)) === undefined
-  );
-  for (const col of missing) {
-    errors.push(`${label}に『${col}』列が見つかりません。`);
-  }
-
-  return { ok: errors.length === 0, errors, warnings };
-}
-
-/**
  * 二次元配列（1行目ヘッダー）をオブジェクト配列に変換する。
  * Google Sheets API 等から取得した values をそのまま渡せる。
  * @param {Array<Array<*>>} matrix
@@ -331,11 +301,9 @@ module.exports = {
   validateMasterLayout,
   validateShuukeiLayout,
   validateAllExtractLayout,
-  validateAiRating,
   recordsFromMatrix,
   REQUIRED_EXTRACT_COLUMNS,
   NUMERIC_EXTRACT_COLUMNS,
   REQUIRED_MASTER_TOKENS,
   REQUIRED_EXTRACT_ALL_COLUMNS,
-  REQUIRED_AI_RATING_COLUMNS,
 };
