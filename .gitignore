@@ -14,4 +14,4 @@ verify-*.js
 *.pdf
 
 # Documentation and data files
-docs/
+# docs/ は git 管理対象（移行手順書などはプロジェクト資産）
