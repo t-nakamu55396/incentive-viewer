@@ -3,7 +3,7 @@ const path = require('path');
 const apiRouter = require('./routes/api');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 const HOST = process.env.HOST || '0.0.0.0';
 
 // JSONボディのパース（CSVアップロードはbase64で送るため上限を引き上げる）
