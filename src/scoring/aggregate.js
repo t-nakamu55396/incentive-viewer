@@ -24,7 +24,7 @@ const COL = {
   empId: '社員番号',
   empName: '社員名',
   position: 'スキルポジション',
-  project: '税務研究会ﾘﾒｲｸ・端末追加', // 対象案件名
+  project: '工番名', // 対象案件名
   workNo: '工番',
   targetFlg: '対象FLG',
   progress: '対工期（入力）',
