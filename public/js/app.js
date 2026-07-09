@@ -569,7 +569,7 @@ function renderPodium(top3) {
 
     // ツールチップを各指標に紐付け
     const tips = buildTips(row);
-    card.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, tips[el.dataset.tip]));
+    card.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, tips[el.dataset.tip], row));
     podium.appendChild(card);
   });
 
@@ -682,13 +682,13 @@ function renderTable(ranking) {
     // 不備社員は全指標のホバーで「不備理由」を表示。それ以外は指標ごとの内訳を表示。
     if (row.不備) {
       const reasonTip = tipDeficiency(row);
-      tr.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, reasonTip));
+      tr.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, reasonTip, row));
     } else {
       const tips = buildTips(row);
-      tr.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, tips[el.dataset.tip]));
+      tr.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, tips[el.dataset.tip], row));
     }
     // 社員名ホバーはAI評価を表示（不備・非不備を問わず。AI評価が無ければ非表示）。
-    attachTip(tr.querySelector('.js-name-tip'), tipAI(row));
+    attachTip(tr.querySelector('.js-name-tip'), tipAI(row), row);
     body.appendChild(tr);
   });
 
@@ -1131,87 +1131,336 @@ function renderRules() {
   root.innerHTML = header + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10;
 }
 
-// ===== ツールチップ表示エンジン =====
-let tooltipEl = null;
-let tipHideTimer = null;
-// クリック固定（ロック）状態。ロック中はホバーによる表示切替・追従・非表示を停止し、
-// ツールチップ自体を操作可能（pointer-events 有効）にしてスクロール／テキスト選択を許可する。
-let tipLocked = false;
-let tipLockEl = null; // ロックの起点となったセル要素
+// ===== ツールチップ表示エンジン（マルチウィンドウ化） =====
+// 複数のツールチップを同時表示するための状態管理
+const tooltips = {}; // キー: tipId, 値: { html, element, isDragging, dragStart, dragOffset, zIndex }
+let nextZIndex = 1000;
+let tipHideTimers = {}; // ホバー時の hide タイマーの管理（キー: tipId）
+let currentDraggingTipId = null; // 現在ドラッグ中のツールチップID
 
 function initTooltip() {
-  tooltipEl = document.createElement('div');
-  tooltipEl.className =
-    'pointer-events-none fixed z-50 hidden w-[850px] max-w-3xl rounded-xl border border-white/10 bg-ink-800/90 p-4 text-xs leading-relaxed text-slate-200 opacity-0 shadow-card backdrop-blur transition-opacity duration-200';
-  document.body.appendChild(tooltipEl);
+  // ツールチップコンテナを作成（複数のツールチップを配置）
+  const container = document.createElement('div');
+  container.id = 'js-tips-container';
+  container.className = 'fixed inset-0 pointer-events-none';
+  // インラインスタイルで z-index を高い値に設定（表彰台や他の要素より前面に）
+  container.style.zIndex = '9999';
+  document.body.appendChild(container);
 
-  // 固定中（pointer-events 有効）にツールチップ上でホイールを回した際も、
-  // 内部リスト（.tip-scroll）を優先スクロールさせる（非スクロール余白上でも取りこぼさない）。
-  tooltipEl.addEventListener('wheel', onTipWheel, { passive: false });
+  // ドラッグ移動（document レベル）
+  document.addEventListener('mousemove', onDragMove);
+  // ドラッグ終了（document レベル）
+  document.addEventListener('mouseup', stopDrag);
 
-  // アウトサイドクリックで固定解除。ツールチップ内部および data-tip セル上のクリックは
-  // それぞれの挙動（内部操作／トグル・切替）を優先するため対象外にする。
-  document.addEventListener('click', (e) => {
-    if (!tipLocked) return;
-    if (tooltipEl.contains(e.target)) return; // 内部操作（スクロール/選択）は維持
-    if (e.target.closest('[data-tip]')) return; // セルのクリックは各自のトグルへ委譲
-    unlockTip();
+  // アウトサイドクリックで全ツールチップを閉じない（複数表示なので、個別のクローズボタンに委譲）
+  // ただし、セルをクリックしたときは新しいツールチップを追加する
+}
+
+/**
+ * セルにツールチップ機能を付与。
+ * - ホバー時：一時的なツールチップを表示（従来のホバーツールチップ）
+ * - クリック時：固定ウィンドウとして追加（マルチウィンドウ化）
+ * @param {HTMLElement} el - ツールチップ対象のセル要素
+ * @param {string} html - ツールチップのコンテンツ
+ * @param {Object} rowData - 社員データオブジェクト（オプション、社員番号と名前抽出用）
+ */
+function attachTip(el, html, rowData) {
+  if (!html) return;
+
+  // ホバー時の一時的なツールチップ表示機能
+  el.addEventListener('mouseenter', () => {
+    // ロック中（固定ウィンドウ表示中）はホバーツールチップを非表示
+    if (Object.keys(tooltips).length > 0) return;
+    showHoverTip(html);
+  });
+  el.addEventListener('mousemove', (e) => {
+    if (Object.keys(tooltips).length > 0) return;
+    moveHoverTip(e);
+  });
+  el.addEventListener('mouseleave', () => {
+    // ホバーツールチップを非表示（遅延）
+    hideHoverTip();
+  });
+
+  el.addEventListener('wheel', onTipWheel, { passive: false });
+
+  // クリックで新しいツールチップウィンドウを追加（またはトグル）
+  el.addEventListener('click', (e) => toggleWindowTip(el, html, e, rowData));
+}
+
+/**
+ * セル要素から社員情報を抽出。
+ * rowData が提供されている場合はそれを優先。
+ */
+function extractEmployeeInfo(el, rowData) {
+  // rowData が提供されている場合はそれを使用（表彰台や行データから直接取得）
+  if (rowData && rowData.社員番号 && rowData.社員名) {
+    return {
+      employeeId: rowData.社員番号,
+      employeeName: rowData.社員名,
+    };
+  }
+
+  // rowData がない場合、セル要素から抽出（テーブルの場合）
+  const row = el.closest('tr');
+  if (!row) return { employeeId: '', employeeName: '' };
+
+  const tds = row.querySelectorAll('td');
+  const employeeId = tds[2]?.textContent?.trim() || '';
+  const employeeName = tds[3]?.textContent?.trim() || '';
+
+  return { employeeId, employeeName };
+}
+
+/**
+ * ホバー時のツールチップ表示（従来の挙動を維持）。
+ * 固定ウィンドウがない場合のみ表示。
+ * 既存要素を再利用して、表示/非表示の状態を管理。
+ */
+let hoverTipEl = null;
+let hoverTipHideTimer = null;
+
+function showHoverTip(html) {
+  // 保留中の hide タイマーをキャンセル
+  if (hoverTipHideTimer) {
+    clearTimeout(hoverTipHideTimer);
+    hoverTipHideTimer = null;
+  }
+
+  // 要素がなければ作成（最初の1回のみ）
+  if (!hoverTipEl) {
+    hoverTipEl = document.createElement('div');
+    hoverTipEl.className = 'pointer-events-none fixed z-50 w-[850px] max-w-3xl rounded-xl border border-white/10 bg-ink-800/90 text-xs leading-relaxed text-slate-200 shadow-card backdrop-blur transition-opacity duration-200 opacity-0';
+    hoverTipEl.innerHTML = `<div class="js-tip-content p-4 overflow-hidden"></div>`;
+    document.body.appendChild(hoverTipEl);
+  }
+
+  // 内容を更新
+  const content = hoverTipEl.querySelector('.js-tip-content');
+  if (content) content.innerHTML = html;
+
+  // 表示状態にする
+  hoverTipEl.style.display = 'block';  // display をリセット（hideで hidden になっているため）
+  hoverTipEl.classList.remove('opacity-0', 'pointer-events-none');
+  requestAnimationFrame(() => {
+    if (hoverTipEl) hoverTipEl.classList.remove('opacity-0');
   });
 }
 
-function attachTip(el, html) {
-  if (!html) return;
-  // 通常のホバー表示（ロック中は抑止して固定表示を優先）。
-  el.addEventListener('mouseenter', () => { if (!tipLocked) showTip(html); });
-  el.addEventListener('mousemove', (e) => { if (!tipLocked) moveTip(e); });
-  el.addEventListener('mouseleave', () => { if (!tipLocked) hideTip(); });
-  // ホバーしたまま（カーソルはセル上、ツールチップは pointer-events-none）ホイールを回すと、
-  // 画面全体ではなくツールチップ内のリスト（.tip-scroll）を優先してスクロールさせる。
-  el.addEventListener('wheel', onTipWheel, { passive: false });
-  // クリックで固定モードへ昇格／解除（トグル）。
-  el.addEventListener('click', (e) => toggleTipLock(el, html, e));
+function moveHoverTip(e) {
+  if (!hoverTipEl || hoverTipEl.style.opacity === '0') return;
+
+  const pad = 16;
+  const rect = hoverTipEl.getBoundingClientRect();
+  let x = e.clientX + pad;
+  let y = e.clientY + pad;
+  if (x + rect.width > window.innerWidth - 8) x = e.clientX - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 8) y = e.clientY - rect.height - pad;
+  hoverTipEl.style.left = `${Math.max(8, x)}px`;
+  hoverTipEl.style.top = `${Math.max(8, y)}px`;
 }
 
-/**
- * クリックによるツールチップの固定（ロック）トグル。
- * - 同じセルを再クリック → 解除して閉じる
- * - 別セルをクリック → そのセルの内容へ固定を切り替え（クリック位置に配置）
- * ロック中は pointer-events を有効化し、内部スクロールバー操作・テキスト選択・コピーを可能にする。
- */
-function toggleTipLock(el, html, e) {
-  if (!html) return;
-  e.stopPropagation(); // document のアウトサイドクリックへ伝播させない
-  if (tipLocked && tipLockEl === el) {
-    unlockTip();
-    return;
+function hideHoverTip() {
+  if (!hoverTipEl) return;
+
+  // 保留中の hide タイマーをキャンセル
+  if (hoverTipHideTimer) {
+    clearTimeout(hoverTipHideTimer);
+    hoverTipHideTimer = null;
   }
-  tipLocked = true;
-  tipLockEl = el;
-  showTip(html);
-  placeTip(e.clientX, e.clientY); // クリック位置に固定配置
-  tooltipEl.classList.remove('pointer-events-none'); // 内部操作を許可
-}
 
-/** 固定を解除し、通常のホバー挙動（pointer-events 無効）へ戻して閉じる。 */
-function unlockTip() {
-  tipLocked = false;
-  tipLockEl = null;
-  tooltipEl.classList.add('pointer-events-none');
-  hideTip();
+  // フェードアウト
+  hoverTipEl.classList.add('opacity-0', 'pointer-events-none');
+
+  // フェードアウト完了後に非表示化
+  hoverTipHideTimer = setTimeout(() => {
+    if (hoverTipEl) {
+      hoverTipEl.style.display = 'none';
+    }
+    hoverTipHideTimer = null;
+  }, 200);
 }
 
 /**
- * セル上でのホイール操作をツールチップ内のスクロール領域へ転送する。
- * 表示中の .tip-scroll のうち、ホイール方向にまだスクロール余地があるものを動かし、
- * その場合のみ既定の画面スクロールを抑止する（端まで来たら通常スクロールに戻す）。
+ * クリックによるツールチップウィンドウのトグル（マルチウィンドウ対応）。
+ * - 同じセルを再クリック → ウィンドウを閉じる（トグル）
+ * - 別のセルをクリック → 新しいウィンドウを追加
+ */
+function toggleWindowTip(el, html, e, rowData) {
+  if (!html) return;
+  e.stopPropagation();
+
+  // セルから識別子を生成（社員情報と項目タイプから）
+  const tipId = generateTipId(el, rowData);
+  const empInfo = extractEmployeeInfo(el, rowData);
+
+  if (tooltips[tipId]) {
+    // 既に開いている場合は閉じる（トグル）
+    closeTooltipWindow(tipId);
+  } else {
+    // 新しいウィンドウを作成
+    createTooltipWindow(tipId, html, e.clientX, e.clientY, empInfo.employeeId, empInfo.employeeName);
+  }
+}
+
+/**
+ * セルから一意なツールチップIDを生成。
+ * rowData が提供されている場合はそれを使用（表彰台対応）。
+ */
+function generateTipId(el, rowData) {
+  let employeeId = '';
+
+  // rowData が提供されている場合はそれから取得
+  if (rowData && rowData.社員番号) {
+    employeeId = rowData.社員番号;
+  } else {
+    // rowData がない場合、セル要素から抽出（テーブルの場合）
+    const row = el.closest('tr');
+    if (row) {
+      const tds = row.querySelectorAll('td');
+      employeeId = tds[2]?.textContent?.trim() || '';
+    }
+  }
+
+  // 社員番号がない場合はランダムIDを使用
+  if (!employeeId) {
+    return `tip_${Math.random().toString(36).substring(7)}`;
+  }
+
+  const tipType = el.dataset.tip || 'unknown';
+  return `${employeeId}_${tipType}`;
+}
+
+/**
+ * 新しいツールチップウィンドウを作成して表示。
+ * @param {string} tipId - ツールチップの一意なID
+ * @param {string} html - ツールチップのコンテンツ（HTML）
+ * @param {number} clientX - クリック時のX座標
+ * @param {number} clientY - クリック時のY座標
+ * @param {string} employeeId - 社員番号
+ * @param {string} employeeName - 社員名
+ */
+function createTooltipWindow(tipId, html, clientX, clientY, employeeId = '', employeeName = '') {
+  const container = document.getElementById('js-tips-container');
+  if (!container) return;
+
+  // ウィンドウ要素を作成
+  const windowEl = document.createElement('div');
+  windowEl.id = `tooltip-${tipId}`;
+  windowEl.className = 'fixed w-[850px] max-w-3xl rounded-xl border border-white/10 bg-ink-800/90 text-xs leading-relaxed text-slate-200 shadow-card backdrop-blur pointer-events-auto';
+  windowEl.style.zIndex = nextZIndex++;
+
+  // ヘッダーに社員情報を表示
+  const empInfo = employeeId || employeeName
+    ? `<span class="text-slate-300">${escapeHtml(employeeId)} · ${escapeHtml(employeeName)}</span>`
+    : '<span class="text-slate-400">情報</span>';
+
+  windowEl.innerHTML = `
+    <div class="js-tip-header flex items-center justify-between border-b border-white/10 px-4 py-3 cursor-move select-none hover:bg-white/5 bg-white/10">
+      <span class="flex-1 font-semibold text-slate-100">${empInfo}</span>
+      <button class="js-tip-close ml-2 inline-flex items-center justify-center h-5 w-5 rounded hover:bg-white/10 text-slate-300 hover:text-slate-100 transition-colors" aria-label="閉じる">✕</button>
+    </div>
+    <div class="js-tip-content p-4 overflow-hidden max-h-96"></div>
+  `;
+  container.appendChild(windowEl);
+
+  // コンテンツをセット
+  const contentEl = windowEl.querySelector('.js-tip-content');
+  if (contentEl) contentEl.innerHTML = html;
+
+  // ヘッダーをドラッグ可能に
+  const header = windowEl.querySelector('.js-tip-header');
+  if (header) {
+    header.addEventListener('mousedown', (e) => startDrag(e, tipId, windowEl));
+  }
+
+  // クローズボタン
+  const closeBtn = windowEl.querySelector('.js-tip-close');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => closeTooltipWindow(tipId));
+  }
+
+  // ホイールスクロール対応
+  windowEl.addEventListener('wheel', (e) => onWindowTipWheel(e, windowEl), { passive: false });
+
+  // ウィンドウをクリックしたら最前面に
+  windowEl.addEventListener('mousedown', () => bringToFront(tipId));
+
+  // ツールチップの位置を計算
+  const rect = windowEl.getBoundingClientRect();
+  const pad = 16;
+  let x = clientX + pad;
+  let y = clientY + pad;
+  if (x + rect.width > window.innerWidth - 8) x = clientX - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 8) y = clientY - rect.height - pad;
+  windowEl.style.left = `${Math.max(8, x)}px`;
+  windowEl.style.top = `${Math.max(8, y)}px`;
+
+  // 状態を保存
+  tooltips[tipId] = {
+    html,
+    element: windowEl,
+    isDragging: false,
+    dragStart: { x: 0, y: 0 },
+    dragOffset: { x: 0, y: 0 },
+    zIndex: windowEl.style.zIndex,
+  };
+}
+
+/**
+ * ツールチップウィンドウを閉じる。
+ */
+function closeTooltipWindow(tipId) {
+  const tooltip = tooltips[tipId];
+  if (!tooltip) return;
+
+  tooltip.element.remove();
+  delete tooltips[tipId];
+}
+
+/**
+ * ツールチップウィンドウを最前面に表示。
+ */
+function bringToFront(tipId) {
+  const tooltip = tooltips[tipId];
+  if (!tooltip) return;
+
+  tooltip.element.style.zIndex = nextZIndex++;
+  tooltip.zIndex = tooltip.element.style.zIndex;
+}
+
+/**
+ * セル上でのホイール操作をツールチップ内のスクロール領域へ転送する（セルのホバー時）。
  */
 function onTipWheel(e) {
-  if (!tooltipEl || tooltipEl.classList.contains('hidden')) return;
-  const scrollers = tooltipEl.querySelectorAll('.tip-scroll');
+  // ホバーツールチップ上でのホイール
+  if (hoverTipEl && !hoverTipEl.classList.contains('hidden')) {
+    const scrollers = hoverTipEl.querySelectorAll('.tip-scroll');
+    if (scrollers.length) {
+      const delta = e.deltaY;
+      for (const sc of scrollers) {
+        if (sc.scrollHeight <= sc.clientHeight) continue;
+        const atTop = sc.scrollTop <= 0;
+        const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+        if ((delta > 0 && !atBottom) || (delta < 0 && !atTop)) {
+          sc.scrollTop += delta;
+          e.preventDefault();
+          return;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * ウィンドウ上でのホイール操作（内部スクロール対応）。
+ */
+function onWindowTipWheel(e, windowEl) {
+  const scrollers = windowEl.querySelectorAll('.tip-scroll');
   if (!scrollers.length) return;
   const delta = e.deltaY;
   for (const sc of scrollers) {
-    if (sc.scrollHeight <= sc.clientHeight) continue; // スクロール不要
+    if (sc.scrollHeight <= sc.clientHeight) continue;
     const atTop = sc.scrollTop <= 0;
     const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
     if ((delta > 0 && !atBottom) || (delta < 0 && !atTop)) {
@@ -1222,43 +1471,64 @@ function onTipWheel(e) {
   }
 }
 
-function showTip(html) {
-  // 保留中の hide をキャンセル（セル間移動時のちらつき防止）
-  if (tipHideTimer) {
-    clearTimeout(tipHideTimer);
-    tipHideTimer = null;
-  }
-  tooltipEl.innerHTML = html;
-  tooltipEl.classList.remove('hidden');
-  // 次フレームで opacity を上げてフェードイン
-  requestAnimationFrame(() => tooltipEl.classList.remove('opacity-0'));
+/**
+ * ドラッグ開始（ヘッダーマウスダウン時）。
+ * マルチウィンドウ対応版。
+ */
+function startDrag(e, tipId, windowEl) {
+  if (!tipId || !windowEl) return;
+  e.preventDefault();
+
+  const tooltip = tooltips[tipId];
+  if (!tooltip) return;
+
+  currentDraggingTipId = tipId;
+  tooltip.isDragging = true;
+  tooltip.dragStart = { x: e.clientX, y: e.clientY };
+  const rect = windowEl.getBoundingClientRect();
+  tooltip.dragOffset = { x: rect.left, y: rect.top };
+
+  // 最前面に
+  bringToFront(tipId);
+
+  // ドラッグ中の視覚的フィードバック
+  windowEl.style.opacity = '0.9';
+  document.body.style.cursor = 'grabbing';
 }
 
-function moveTip(e) {
-  placeTip(e.clientX, e.clientY);
+/**
+ * ドラッグ移動（document mousemove 時）。
+ * 現在ドラッグ中のツールチップのみ移動。
+ */
+function onDragMove(e) {
+  if (!currentDraggingTipId) return;
+
+  const tooltip = tooltips[currentDraggingTipId];
+  if (!tooltip || !tooltip.isDragging) return;
+
+  e.preventDefault();
+  const deltaX = e.clientX - tooltip.dragStart.x;
+  const deltaY = e.clientY - tooltip.dragStart.y;
+  const newX = tooltip.dragOffset.x + deltaX;
+  const newY = tooltip.dragOffset.y + deltaY;
+
+  tooltip.element.style.left = `${Math.max(8, Math.min(newX, window.innerWidth - 16))}px`;
+  tooltip.element.style.top = `${Math.max(8, Math.min(newY, window.innerHeight - 16))}px`;
 }
 
-/** 指定座標を起点にツールチップを配置（画面端では反転してはみ出しを防ぐ）。 */
-function placeTip(clientX, clientY) {
-  const pad = 16;
-  const rect = tooltipEl.getBoundingClientRect();
-  let x = clientX + pad;
-  let y = clientY + pad;
-  if (x + rect.width > window.innerWidth - 8) x = clientX - rect.width - pad;
-  if (y + rect.height > window.innerHeight - 8) y = clientY - rect.height - pad;
-  tooltipEl.style.left = `${Math.max(8, x)}px`;
-  tooltipEl.style.top = `${Math.max(8, y)}px`;
-}
+/**
+ * ドラッグ終了（document mouseup 時）。
+ */
+function stopDrag(e) {
+  if (!currentDraggingTipId) return;
 
-function hideTip() {
-  tooltipEl.classList.add('opacity-0');
-  // フェードアウト時間(200ms = duration-200)後に非表示化。
-  // 再表示時は showTip() がこのタイマーをキャンセルする。
-  if (tipHideTimer) clearTimeout(tipHideTimer);
-  tipHideTimer = setTimeout(() => {
-    tooltipEl.classList.add('hidden');
-    tipHideTimer = null;
-  }, 200);
+  const tooltip = tooltips[currentDraggingTipId];
+  if (!tooltip) return;
+
+  tooltip.isDragging = false;
+  tooltip.element.style.opacity = '1';
+  document.body.style.cursor = 'default';
+  currentDraggingTipId = null;
 }
 
 /** 数値をふわっとカウントアップする。 */
