@@ -3,3 +3,15 @@ npm-debug.log*
 .env
 data/*.csv
 data/display-config.json
+
+# Test and verification scripts
+test-*.js
+check-*.js
+verify-*.js
+
+# Temporary documents and reports
+*.txt
+*.pdf
+
+# Documentation and data files
+docs/
