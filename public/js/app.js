@@ -849,26 +849,92 @@ function tipRevenue(row) {
 }
 
 function tipTotal(row) {
-  const items = [
-    `・<b>品質(Avr)</b>：${fmtPt(row.品質)}pt <span class="text-slate-400">（対工期平均 ${fmtPct(row.平均対工期)} → ${escapeHtml(row.品質範囲)}）</span>`,
-    `・<b>生産性(Ave)</b>：${fmtPt(row.生産性)}pt <span class="text-slate-400">（収益対応時間÷総労働時間）</span>`,
-    `・<b>収益力(Add)</b>：${fmtPt(row.収益力)}pt <span class="text-slate-400">（規模Pt合計 ${fmtPt(row.収益力合計)}pt / 上限${fmtPt(row.収益上限)}pt）</span>`,
-    `・<b>上長加点</b>：${fmtPt(row.上長加点)}pt`,
-  ];
-  const lead = `<b class="text-gold">${escapeHtml(row.社員名)}</b> さんの合計 <b class="text-gold">${fmtPt(row.合計)}pt</b> の内訳です。`;
-  return tipShell('合計ポイントの内訳', 'bg-gold', `<p class="leading-relaxed text-slate-200">${lead}</p>${bulletList(items)}`);
+  // サブタイトル
+  const lead = `<b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんの合計 <b class="text-amber-300">${fmtPt(row.合計)}pt</b> の内訳です。`;
+
+  // ========== 品質 ==========
+  const qualityText =
+    `・対工期進捗率の平均は<span class="text-amber-300 font-semibold">${fmtPct(row.平均対工期)}</span>のため、品質ポイントは<span class="text-amber-300 font-semibold">${fmtPt(row.品質)}</span>ptです。`;
+
+  // ========== 生産性 ==========
+  const avg = (key) => {
+    const vals = row.details.map((d) => d[key]).filter((v) => v != null);
+    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  };
+  const productivityText =
+    `・「収益対応時間<span class="text-amber-300 font-semibold">${fmtPt(avg('収益対応時間'))}</span>時間÷総労働時間<span class="text-amber-300 font-semibold">${fmtPt(avg('総労働時間'))}</span>時間」 <span class="text-amber-300 font-semibold">${fmtPct(row.生産性)}</span> が生産性ポイントです。`;
+
+  // ========== 収益力 ==========
+  const totalRevenue = row.details.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
+  const revenueText =
+    `・対象案件の収益金額合計は<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>のため、収益力ポイントは<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt（上限70pt）です。`;
+
+  // 根拠説明エリア（3つの弾丸リスト）
+  const rationale = `
+    <div class="mt-3 space-y-2 border-t border-slate-700 pt-3">
+      <p class="text-xs leading-relaxed text-slate-200">${qualityText}</p>
+      <p class="text-xs leading-relaxed text-slate-200">${productivityText}</p>
+      <p class="text-xs leading-relaxed text-slate-200">${revenueText}</p>
+    </div>`;
+
+  // ========== 案件明細リストの統合表示 ==========
+  // [対象案件]セクション
+  const targetItems = row.details.map(
+    (d) =>
+      `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対工期：${fmtPct(d.対工期)} / 対応時間：${fmtHours(d.算出対象時間)} / 収益金額：${fmtYen(d.収益金額 || 0)}`
+  );
+
+  // [対象外案件・開発作業以外]セクション
+  const outOfScopeItems = Array.isArray(row.対象外案件) && row.対象外案件.length
+    ? row.対象外案件.map(
+        (w) => `・${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)}`
+      )
+    : [];
+
+  // 案件明細セクションの組み立て
+  const targetSection = targetItems.length
+    ? `<p class="mt-3 border-t border-slate-700 pt-2 text-xs font-bold text-slate-100">[対象案件]</p>
+       <ul class="tip-scroll mt-1.5 max-h-36 space-y-1 overflow-y-auto overscroll-contain pr-1 text-xs text-slate-300">
+         ${targetItems.map((t) => `<li class="leading-relaxed">${t}</li>`).join('')}
+       </ul>`
+    : '';
+
+  const outOfScopeSection = outOfScopeItems.length
+    ? `<p class="mt-3 border-t border-slate-700 pt-2 text-xs font-bold text-slate-100">[対象外案件・開発作業以外]</p>
+       <ul class="tip-scroll mt-1.5 max-h-36 space-y-1 overflow-y-auto overscroll-contain pr-1 text-xs text-slate-300">
+         ${outOfScopeItems.map((t) => `<li class="leading-relaxed">${t}</li>`).join('')}
+       </ul>`
+    : '';
+
+  const body =
+    `<p class="leading-relaxed text-slate-200">${lead}</p>` +
+    rationale +
+    targetSection +
+    outOfScopeSection;
+
+  return tipShell('合計ポイントの内訳', 'bg-amber-400', body);
 }
 
-/** 対象外社員のツールチップ。集計.csvの理由を表示する。 */
+/**
+ * 対象外社員のツールチップ。
+ * 対象外案件ごとの「対象外理由」を表示する。
+ */
 function tipDeficiency(row) {
-  const reason = row.不備理由 && String(row.不備理由).trim()
-    ? escapeHtml(row.不備理由)
-    : '理由が登録されていません。';
+  // 対象外案件のリスト表示（対象外理由を含む）
+  let outOfScopeItemsHtml = '';
+  if (Array.isArray(row.対象外案件) && row.対象外案件.length > 0) {
+    const items = row.対象外案件.map((w) => {
+      const reasonText = w.対象外理由 && String(w.対象外理由).trim()
+        ? escapeHtml(w.対象外理由)
+        : '対象外の工番作業';
+      return `・${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)} / 対象外理由：${reasonText}`;
+    });
+    outOfScopeItemsHtml = workSection('[対象外案件・開発作業以外]', items);
+  }
+
   const body =
     `<p class="leading-relaxed text-slate-200"><b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんはインセンティブ対象外です。</p>` +
-    `<div class="mt-2 rounded-lg border border-amber-300/30 bg-amber-400/10 px-3 py-2 leading-relaxed text-amber-100">` +
-    `<span class="mb-1 block text-[11px] font-bold uppercase tracking-widest text-amber-300">理由</span>${reason}</div>` +
-    outOfScopeBlock(row);
+    outOfScopeItemsHtml;
   return tipShell('インセンティブ対象外', 'bg-amber-400', body);
 }
 
@@ -1076,7 +1142,7 @@ let tipLockEl = null; // ロックの起点となったセル要素
 function initTooltip() {
   tooltipEl = document.createElement('div');
   tooltipEl.className =
-    'pointer-events-none fixed z-50 hidden max-w-3xl rounded-xl border border-white/10 bg-ink-800/90 p-4 text-xs leading-relaxed text-slate-200 opacity-0 shadow-card backdrop-blur transition-opacity duration-200';
+    'pointer-events-none fixed z-50 hidden w-[850px] max-w-3xl rounded-xl border border-white/10 bg-ink-800/90 p-4 text-xs leading-relaxed text-slate-200 opacity-0 shadow-card backdrop-blur transition-opacity duration-200';
   document.body.appendChild(tooltipEl);
 
   // 固定中（pointer-events 有効）にツールチップ上でホイールを回した際も、

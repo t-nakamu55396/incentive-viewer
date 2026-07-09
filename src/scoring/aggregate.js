@@ -88,9 +88,10 @@ function round2(n) {
  * @param {Map<string,Array<{工番:string,工番名:string}>>} [allWorks] 社員番号→全工番リスト（抽出データ(ALL).csv 由来）
  * @param {Map<string,string>} [aiRatings] 社員番号→AI評価テキスト（AI評価.csv 由来。社員名ホバー表示用）
  * @param {Set<string>} [validEmployeeIds] 集計.csv の有効社員番号（このSetに含まれる社員のみ処理対象）
+ * @param {Map<string,string>} [outOfScopeReasons] 工番→対象外理由（抽出データ.csv 由来）
  * @returns {Array<Object>} 合計降順・順位付きのランキング
  */
-function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set()) {
+function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map()) {
   const byEmployee = new Map();
 
   for (const rec of records) {
@@ -199,10 +200,15 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     // 対象外案件: 抽出データ(ALL).csv に載るが、抽出データ.csv で対象FLG=1 でない工番。
     // details には対象FLG=1 の工番のみ積まれているため、それを対象工番Setとし、
     // ALL.csv の全工番のうち含まれないもの（FLG=0 / 抽出データ.csv に未登録）を対象外案件とする。
+    // 対象外理由も付与する（outOfScopeReasons から参照、無ければ空文字）。
     const eligibleNos = new Set(emp.details.map((d) => String(d.工番).trim()));
     const 対象外案件 = (allWorks.get(emp.社員番号) || []).filter(
       (w) => !eligibleNos.has(String(w.工番).trim())
-    );
+    ).map((w) => ({
+      工番: w.工番,
+      工番名: w.工番名,
+      対象外理由: outOfScopeReasons.get(String(w.工番).trim()) || '',
+    }));
 
     ranking.push({
       部署CD: emp.部署CD,
