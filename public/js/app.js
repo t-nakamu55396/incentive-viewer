@@ -50,7 +50,7 @@ async function init() {
   initSidebar();
   initAdmin();
   initConfigForm();
-  renderRules(); // ルール画面は静的内容なので一度だけ描画
+  await renderRules(); // API からルール定義を取得して描画
   try {
     const res = await fetch('/api/ranking');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1006,129 +1006,85 @@ function ruleImage(src, caption) {
 }
 
 /** ルール画面（システム開発 インセンティブルールについて）を描画する。 */
-function renderRules() {
+async function renderRules() {
   const root = document.getElementById('rules-content');
   if (!root) return;
 
-  const header = `
-    <div class="mb-6 rounded-2xl border border-gold-dark/20 px-6 py-7 text-center shadow-card"
-         style="background:linear-gradient(135deg,rgba(255,226,122,0.18),rgba(245,197,24,0.10));">
-      <p class="text-xs font-semibold uppercase tracking-[0.3em] text-gold-dark">Incentive Rule</p>
-      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">システム開発 インセンティブ制度について</h1>
-      <p class="mt-2 text-xs text-slate-500">2026年4月1日 ｜ 事業推進本部 / デジタル開発・運用本部</p>
-      <p class="mt-4 inline-flex flex-wrap items-center justify-center gap-2 text-base font-bold text-slate-800">
-        <span>品質（質）</span><span class="text-gold-dark">✖</span>
-        <span>生産性（量）</span><span class="text-gold-dark">✖</span>
-        <span>収益力（規模）</span>
-      </p>
-    </div>`;
+  try {
+    const res = await fetch('/api/rules');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rulesData = await res.json();
 
-  const s1 = ruleSection('1', '制度の目的と基本コンセプト', `
-    <p>本制度は、システム開発業務において、<b class="text-slate-900">「高品質・高生産性・高収益」</b>に貢献した社員を正当に評価し、報いるためのインセンティブ制度です。</p>
-    <p>高品質かつ高生産性で安定した成果を生み出す人材を評価の核とし、<b class="text-slate-900">「三位一体（品質 ✖ 生産性 ✖ 収益力）」</b>で未来を創る人材を育成することを目的としています。</p>`);
+    // ヘッダー生成
+    const hdr = rulesData.header || {};
+    const pillarsHtml = (hdr.pillars || [])
+      .map((p, i) => `<span>${escapeHtml(p.text)}</span>${p.separator ? `<span class="text-gold-dark">${p.separator}</span>` : ''}`)
+      .join('');
 
-  const s2 = ruleSection('2', '制度の概要', ruleList([
-    'システム開発業務に従事している正社員を対象とする。',
-    '但し、ＳＭＧ・部長は対象外とする。',
-    'なお、支給対象者については、支給日に在籍している者を対象とする。',
-  ]));
+    const header = `
+      <div class="mb-6 rounded-2xl border border-gold-dark/20 px-6 py-7 text-center shadow-card"
+           style="background:linear-gradient(135deg,rgba(255,226,122,0.18),rgba(245,197,24,0.10));">
+        <p class="text-xs font-semibold uppercase tracking-[0.3em] text-gold-dark">${escapeHtml(hdr.label || 'Incentive Rule')}</p>
+        <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">${escapeHtml(hdr.title || '')}</h1>
+        <p class="mt-2 text-xs text-slate-500">${escapeHtml(hdr.date || '')} ｜ ${escapeHtml(hdr.department || '')}</p>
+        <p class="mt-4 inline-flex flex-wrap items-center justify-center gap-2 text-base font-bold text-slate-800">
+          ${pillarsHtml}
+        </p>
+      </div>`;
 
-  const s3 = ruleSection('3', 'インセンティブの算出基準', `
-    ${calcBox('算出式', '品質(MAX 100pt) ＋ 生産性(MAX 100pt) ＋ 収益力(MAX 70pt) ＋ 上長加減点(MAX ±30pt)')}
-    ${ruleList([
-      '本インセンティブは四半期単位で算出され、MAX300点の相対評価として実施する。',
-      '基本評価は 品質(100) + 生産性(100) + 収益力(70) の最大270ptで評価する。',
-      '調整評価として上長加減点(±30)を加味して、最終的なインセンティブスコアとする。',
-      '※上長加減点はシステム開発インセンティブ委員会で審議する。',
-    ])}`);
+    // セクション生成
+    const sections = (rulesData.sections || [])
+      .map(sec => renderRuleSection(sec))
+      .join('');
 
-  const s4 = ruleSection('4', 'インセンティブ対象となるシステム開発業務について', `
-    <p class="font-bold text-slate-900">① 対象となる業務</p>
-    ${ruleList(['お客様から受注したシステム開発案件', '社内決裁を取得した社内投資案件のシステム開発案件'])}
-    <p class="mt-3 font-bold text-slate-900">② 対象外となる業務（96名）</p>
-    ${ruleList([
-      '保守対応業務（39人）',
-      '顧客常駐案件（22人）',
-      '現調作業系',
-      '50万円未満の開発案件',
-      '維持メンテ案件（35人）',
-    ])}
-    <p class="mt-3 font-bold text-slate-900">③ インセンティブ評価外となる活動内容例</p>
-    ${ruleList([
-      '営業支援活動、新技術の導入等は「目標達成度評価」で実施',
-      '個人の純粋な技術力の向上に関する評価は「スキル評価」で実施',
-    ])}`);
+    root.innerHTML = header + sections;
+  } catch (err) {
+    console.error('ルール画面の読み込みエラー:', err);
+    root.innerHTML = `<p class="text-red-600">ルール情報の読み込みに失敗しました: ${escapeHtml(err.message)}</p>`;
+  }
+}
 
-  const s5 = ruleSection('5', '品質（質）評価について', `
-    ${ruleList([
-      '個人の予定進捗に対する実績進捗の達成度で評価を行う（対象期間内のWBSの予定/実績より算出）。',
-      '但し、単一工番で作業時間が20時間未満の場合は対象外。',
-      '各プロジェクト毎に算出し、対象プロジェクトの平均値を評価ポイントとする。',
-    ])}
-    ${ruleTable(['付与ポイント', '進捗率', '評価条件・備考'], [
-      ['100pt', '120%以上', 'プロジェクト全体の進捗率の未達がないこと'],
-      ['80pt', '110%〜119%', 'プロジェクト全体の進捗率の未達がないこと'],
-      ['60pt', '104%〜109%', '期待を上回る成果'],
-      ['40pt', '98%〜103%', 'ほぼ期待通り'],
-      ['0pt', '97%以下', '納期遅延'],
-    ], false)}
-    ${calcBox('算出例', 'A-Prj 15h 100% → 対象外　B-Prj 100h 100% → 40pt　C-Prj 150h 97% → 0pt　D-Prj 200h 105% → 60pt<br>（40 + 0 + 60）/ 3Prj ＝ <b class="text-gold-dark">33.33pt</b>（対象Prjの平均値）')}
-    ${ruleImage('/img/rule-quality-example.png', '品質（質）評価の算出例')}`);
+/**
+ * JSONのセクション定義を HTML へ変換する。
+ */
+function renderRuleSection(sec) {
+  const no = String(sec.no || '');
+  const title = String(sec.title || '');
+  const content = (sec.content || [])
+    .map(item => renderRuleContent(item))
+    .join('');
+  return ruleSection(no, title, content);
+}
 
-  const s6 = ruleSection('6', '生産性（量）について', `
-    ${ruleList([
-      '収益に直結する稼働効率で評価を行う。',
-      '対象期間内の労働時間に対する、収益対応工番（投資開発案件含む）の割合から算出する（日報の作業時間から算出）。',
-      '※作業時間は、全開発工番の作業時間を加算する。',
-    ])}
-    ${calcBox('算出式', '生産性 ＝ 収支対応工番（投資案件含む） ÷ 期間内の総労働時間 ✖ 100')}
-    ${calcBox('算出例', 'A氏の3カ月の総労働時間 480h（A-Prj 15h / B-Prj 100h / C-Prj 150h / D-Prj 200h / 教育 15h）<br>収益対応 465h ÷ 480h ✖ 100 ＝ <b class="text-gold-dark">96.87%（pt）</b>')}
-    ${ruleImage('/img/rule-productivity-example.png', '生産性（量）の算出例')}`);
+/**
+ * JSONの content 要素を HTML へ変換する。
+ */
+function renderRuleContent(item) {
+  const type = item.type || '';
 
-  const s7 = ruleSection('7', '収益力について', `
-    ${ruleList([
-      '進行基準の収入金額を基準に評価を行う。',
-      '※投資案件は作業時間に単価(3,600円)を乗じ、粗利率20%を想定した金額を収入金額と見做す。',
-      'インセンティブ対象とする各プロジェクトの収益金額の合算値で評価ポイントを算出する（上限値70pt）。',
-    ])}
-    ${ruleTable(['付与ポイント', '収入金額レンジ'], [
-      ['70pt', '20,000千円以上'],
-      ['50pt', '10,000千円〜20,000千円未満'],
-      ['40pt', '5,000千円〜10,000千円未満'],
-      ['30pt', '3,000千円〜5,000千円未満'],
-      ['20pt', '2,000千円〜3,000千円未満'],
-      ['10pt', '1,000千円〜2,000千円未満'],
-      ['5pt', '500千円〜1,000千円未満'],
-      ['0pt', '〜500千円未満'],
-    ])}
-    ${calcBox('算出例', 'A-Prj 15h（20h未満のため対象外）　B-Prj 400千円 → 0pt　C-Prj 4,600千円 → 30pt　D-Prj 12,000千円 → 50pt<br>合算 0 + 30 + 50 ＝ 80pt → 上限値70ptのため <b class="text-gold-dark">70pt</b> とする')}
-    ${ruleImage('/img/rule-revenue-example.png', '収益力の算出例')}`);
+  switch (type) {
+    case 'text':
+      return `<p>${item.text || ''}</p>`;
 
-  const s8 = ruleSection('8', '上長加点について', `
-    <p>評価者はプロジェクト案件の PL・PM・組織上長（部長または SMG）の3名の平均で評価する。</p>
-    <p class="mt-2 font-bold text-emerald-700">① 加点要素</p>
-    ${ruleList([
-      '顧客からプロジェクトとして高評価を受け、その中でも特に貢献した人',
-      'プロジェクトの重大課題に対し、解決をした人',
-    ])}
-    <p class="mt-3 font-bold text-rose-700">② 減点要素</p>
-    ${ruleList([
-      'コスト超過（赤字プロジェクト）となったプロジェクト全員',
-      '障害発生、顧客からの重大クレームを受けたプロジェクト全員',
-    ])}
-    <p class="mt-2 text-xs text-slate-500">※評価期間外に発生した場合は次評価期間で減点対象とする。上長加減点は開発インセンティブ委員会で審議する。</p>`);
+    case 'list':
+      return ruleList(item.items || []);
 
-  const s9 = ruleSection('9', 'スコア算出例のまとめ', `
-    ${calcBox('', '品質評価(33.33pt) ＋ 生産性評価(96.87pt) ＋ 収益力評価(70pt) ＋ 上長加減点(±0pt)<br>　⇒ 評価ポイント <b class="text-gold-dark text-base">200.20pt</b>')}`);
+    case 'calcBox':
+      return calcBox(item.title || '', item.html || '');
 
-  const s10 = ruleSection('10', 'インセンティブ配分表 & サイクル', ruleTable(['対象期間', '委員会開催', '支給月'], [
-    ['4/1〜6/30', '8月', '8月度'],
-    ['7/1〜9/30', '11月', '11月度'],
-    ['10/1〜12/31', '2月', '2月度'],
-    ['1/1〜3/31', '5月', '5月度'],
-  ], false));
+    case 'table':
+      return ruleTable(item.headers || [], item.rows || [], item.accentFirst !== false);
 
-  root.innerHTML = header + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10;
+    case 'image':
+      return ruleImage(item.src || '', item.caption || '');
+
+    case 'subheading':
+      const cls = item.class ? ` ${item.class}` : '';
+      return `<p class="mt-3 font-bold text-slate-900${cls}">${item.text || ''}</p>`;
+
+    default:
+      return '';
+  }
 }
 
 // ===== ツールチップ表示エンジン（マルチウィンドウ化） =====

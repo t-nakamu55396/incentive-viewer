@@ -107,6 +107,18 @@ router.get('/summary', (req, res) => {
   }
 });
 
+/** ルール画面のテキストデータを返す。 */
+router.get('/rules', (req, res) => {
+  try {
+    const rulesPath = require('path').join(__dirname, '../src/data/rules.json');
+    const rulesData = JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
+    res.json(rulesData);
+  } catch (err) {
+    console.error('ルール取得エラー:', err);
+    res.status(500).json({ error: 'ルール情報の取得に失敗しました', detail: err.message });
+  }
+});
+
 /**
  * CSVアップロード（管理画面）。
  * ボディ: { kind: 'extract'|'master', filename?: string, base64: string }

@@ -242,6 +242,40 @@
     - `public/js/app.js`: tipAI() 関数内のラベルを「AI評価」→「AIコメント」に変更
     - コメント記載を集計.csv 由来（旧：AI評価.csv 由来）に更新
 
+### v2.13.0
+- **【リファクタリング】ルール画面のテキストデータを JSON 外部化**
+  - ハードコーディングされたルール定義を構造化 JSON へ分離
+  - ノンプログラマーでも簡単にルール内容を更新可能に進化
+  - **主な目的:**
+    - メンテナンス性の向上（JSON ファイル編集だけで更新完了）
+    - Googleドキュメント更新時の反映が迅速化
+    - UI ロジック（描画部分）と データ定義（コンテンツ）の完全分離
+  - **新規ファイル:**
+    - `src/data/rules.json`: ルール定義を構造化（10セクション、全100項目以上）
+      - header: タイトル・日付・部署・3本柱
+      - sections[]: 各セクションの番号・タイトル・content 配列
+      - content[]: text / list / calcBox / table / image / subheading の6タイプ
+  - **API エンドポイント追加:**
+    - `routes/api.js`: `GET /api/rules` を新規追加
+      - `src/data/rules.json` を読み込んで JSON 形式で返す
+      - エラーハンドリング完備
+  - **フロントエンド修正:**
+    - `public/js/app.js`: `renderRules()` を async 化
+      - `fetch('/api/rules')` で JSON 取得（初期化時または画面表示時）
+      - `renderRuleSection()`: JSON セクション定義を HTML へ変換
+      - `renderRuleContent()`: content 要素ごとに適切なヘルパー関数へ派遣
+      - 既存ヘルパー（ruleSection, ruleList, calcBox, ruleTable, ruleImage）を活用
+    - `init()`: `await renderRules()` に変更（非同期待機）
+  - **メリット:**
+    - ファイル管理数削減（JSON 1ファイル）
+    - 変更可変値の一元管理（人数・数値・テキスト）
+    - UI デザイン維持：既存レイアウト・見た目は一切変更なし
+    - バージョン管理が容易（JSON 差分が明確）
+  - **メンテナンス方法:**
+    - `src/data/rules.json` を任意のテキストエディタで編集
+    - ブラウザをリロードすると自動反映（API 経由で最新データ取得）
+    - git commit で履歴管理
+
 ---
 
 ## 集計ロジック
@@ -275,7 +309,8 @@ src/
 │   ├── masters.js              # マスタデータ処理
 │   ├── shuukei.js              # 集計.csv処理（対象外理由、有効社員フィルタ、AI評価）
 │   ├── extractAll.js           # 抽出データ(ALL).csv処理
-│   └── validation.js           # データバリデーション
+│   ├── validation.js           # データバリデーション
+│   └── rules.json              # ルール画面の定義データ（10セクション）
 └── scoring/
     ├── aggregate.js            # ランキング集計エンジン
     └── departmentSummary.js    # 部署別集計エンジン
@@ -330,6 +365,26 @@ data/
 - 固定ウィンドウのz-index は 1000 以上（コンテナは 9999）で、表彰台や他要素より常に前面
 - ツールチップID：`${社員番号}_${項目タイプ}` で重複表示を防止
 - ドラッグ移動：`currentDraggingTipId` で現在ドラッグ中のウィンドウのみを追跡・移動
+
+### ルール画面のメンテナンス（v2.13.0〜）
+- **定義ファイル:** `src/data/rules.json`
+- **API エンドポイント:** `GET /api/rules`（routes/api.js で配信）
+- **更新フロー:**
+  1. `src/data/rules.json` をテキストエディタで編集（UTF-8）
+  2. ブラウザをリロード → 自動的に API から最新データ取得
+  3. git add & commit で履歴管理
+- **JSON スキーマ（content の要素型）:**
+  - `text`: 段落テキスト（HTML タグ使用可）
+  - `list`: 箇条書き（items 配列）
+  - `calcBox`: 計算例・補足ボックス（title & html）
+  - `table`: テーブル（headers & rows 配列）
+  - `image`: 画像（src & caption）
+  - `subheading`: 小見出し（text & 任意の CSS クラス）
+- **可変値の一元管理:** 人数（96名）・金額（20,000千円）・進捗率（120%）など全て JSON で管理可能
+- **注意点:**
+  - JSON 構文エラー（カンマ忘れ、ダブルクォート未エスケープ）で画面が白くなる
+  - `calcBox` や `table` の `html` フィールドは HTML タグ使用可（XSS 防止は `escapeHtml()` で自動）
+  - テキストエディタは UTF-8 で保存すること
 
 ---
 
