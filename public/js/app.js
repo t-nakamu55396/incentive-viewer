@@ -800,8 +800,7 @@ function tipAI(row) {
 
 function tipQuality(row) {
   const lead =
-    `対工期進捗率の平均は<b class="text-gold">${fmtPct(row.平均対工期)}</b>のため、` +
-    `品質ポイントは<b class="text-gold">${fmtPt(row.品質)}</b>ptです。`;
+    `【品質】対工期進捗率の平均<b class="text-gold">${fmtPct(row.平均対工期)}</b>⇒<b class="text-gold">${fmtPt(row.品質)}</b>pt`;
   const items = row.details.map(
     (d) =>
       `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対工期：${fmtPct(d.対工期)}`
@@ -819,7 +818,7 @@ function tipProductivity(row) {
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   };
   const lead =
-    `「収益対応時間${fmtPt(avg('収益対応時間'))}時間÷総労働時間${fmtPt(avg('総労働時間'))}時間」 <span class="text-sky-300 font-semibold">${fmtPct(row.生産性)}</span> が生産性ポイントです。`;
+    `【生産性】「収益対応時間<span class="text-sky-300 font-semibold">${fmtPt(avg('収益対応時間'))}</span>時間÷総労働時間<span class="text-sky-300 font-semibold">${fmtPt(avg('総労働時間'))}</span>時間」 ⇒<span class="text-sky-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
   const items = row.details.map(
     (d) =>
       `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対応時間：${fmtHours(d.算出対象時間)}`
@@ -831,13 +830,9 @@ function tipProductivity(row) {
 }
 
 function tipRevenue(row) {
-  const capped = row.収益力合計 > row.収益力;
   const totalRevenue = row.details.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
-  let lead =
-    `対象案件の収益金額合計は<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>のため、収益力ポイントは<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt（上限70pt）です。`;
-  if (capped) {
-    lead += ` 上限を超えたため <span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt に補正しています。`;
-  }
+  const lead =
+    `【収益力】収益金額合計<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt`;
   const items = row.details.map(
     (d) =>
       `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 収益金額：${fmtYen(d.収益金額)}`
@@ -854,7 +849,7 @@ function tipTotal(row) {
 
   // ========== 品質 ==========
   const qualityText =
-    `・対工期進捗率の平均は<span class="text-amber-300 font-semibold">${fmtPct(row.平均対工期)}</span>のため、品質ポイントは<span class="text-amber-300 font-semibold">${fmtPt(row.品質)}</span>ptです。`;
+    `・【品質】対工期進捗率の平均<span class="text-amber-300 font-semibold">${fmtPct(row.平均対工期)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.品質)}</span>pt`;
 
   // ========== 生産性 ==========
   const avg = (key) => {
@@ -862,12 +857,12 @@ function tipTotal(row) {
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   };
   const productivityText =
-    `・「収益対応時間<span class="text-amber-300 font-semibold">${fmtPt(avg('収益対応時間'))}</span>時間÷総労働時間<span class="text-amber-300 font-semibold">${fmtPt(avg('総労働時間'))}</span>時間」 <span class="text-amber-300 font-semibold">${fmtPct(row.生産性)}</span> が生産性ポイントです。`;
+    `・【生産性】「収益対応時間<span class="text-amber-300 font-semibold">${fmtPt(avg('収益対応時間'))}</span>時間÷総労働時間<span class="text-amber-300 font-semibold">${fmtPt(avg('総労働時間'))}</span>時間」 ⇒<span class="text-amber-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
 
   // ========== 収益力 ==========
   const totalRevenue = row.details.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
   const revenueText =
-    `・対象案件の収益金額合計は<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>のため、収益力ポイントは<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt（上限70pt）です。`;
+    `・【収益力】収益金額合計<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt`;
 
   // 根拠説明エリア（3つの弾丸リスト）
   const rationale = `
