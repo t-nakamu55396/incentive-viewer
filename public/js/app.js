@@ -974,6 +974,7 @@ function ruleTable(headers, rows, accentFirst = true) {
     .map((h, i) => `<th class="px-3 py-2 text-left font-semibold ${i === 0 ? '' : 'text-right'}">${h}</th>`)
     .join('');
   const body = rows
+    .filter(r => r !== null)  // null 行をスキップ
     .map(
       (r) => `<tr class="border-t border-slate-100">${r
         .map((c, i) => {
