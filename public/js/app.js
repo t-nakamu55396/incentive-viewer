@@ -976,11 +976,23 @@ function ruleTable(headers, rows, accentFirst = true) {
   const body = rows
     .map(
       (r) => `<tr class="border-t border-slate-100">${r
-        .map((c, i) =>
-          i === 0
+        .map((c, i) => {
+          // セルがオブジェクトの場合（rowspan対応）
+          if (typeof c === 'object' && c !== null) {
+            const text = c.text || '';
+            const rowspan = c.rowspan ? ` rowspan="${c.rowspan}"` : '';
+            const colspan = c.colspan ? ` colspan="${c.colspan}"` : '';
+            const isFirst = i === 0;
+            const baseClass = isFirst
+              ? `${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}`
+              : 'text-right text-slate-700';
+            return `<td class="px-3 py-2 ${baseClass}"${rowspan}${colspan}>${text}</td>`;
+          }
+          // セルが文字列の場合（従来の処理）
+          return i === 0
             ? `<td class="px-3 py-2 ${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}">${c}</td>`
-            : `<td class="px-3 py-2 text-right text-slate-700">${c}</td>`
-        )
+            : `<td class="px-3 py-2 text-right text-slate-700">${c}</td>`;
+        })
         .join('')}</tr>`
     )
     .join('');
