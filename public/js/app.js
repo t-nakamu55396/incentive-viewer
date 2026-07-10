@@ -971,12 +971,12 @@ function calcBox(title, html) {
 /** シンプルな2〜3列テーブル。 */
 function ruleTable(headers, rows, accentFirst = true) {
   const head = headers
-    .map((h, i) => `<th class="px-3 py-2 text-left font-semibold ${i === 0 ? '' : 'text-right'}">${h}</th>`)
+    .map((h, i) => `<th class="px-4 py-3 text-left font-semibold border border-slate-300 ${i === 0 ? '' : 'text-right'}">${h}</th>`)
     .join('');
   const body = rows
     .filter(r => r !== null)  // null 行をスキップ
     .map(
-      (r) => `<tr class="border-t border-slate-100">${r
+      (r) => `<tr class="border-b border-slate-300">${r
         .map((c, i) => {
           // セルがオブジェクトの場合（rowspan対応）
           if (typeof c === 'object' && c !== null) {
@@ -987,20 +987,20 @@ function ruleTable(headers, rows, accentFirst = true) {
             const baseClass = isFirst
               ? `${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}`
               : 'text-right text-slate-700';
-            return `<td class="px-3 py-2 ${baseClass}"${rowspan}${colspan}>${text}</td>`;
+            return `<td class="px-4 py-3 border border-slate-300 ${baseClass}"${rowspan}${colspan}>${text}</td>`;
           }
           // セルが文字列の場合（従来の処理）
           return i === 0
-            ? `<td class="px-3 py-2 ${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}">${c}</td>`
-            : `<td class="px-3 py-2 text-right text-slate-700">${c}</td>`;
+            ? `<td class="px-4 py-3 border border-slate-300 ${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}">${c}</td>`
+            : `<td class="px-4 py-3 border border-slate-300 text-right text-slate-700">${c}</td>`;
         })
         .join('')}</tr>`
     )
     .join('');
   return `
-    <div class="overflow-x-auto rounded-xl border border-slate-200">
-      <table class="w-full text-sm">
-        <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+    <div class="overflow-x-auto rounded-lg border-2 border-slate-300 flex-1 lg:flex-1">
+      <table class="w-full text-sm border-collapse">
+        <thead class="bg-slate-100 text-xs uppercase tracking-wider text-slate-600 border-b-2 border-slate-300">
           <tr>${head}</tr>
         </thead>
         <tbody>${body}</tbody>
@@ -1063,9 +1063,29 @@ async function renderRules() {
 function renderRuleSection(sec) {
   const no = String(sec.no || '');
   const title = String(sec.title || '');
-  const content = (sec.content || [])
-    .map(item => renderRuleContent(item))
-    .join('');
+
+  // セクション 10 は複数テーブルを横並びにする
+  let content;
+  if (no === '10') {
+    const tables = (sec.content || [])
+      .filter(item => item.type === 'table')
+      .map(item => renderRuleContent(item))
+      .join('');
+    const nonTables = (sec.content || [])
+      .filter(item => item.type !== 'table')
+      .map(item => renderRuleContent(item))
+      .join('');
+
+    content = nonTables +
+      `<div class="flex flex-col lg:flex-row gap-6 mt-4">
+        ${tables}
+      </div>`;
+  } else {
+    content = (sec.content || [])
+      .map(item => renderRuleContent(item))
+      .join('');
+  }
+
   return ruleSection(no, title, content);
 }
 
