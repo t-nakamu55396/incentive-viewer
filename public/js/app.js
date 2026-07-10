@@ -998,7 +998,7 @@ function ruleTable(headers, rows, accentFirst = true) {
     )
     .join('');
   return `
-    <div class="overflow-x-auto rounded-lg border-2 border-slate-300 flex-1 lg:flex-1">
+    <div class="overflow-x-auto rounded-lg border-2 border-slate-300 flex-1 min-w-0">
       <table class="w-full text-sm border-collapse">
         <thead class="bg-slate-100 text-xs uppercase tracking-wider text-slate-600 border-b-2 border-slate-300">
           <tr>${head}</tr>
@@ -1077,7 +1077,7 @@ function renderRuleSection(sec) {
       .join('');
 
     content = nonTables +
-      `<div class="flex flex-col lg:flex-row gap-6 mt-4">
+      `<div class="flex flex-row gap-6 mt-4 flex-wrap">
         ${tables}
       </div>`;
   } else {
