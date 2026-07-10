@@ -285,6 +285,9 @@ public/
 ├── js/app.js                   # フロント JavaScript（UI描画）
 └── css/tailwind.css            # Tailwind CSS
 
+scripts/
+├── exportRankingCsv.js         # 運用ツール：ランキングをCSV形式で出力
+
 data/
 ├── 抽出データ.csv
 ├── 抽出データ(ALL).csv
@@ -294,6 +297,13 @@ data/
 
 **【v2.9.0での削除ファイル】**
 - `src/data/aiRating.js` - AI評価.csv 専用ローダー（集計.csvへ統合）
+
+**【運用ツール】**
+- `scripts/exportRankingCsv.js`: ランキング一覧をCSV形式で出力
+  - 用途: 確認・分析用にランキングデータをCSV形式でエクスポート
+  - 実行: `node scripts/exportRankingCsv.js [出力パス]`
+  - デフォルト出力先: `docs/ランキング一覧.csv`
+  - 出力カラム: 順位、社員番号、社員名、部署、品質、生産性、収益力、上長加点、合計、賞、平均対工期
 
 ---
 
@@ -323,10 +333,15 @@ data/
 
 ---
 
+## 実装済み機能一覧（運用サポート）
+
+- **CSV エクスポート**: `scripts/exportRankingCsv.js` で実装済み
+  - ランキング一覧をCSV形式で出力可能（確認・分析用）
+
 ## 今後の拡張予定（参考）
 
 - ダーク モード対応
-- エクスポート機能（PDF出力）
+- PDF 出力機能
 - 期間別の比較分析
 - 部署別のキャンペーン分析
 
