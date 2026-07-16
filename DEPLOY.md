@@ -1,6 +1,6 @@
 # 別PCへの移行・実行手順
 
-このアプリ（my-local-app）を別のPCへ移動して動かすための手順です。
+このアプリ（Incentive-Viewer）を別のPCへ移動して動かすための手順です。
 **移行先のPCではコードの改修は行わず、実行のみ**を想定しています。
 
 ---
@@ -23,7 +23,7 @@
 ## 2. ファイルの移行
 
 ### コピーするもの
-プロジェクトフォルダ `my-local-app` を、USBメモリ・共有フォルダ・クラウド等で移行先PCにコピーします。
+プロジェクトフォルダ `Incentive-Viewer` を、USBメモリ・共有フォルダ・クラウド等で移行先PCにコピーします。
 
 **含めるファイル/フォルダ:**
 - `package.json`
@@ -44,10 +44,10 @@
 
 ## 3. 依存パッケージのインストール（移行先PCで初回のみ）
 
-コピーした `my-local-app` フォルダ内でターミナルを開き、実行：
+コピーした `Incentive-Viewer` フォルダ内でターミナルを開き、実行：
 
 ```powershell
-cd <my-local-app をコピーした場所>
+cd <Incentive-Viewer をコピーした場所>
 npm ci
 ```
 
@@ -92,7 +92,7 @@ npm start
 
 3. つながらない場合は、移行先PCのファイアウォールでポート3000を許可（管理者権限のPowerShell）：
    ```powershell
-   New-NetFirewallRule -DisplayName "Node my-local-app 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
+   New-NetFirewallRule -DisplayName "Node Incentive-Viewer 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
    ```
 
 ---

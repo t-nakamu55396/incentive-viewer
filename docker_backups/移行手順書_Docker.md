@@ -1,6 +1,6 @@
 # 移行手順書（Docker版）
 
-このアプリ（my-local-app）を **Docker** を使って別のPCで起動するための手順です。
+このアプリ（Incentive-Viewer）を **Docker** を使って別のPCで起動するための手順です。
 **移行先のPCではコードの改修は行わず、実行のみ**を想定しています。
 
 Dockerを使わずNode.jsを直接インストールして動かす方法は [DEPLOY.md](../DEPLOY.md) を参照してください。
@@ -48,7 +48,7 @@ CSVデータ（`data/基準pt.csv`, `data/抽出データ.csv`, `data/集計.csv
 
 ## 2. ファイルの移行
 
-プロジェクトフォルダ `my-local-app` を、USBメモリ・共有フォルダ・クラウド・git等で移行先PCにコピーします。
+プロジェクトフォルダ `Incentive-Viewer` を、USBメモリ・共有フォルダ・クラウド・git等で移行先PCにコピーします。
 
 ### 必ず含めるもの
 - `Dockerfile`
@@ -85,10 +85,10 @@ CSVデータ（`data/基準pt.csv`, `data/抽出データ.csv`, `data/集計.csv
 
 ## 3. ビルドと起動（移行先PCで初回）
 
-コピーした `my-local-app` フォルダ内でターミナルを開き、実行：
+コピーした `Incentive-Viewer` フォルダ内でターミナルを開き、実行：
 
 ```powershell
-cd <my-local-app をコピーした場所>
+cd <Incentive-Viewer をコピーした場所>
 docker compose up -d --build
 ```
 
@@ -146,7 +146,7 @@ docker compose logs --tail=20
 
 3. つながらない場合は、移行先PCのファイアウォールでポート8080を許可（管理者権限のPowerShell）：
    ```powershell
-   New-NetFirewallRule -DisplayName "Docker my-local-app 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow
+   New-NetFirewallRule -DisplayName "Docker Incentive-Viewer 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow
    ```
 
 ---
@@ -174,12 +174,12 @@ docker compose up -d
 
 開発環境（ビルド済みのPC）で：
 ```powershell
-docker save my-local-app-app:latest -o my-local-app-image.tar
+docker save Incentive-Viewer-app:latest -o Incentive-Viewer-image.tar
 ```
 
-移行先PCで（`my-local-app-image.tar` をコピー後）：
+移行先PCで（`Incentive-Viewer-image.tar` をコピー後）：
 ```powershell
-docker load -i my-local-app-image.tar
+docker load -i Incentive-Viewer-image.tar
 docker compose up -d        # --build を付けずに既存イメージで起動
 ```
 

@@ -1,5 +1,5 @@
 {
-  "name": "my-local-app",
+  "name": "incentive-viewer",
   "version": "1.0.0",
   "description": "localhostで動くシンプルなNode.js Webアプリ",
   "main": "server.js",
