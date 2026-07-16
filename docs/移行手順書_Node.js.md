@@ -1,0 +1,460 @@
+# 開発インセンティブランキング - Node.js環境移行手順
+
+本ドキュメントは、Incentive-Viewerアプリケーションを別のPC上のNode.js環境で稼働させるための手順です。
+
+> **参考**: 基本的な移行手順は [DEPLOY.md](../DEPLOY.md) に記載されています。本ドキュメントでは、プログラム入れ替え（アップデート）手順も含めて説明します。
+
+---
+
+## 目次
+
+1. [初回セットアップ](#初回セットアップ)
+2. [アプリケーション起動](#アプリケーション起動)
+3. [プログラム入れ替え手順](#プログラム入れ替え手順)
+4. [CSV データ管理](#csvデータ管理)
+5. [トラブルシューティング](#トラブルシューティング)
+
+---
+
+## 初回セットアップ
+
+### 前提条件
+
+| 項目 | 要件 |
+|------|------|
+| OS | Windows 10 以上、macOS 10.15 以上、Linux（Ubuntu 18.04以上推奨） |
+| Node.js | v24.x LTS（または開発環境と同じメジャーバージョン） |
+| npm | v11.x 以上（Node.jsに付属） |
+| ディスク容量 | 500MB 以上（node_modules含む） |
+| ネットワーク | 初回セットアップ時のみ必要（npm install） |
+
+### ステップ1: Node.js のインストール
+
+#### Windows の場合
+
+1. [Node.js公式サイト](https://nodejs.org/ja) から **LTS版**（v24.x 推奨）をダウンロード
+2. インストーラを実行し、以下の設定で進める：
+   - ✅ **「Add to PATH」はチェックを入れたままに**
+   - その他の設定はデフォルトのままでOK
+
+3. インストール完了後、**新しいPowerShell/コマンドプロンプト**を開いて確認：
+   ```powershell
+   node --version
+   npm --version
+   ```
+   
+   出力例：
+   ```
+   v24.15.0
+   11.12.1
+   ```
+
+#### macOS / Linux の場合
+
+Homebrew を使用する場合：
+
+```bash
+brew install node
+node --version
+npm --version
+```
+
+### ステップ2: プロジェクトファイルの移行
+
+#### コピーするファイル・フォルダ
+
+以下をUSBメモリ、共有フォルダ、またはクラウドストレージで移行先PCにコピー：
+
+```
+Incentive-Viewer/
+├── server.js                 ✅ 必須
+├── package.json              ✅ 必須（依存パッケージ定義）
+├── package-lock.json         ✅ 必須（バージョン固定用）
+├── DEPLOY.md                 📄 参考資料
+├── CLAUDE.md                 📄 開発者向けドキュメント
+├── public/                   ✅ 必須
+│   ├── index.html
+│   ├── js/
+│   ├── css/
+│   └── data/
+├── src/                       ✅ 必須
+│   ├── data/
+│   ├── scoring/
+│   └── config.js
+├── routes/                    ✅ 必須
+├── scripts/                   📄 運用ツール（任意）
+└── data/                      ⚠️ 重要：CSVファイル（別途管理）
+```
+
+#### コピーから除外してよいもの
+
+- `node_modules/` → 移行先で再生成します
+- `.git/`, `.gitignore` → 開発管理用（不要な場合）
+- `docker_backups/` → Docker未使用時は不要
+
+### ステップ3: 依存パッケージのインストール
+
+移行先PCで、コピーしたプロジェクトフォルダ内でターミナルを開きます：
+
+#### Windows（PowerShell）
+
+```powershell
+cd <Incentive-Viewerをコピーした場所>
+npm ci
+```
+
+#### macOS / Linux
+
+```bash
+cd <Incentive-Viewerをコピーした場所>
+npm ci
+```
+
+> `npm ci`（Clean Install）は `package-lock.json` に基づいて**正確にバージョン固定**してインストールします。
+> 
+> `package-lock.json` が無い場合のみ `npm install` を使用してください。
+
+**インストール完了の確認:**
+
+```powershell
+ls node_modules  # Windows
+ls node_modules  # macOS/Linux
+```
+
+`node_modules` フォルダが生成され、中に `express` など複数パッケージが含まれていればOK。
+
+---
+
+## アプリケーション起動
+
+### 通常起動
+
+```powershell
+npm start
+```
+
+**起動成功時の出力:**
+
+```
+サーバー起動: http://localhost:3000 (待ち受け: 0.0.0.0:3000)
+```
+
+ブラウザで **http://localhost:3000** にアクセスしてアプリが表示されることを確認。
+
+### 停止
+
+ターミナルで `Ctrl + C` を押してサーバーを停止。
+
+### 開発モード（ファイル変更時に自動リロード）
+
+```powershell
+npm run dev
+```
+
+`src/` や `public/` 内のファイルを編集すると、自動的にサーバーが再起動します（開発時のみ推奨）。
+
+### ポート番号を変更する場合
+
+```powershell
+# Windows
+$env:PORT = 8080
+npm start
+
+# macOS/Linux
+PORT=8080 npm start
+```
+
+---
+
+## プログラム入れ替え手順
+
+### パターン1: 新しいバージョンに完全置き換える場合
+
+**使用シーン**: 新機能追加やバグ修正版へのアップデート
+
+#### 手順
+
+1. **実行中のアプリケーションを停止**
+   ```powershell
+   Ctrl + C  # ターミナルでサーバーを停止
+   ```
+
+2. **既存フォルダをバックアップ**（重要）
+   ```powershell
+   # Windows
+   Rename-Item -Path "Incentive-Viewer" -NewName "Incentive-Viewer.bak"
+   ```
+   
+   または、エクスプローラーで右クリック → 名前変更（`Incentive-Viewer.bak` に変更）
+
+3. **新しいバージョンのプロジェクトをコピー**
+   - USBメモリ・共有フォルダから新しい `Incentive-Viewer` フォルダをコピー
+
+4. **依存パッケージを再インストール**
+   ```powershell
+   cd Incentive-Viewer
+   npm ci
+   ```
+
+5. **CSVデータ・設定ファイルを復元**
+   
+   旧バージョンの `data/` フォルダから以下をコピー：
+   ```
+   - 抽出データ.csv
+   - 抽出データ(ALL).csv
+   - 集計.csv
+   - 基準pt.csv
+   ```
+   
+   新しい `Incentive-Viewer/data/` に貼り付け。
+
+6. **アプリケーションを起動してテスト**
+   ```powershell
+   npm start
+   ```
+   
+   ブラウザで正常に表示されることを確認。
+
+7. **旧バージョンの削除（テスト完了後）**
+   ```powershell
+   Remove-Item -Recurse -Force "Incentive-Viewer.bak"
+   ```
+   
+   または、エクスプローラーで右クリック → 削除
+
+### パターン2: ファイルの一部だけ更新する場合
+
+**使用シーン**: UI改善のみ、特定ファイルの修正など
+
+#### 手順
+
+1. **更新対象ファイルを確認**
+   
+   新バージョンの変更箇所（例：`public/js/app.js`, `src/rankingService.js`など）
+
+2. **該当ファイルのみを上書き**
+   ```powershell
+   # 例：JavaScriptファイルの更新
+   Copy-Item -Path "新_Incentive-Viewer\public\js\app.js" -Destination "Incentive-Viewer\public\js\app.js" -Force
+   Copy-Item -Path "新_Incentive-Viewer\public\css\tailwind.css" -Destination "Incentive-Viewer\public\css\tailwind.css" -Force
+   ```
+
+3. **サーバーを再起動（または再起動不要）**
+   
+   - **静的ファイル**（HTML, CSS, JavaScript）の変更のみ → ブラウザをリロードするだけでOK
+   - **サーバーコード**（routes, server.js）の変更 → サーバー再起動必須
+
+### パターン3: 設定ファイル（config.js）のみ更新する場合
+
+**使用シーン**: 表示タイトル、集計期間、評価基準の更新など
+
+#### 手順
+
+1. **ファイルのみをコピー**
+   ```powershell
+   Copy-Item -Path "新_Incentive-Viewer\src\config.js" -Destination "Incentive-Viewer\src\config.js" -Force
+   ```
+
+2. **サーバーを再起動**
+   ```powershell
+   Ctrl + C  # サーバー停止
+   npm start  # サーバー再起動
+   ```
+
+3. ブラウザをリロード
+
+### パターン4: ルール定義（rules.json）のみ更新する場合
+
+**使用シーン**: ルール画面のテキスト更新、計算例の変更など
+
+#### 手順
+
+1. **ファイルのみをコピー**
+   ```powershell
+   Copy-Item -Path "新_Incentive-Viewer\src\data\rules.json" -Destination "Incentive-Viewer\src\data\rules.json" -Force
+   ```
+
+2. **サーバーの再起動は不要**（JSONは動的に読み込まれるため）
+
+3. ブラウザをリロードして確認
+
+---
+
+## CSV データ管理
+
+### 初回起動後の データ設定
+
+1. ブラウザで http://localhost:3000 にアクセス
+2. 画面下部の「**データ管理**」セクションを開く
+3. 各CSVファイルをドラッグ&ドロップで投入：
+   - **抽出データ.csv** → 社員基本データ
+   - **抽出データ(ALL).csv** → 対象外判定用
+   - **集計.csv** → 対象外理由・有効社員・AI評価含む
+   - **基準pt.csv** → 判定基準マスタ
+
+> **注意**: CSVは `Shift_JIS` または `UTF-8` エンコーディングを使用してください。
+
+### データ更新時の手順
+
+新しい期間のランキング集計データが届いた場合：
+
+1. サーバーを止める必要はありません（ブラウザ上で更新）
+2. 「データ管理」セクションで新しいCSVをドラッグ&ドロップ
+3. 即座にランキング画面が最新データで更新されます
+
+### CSV ファイルの置き場所
+
+運用を効率化するため、`data/` フォルダに常に最新のCSVを配置することを推奨：
+
+```
+Incentive-Viewer/data/
+├── 抽出データ.csv
+├── 抽出データ(ALL).csv
+├── 集計.csv
+└── 基準pt.csv
+```
+
+サーバー起動時に自動的にこれらを検知して読み込みます（UIでのドラッグ&ドロップなしで自動読み込み）。
+
+### ランキング一覧のCSVエクスポート
+
+ランキングデータをCSV形式で出力する場合：
+
+```powershell
+node scripts/exportRankingCsv.js [出力パス]
+```
+
+デフォルト出力先（指定なし）：
+
+```powershell
+node scripts/exportRankingCsv.js
+# → docs/ランキング一覧.csv に出力
+```
+
+カスタム出力先：
+
+```powershell
+node scripts/exportRankingCsv.js C:\Users\username\Desktop\ranking.csv
+```
+
+---
+
+## トラブルシューティング
+
+### サーバーが起動しない
+
+| エラーメッセージ | 原因 | 対処 |
+|---|---|---|
+| `'node' は認識されません` | Node.js がインストールされていない、または PATH に追加されていない | ターミナルを開き直す、またはNode.jsを再インストール |
+| `Error: listen EADDRINUSE :::3000` | ポート 3000 が別のアプリケーションで使用中 | ポート番号を変更（`$env:PORT = 8080; npm start`） |
+| `Cannot find module 'express'` | `npm ci` または `npm install` がまだ実行されていない | `npm ci` を実行して依存パッケージをインストール |
+| `Error: ENOENT: no such file or directory` | `package.json` が見つからない | プロジェクトフォルダの位置を確認 |
+
+### ブラウザで表示されない
+
+| 症状 | 原因 | 対処 |
+|---|---|---|
+| 真っ白な画面 | CSV データが読み込まれていない | 「データ管理」セクションで CSV ファイルをドラッグ&ドロップして投入 |
+| `Cannot GET /` | サーバーが起動していない | ターミナルで `npm start` を実行 |
+| `localhost:3000 に接続できない` | サーバーが起動していないか、ポート番号が異なっている | ターミナルの出力を確認（`http://localhost:3000` と表示されているか） |
+
+### 他端末からアクセスできない
+
+移行先PCのIPアドレスを確認：
+
+```powershell
+ipconfig
+```
+
+出力から「IPv4 アドレス」（例：`192.168.1.100`）を確認し、他端末のブラウザで以下にアクセス：
+
+```
+http://192.168.1.100:3000
+```
+
+つながらない場合は、ファイアウォールでポート3000を許可（管理者権限のターミナル）：
+
+```powershell
+New-NetFirewallRule -DisplayName "Node Incentive-Viewer 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
+```
+
+### CSV データが更新されない
+
+1. ブラウザをリロード（`F5` キー）
+2. コンソールでエラーを確認（`F12` キー → 「コンソール」タブ）
+3. CSVファイル形式を確認（文字エンコーディング、カラム数など）
+
+### パフォーマンスが低下している
+
+- `node_modules` フォルダが大きすぎないか確認
+- メモリ使用量を確認（タスクマネージャー → Node.js プロセス）
+- サーバーを再起動（`Ctrl + C` → `npm start`）
+
+---
+
+## 付録：ファイル構成リファレンス
+
+```
+Incentive-Viewer/
+├── server.js                          # Express サーバーメインファイル
+├── package.json                       # 依存パッケージ定義
+├── package-lock.json                  # バージョンロック（必ず保持）
+├── DEPLOY.md                          # 基本的な移行手順
+├── CLAUDE.md                          # 開発者向けドキュメント
+│
+├── public/                            # フロントエンド（静的ファイル）
+│   ├── index.html                     # メインHTML
+│   ├── js/
+│   │   └── app.js                     # UI 描画・ロジック
+│   ├── css/
+│   │   └── tailwind.css               # スタイルシート
+│   └── data/
+│       └── （CSV投入時のテンポラリ）
+│
+├── src/                               # バックエンド（Node.js コード）
+│   ├── config.js                      # 設定・表示オプション
+│   ├── rankingService.js              # ランキング集計サービス
+│   ├── data/
+│   │   ├── csvLoader.js               # CSV 読み込み
+│   │   ├── masters.js                 # マスタデータ処理
+│   │   ├── shuukei.js                 # 集計.csv 処理
+│   │   ├── extractAll.js              # 抽出データ(ALL).csv 処理
+│   │   ├── validation.js              # データバリデーション
+│   │   ├── rules.json                 # ルール画面定義
+│   │   └── bk_rules.json              # ルール定義バックアップ
+│   └── scoring/
+│       ├── aggregate.js               # ランキング集計エンジン
+│       └── departmentSummary.js       # 部署別集計エンジン
+│
+├── routes/                            # API エンドポイント
+│   └── api.js
+│
+├── scripts/                           # 運用ツール
+│   └── exportRankingCsv.js            # ランキング出力ツール
+│
+├── data/                              # CSV ファイル保管場所
+│   ├── 抽出データ.csv
+│   ├── 抽出データ(ALL).csv
+│   ├── 集計.csv
+│   └── 基準pt.csv
+│
+└── node_modules/                      # インストール済みパッケージ
+    ├── express/
+    ├── csv-parse/
+    ├── iconv-lite/
+    └── ... その他
+```
+
+---
+
+## 参考資料
+
+- [Node.js 公式ドキュメント](https://nodejs.org/docs/)
+- [Express.js ガイド](https://expressjs.com/ja/)
+- [npm 公式ガイド](https://docs.npmjs.com/)
+- 本プロジェクトの [DEPLOY.md](../DEPLOY.md)
+
+---
+
+**最終更新**: 2026年7月16日  
+**対応バージョン**: v2.13.0 以降
