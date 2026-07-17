@@ -619,9 +619,7 @@ function renderRankingSummary(ranking, excludedCount) {
   // 【上段】全体サマリー
   const overviewHtml = `
     <div class="flex gap-4 text-xs text-slate-600 font-medium">
-      <span>インセンティブ対象：<span class="font-semibold text-slate-900">${incentiveTotal}</span>名</span>
-      <span>対象外：<span class="font-semibold text-slate-900">${excludedCount}</span>名</span>
-      <span class="font-bold text-slate-900">合計：<span class="font-bold text-slate-900">${overallTotal}</span>名</span>
+      <span>インセンティブ対象者：<span class="font-semibold text-slate-900">${incentiveTotal}</span>名</span>
     </div>
   `;
 
