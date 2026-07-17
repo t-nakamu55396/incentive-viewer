@@ -241,6 +241,10 @@ function renderDepartments(departments, total) {
   const chart2Html = generateBarChart('部署別 受賞比率（%）の比較', chartData2, '#f59e0b', '%', 'ratio');
   chartsContainer.innerHTML = chart1Html + chart2Html;
 
+  // グラフのツールチップ機能を有効化（クリック時に表示）
+  attachChartTooltips(departments, 'awards');
+  attachChartTooltips(departments, 'ratio');
+
   // 表形式でデータを描画
   departments.forEach((d, i) => {
     const tr = document.createElement('tr');
@@ -434,9 +438,8 @@ function createTotalRow(departments) {
   return tr;
 }
 
-/** グラフのバーにツールチップ機能を追加する。 */
 /**
- * グラフのツールチップ機能を付与する。
+ * グラフのツールチップ機能を付与する（ホバー表示）。
  * @param {Array<Object>} departments 部署別データの配列
  * @param {string} chartId グラフの一意識別子（ツールチップ分離用）
  */
@@ -1142,8 +1145,8 @@ function initTooltip() {
 
 /**
  * セルにツールチップ機能を付与。
- * - ホバー時：一時的なツールチップを表示（従来のホバーツールチップ）
- * - クリック時：固定ウィンドウとして追加（マルチウィンドウ化）
+ * - クリック時：固定ウィンドウとして表示（マルチウィンドウ化）
+ * 【v2.14.0】ホバーツールチップを廃止し、クリックのみへ統一
  * @param {HTMLElement} el - ツールチップ対象のセル要素
  * @param {string} html - ツールチップのコンテンツ
  * @param {Object} rowData - 社員データオブジェクト（オプション、社員番号と名前抽出用）
@@ -1151,24 +1154,7 @@ function initTooltip() {
 function attachTip(el, html, rowData) {
   if (!html) return;
 
-  // ホバー時の一時的なツールチップ表示機能
-  el.addEventListener('mouseenter', () => {
-    // ロック中（固定ウィンドウ表示中）はホバーツールチップを非表示
-    if (Object.keys(tooltips).length > 0) return;
-    showHoverTip(html);
-  });
-  el.addEventListener('mousemove', (e) => {
-    if (Object.keys(tooltips).length > 0) return;
-    moveHoverTip(e);
-  });
-  el.addEventListener('mouseleave', () => {
-    // ホバーツールチップを非表示（遅延）
-    hideHoverTip();
-  });
-
-  el.addEventListener('wheel', onTipWheel, { passive: false });
-
-  // クリックで新しいツールチップウィンドウを追加（またはトグル）
+  // クリックで固定ウィンドウを表示（またはトグル）
   el.addEventListener('click', (e) => toggleWindowTip(el, html, e, rowData));
 }
 
@@ -1196,74 +1182,6 @@ function extractEmployeeInfo(el, rowData) {
   return { employeeId, employeeName };
 }
 
-/**
- * ホバー時のツールチップ表示（従来の挙動を維持）。
- * 固定ウィンドウがない場合のみ表示。
- * 既存要素を再利用して、表示/非表示の状態を管理。
- */
-let hoverTipEl = null;
-let hoverTipHideTimer = null;
-
-function showHoverTip(html) {
-  // 保留中の hide タイマーをキャンセル
-  if (hoverTipHideTimer) {
-    clearTimeout(hoverTipHideTimer);
-    hoverTipHideTimer = null;
-  }
-
-  // 要素がなければ作成（最初の1回のみ）
-  if (!hoverTipEl) {
-    hoverTipEl = document.createElement('div');
-    hoverTipEl.className = 'pointer-events-none fixed z-50 w-[850px] max-w-3xl rounded-xl border border-white/10 bg-ink-800/90 text-xs leading-relaxed text-slate-200 shadow-card backdrop-blur transition-opacity duration-200 opacity-0';
-    hoverTipEl.innerHTML = `<div class="js-tip-content p-4 overflow-hidden"></div>`;
-    document.body.appendChild(hoverTipEl);
-  }
-
-  // 内容を更新
-  const content = hoverTipEl.querySelector('.js-tip-content');
-  if (content) content.innerHTML = html;
-
-  // 表示状態にする
-  hoverTipEl.style.display = 'block';  // display をリセット（hideで hidden になっているため）
-  hoverTipEl.classList.remove('opacity-0', 'pointer-events-none');
-  requestAnimationFrame(() => {
-    if (hoverTipEl) hoverTipEl.classList.remove('opacity-0');
-  });
-}
-
-function moveHoverTip(e) {
-  if (!hoverTipEl || hoverTipEl.style.opacity === '0') return;
-
-  const pad = 16;
-  const rect = hoverTipEl.getBoundingClientRect();
-  let x = e.clientX + pad;
-  let y = e.clientY + pad;
-  if (x + rect.width > window.innerWidth - 8) x = e.clientX - rect.width - pad;
-  if (y + rect.height > window.innerHeight - 8) y = e.clientY - rect.height - pad;
-  hoverTipEl.style.left = `${Math.max(8, x)}px`;
-  hoverTipEl.style.top = `${Math.max(8, y)}px`;
-}
-
-function hideHoverTip() {
-  if (!hoverTipEl) return;
-
-  // 保留中の hide タイマーをキャンセル
-  if (hoverTipHideTimer) {
-    clearTimeout(hoverTipHideTimer);
-    hoverTipHideTimer = null;
-  }
-
-  // フェードアウト
-  hoverTipEl.classList.add('opacity-0', 'pointer-events-none');
-
-  // フェードアウト完了後に非表示化
-  hoverTipHideTimer = setTimeout(() => {
-    if (hoverTipEl) {
-      hoverTipEl.style.display = 'none';
-    }
-    hoverTipHideTimer = null;
-  }, 200);
-}
 
 /**
  * クリックによるツールチップウィンドウのトグル（マルチウィンドウ対応）。
@@ -1413,28 +1331,6 @@ function bringToFront(tipId) {
   tooltip.zIndex = tooltip.element.style.zIndex;
 }
 
-/**
- * セル上でのホイール操作をツールチップ内のスクロール領域へ転送する（セルのホバー時）。
- */
-function onTipWheel(e) {
-  // ホバーツールチップ上でのホイール
-  if (hoverTipEl && !hoverTipEl.classList.contains('hidden')) {
-    const scrollers = hoverTipEl.querySelectorAll('.tip-scroll');
-    if (scrollers.length) {
-      const delta = e.deltaY;
-      for (const sc of scrollers) {
-        if (sc.scrollHeight <= sc.clientHeight) continue;
-        const atTop = sc.scrollTop <= 0;
-        const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
-        if ((delta > 0 && !atBottom) || (delta < 0 && !atTop)) {
-          sc.scrollTop += delta;
-          e.preventDefault();
-          return;
-        }
-      }
-    }
-  }
-}
 
 /**
  * ウィンドウ上でのホイール操作（内部スクロール対応）。
