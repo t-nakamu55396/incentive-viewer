@@ -102,6 +102,188 @@
         scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
         scrollbar-width: thin;
       }
+
+      /* ===== 印刷用スタイル ===== */
+      @media print {
+        /* ページ設定 */
+        @page {
+          margin: 0.5in;
+          size: A4 portrait;
+        }
+
+        /* ===== 非表示要素 ===== */
+        .no-print,
+        #side-index,
+        #podium,
+        header,
+        footer,
+        aside,
+        #view-admin,
+        #view-departments,
+        #view-rules {
+          display: none !important;
+        }
+
+        /* ===== 基本設定 ===== */
+        html,
+        body {
+          background: white !important;
+          margin: 0 !important;
+          padding: 0 !important;
+        }
+
+        body > div {
+          padding-left: 0 !important;
+        }
+
+        main {
+          padding: 0.5in !important;
+          margin: 0 !important;
+          max-width: 100% !important;
+        }
+
+        /* ===== ランキングビュー ===== */
+        #view-ranking > div {
+          grid-template-columns: 1fr !important;
+          display: block !important;
+        }
+
+        /* ===== 色とスタイルの正確性 ===== */
+        * {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+          color-adjust: exact !important;
+        }
+
+        /* ===== サマリーとテーブルの一体性（改ページ防止） ===== */
+        #ranking-summary {
+          page-break-after: avoid !important;
+          break-after: avoid !important;
+        }
+
+        table {
+          page-break-after: avoid !important;
+          break-after: avoid !important;
+        }
+
+        /* ===== テーブル最適化 ===== */
+        table {
+          width: 100% !important;
+          border-collapse: collapse !important;
+          font-size: 11pt !important;
+        }
+
+        /* テーブル行の分割防止 */
+        tr {
+          page-break-inside: avoid !important;
+          break-inside: avoid !important;
+        }
+
+        tbody tr {
+          page-break-inside: avoid !important;
+          break-inside: avoid !important;
+        }
+
+        /* テーブルヘッダーの全ページ繰り返し */
+        thead {
+          display: table-header-group !important;
+          background-color: #f1f5f9 !important;
+          border-bottom: 2px solid #cbd5e1 !important;
+        }
+
+        th {
+          border: 1px solid #cbd5e1 !important;
+          padding: 0.75rem !important;
+          font-weight: 600 !important;
+          font-size: 10pt !important;
+          text-align: left !important;
+        }
+
+        td {
+          border: 1px solid #e2e8f0 !important;
+          padding: 0.5rem !important;
+          font-size: 11pt !important;
+        }
+
+        /* ===== ランキング表のコンテナ ===== */
+        .glass-card {
+          box-shadow: none !important;
+          border: 1px solid #cbd5e1 !important;
+          background-color: white !important;
+          page-break-inside: avoid !important;
+        }
+
+        /* ===== ランキング表のヘッダー部分 ===== */
+        .glass-card > .border-b {
+          display: block !important;
+          border-bottom: 1px solid #cbd5e1 !important;
+          margin-bottom: 0.5rem !important;
+          padding-bottom: 0.75rem !important;
+          page-break-after: avoid !important;
+          break-after: avoid !important;
+        }
+
+        .glass-card > .border-b > h2 {
+          display: block !important;
+          font-size: 14pt !important;
+          font-weight: 700 !important;
+          margin: 0 0 0.5rem 0 !important;
+        }
+
+        .glass-card > .border-b > p {
+          font-size: 9pt !important;
+          color: #64748b !important;
+          margin: 0 !important;
+        }
+
+        /* ===== サマリーバッジ ===== */
+        #ranking-summary {
+          display: flex !important;
+          flex-wrap: wrap !important;
+          justify-content: flex-end !important;
+          gap: 0.5rem !important;
+          margin-top: 0.5rem !important;
+        }
+
+        /* バッジのスタイルを保持 */
+        .award-badge {
+          display: inline-flex !important;
+          align-items: center !important;
+          padding: 0.25rem 0.5rem !important;
+          font-size: 9pt !important;
+          border-radius: 0.25rem !important;
+          border: 1px solid !important;
+          font-weight: 600 !important;
+          white-space: nowrap !important;
+        }
+
+        /* ===== テーブルのオーバーフロー対応 ===== */
+        .overflow-x-auto {
+          overflow: visible !important;
+        }
+
+        /* ===== ホバー効果の無効化 ===== */
+        tr:hover {
+          background-color: inherit !important;
+        }
+
+        /* ===== テキストスタイル ===== */
+        th {
+          text-transform: uppercase !important;
+          letter-spacing: 0.5px !important;
+        }
+
+        /* ===== 行間隔の統一 ===== */
+        tr {
+          height: auto !important;
+        }
+
+        /* ===== 最後のページ調整 ===== */
+        tbody tr:last-child {
+          page-break-after: auto !important;
+          break-after: auto !important;
+        }
+      }
     </style>
   </head>
   <body class="min-h-screen bg-grad-app bg-slate-100 font-sans text-slate-800 antialiased">
@@ -188,6 +370,10 @@
                   </table>
                 </div>
               </section>
+              <!-- PDF出力ボタン -->
+              <button id="print-ranking-btn" type="button" class="no-print text-xs border border-slate-300 rounded-md px-3 py-1.5 text-slate-500 hover:bg-slate-50 transition-colors cursor-pointer mt-4 inline-block" title="この一覧をPDF出力（印刷）">
+                📄 この一覧をPDF出力（印刷）
+              </button>
             </div>
 
             <!-- 右: 評価基準の常時固定表示（品質の基準・収益力の基準） -->

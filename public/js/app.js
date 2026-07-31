@@ -50,6 +50,7 @@ async function init() {
   initSidebar();
   initAdmin();
   initConfigForm();
+  initPrintButton();
   await renderRules(); // API からルール定義を取得して描画
   try {
     const res = await fetch('/api/ranking');
@@ -104,6 +105,16 @@ function initSidebar() {
       if (active && aside.contains(active) && typeof active.blur === 'function') {
         active.blur();
       }
+    });
+  }
+}
+
+/** PDF出力ボタンの初期化 */
+function initPrintButton() {
+  const printBtn = document.getElementById('print-ranking-btn');
+  if (printBtn) {
+    printBtn.addEventListener('click', () => {
+      window.print();
     });
   }
 }
