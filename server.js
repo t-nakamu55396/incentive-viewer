@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const apiRouter = require('./routes/api');
+const { initializeCache } = require('./src/rankingService');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -54,4 +55,11 @@ app.get('/api/hello', (req, res) => {
 app.listen(PORT, HOST, () => {
   console.log(`サーバー起動: http://localhost:${PORT} (待ち受け: ${HOST}:${PORT})`);
   console.log(`同一ネットワーク内の他端末からは http://<このPCのIP>:${PORT} でアクセスできます`);
+
+  // 本番公開データのキャッシュを初期化
+  try {
+    initializeCache();
+  } catch (err) {
+    console.error('キャッシュ初期化エラー:', err.message);
+  }
 });

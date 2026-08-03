@@ -77,8 +77,11 @@ function initAdminMode() {
     isAdminMode = true;
   }
   // 3) 無効な ?mode=admin のみでアクセスされた場合は、一般モードで動作
+  // セッションストレージをクリアして確実に一般社員モードにリセット
   else {
     isAdminMode = false;
+    sessionStorage.removeItem('adminMode');
+    sessionStorage.removeItem('adminToken');
   }
 }
 
@@ -108,7 +111,9 @@ async function init() {
   initPublishButton();
   await renderRules(); // API からルール定義を取得して描画
   try {
-    const res = await fetch('/api/ranking');
+    // 管理者モードと一般モードでデータ取得先を分岐
+    const apiUrl = isAdminMode ? '/api/admin/draft-data' : '/api/ranking';
+    const res = isAdminMode ? await adminFetch(apiUrl) : await fetch(apiUrl);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     render(data);
@@ -250,9 +255,14 @@ function switchView(view) {
   // 画面切り替え時のスクロール位置をトップにリセット
   window.scrollTo(0, 0);
 
-  // 管理画面に切り替え時は下書きデータを表示
-  if (view === 'admin' && isAdminMode) {
+  // 管理者モード時は常に下書きデータを表示
+  // ランキング、部署集計タブでも下書きデータを取得
+  if (isAdminMode && (view === 'admin' || view === 'ranking' || view === 'departments')) {
     refreshDraftData().catch(err => console.error('下書きデータ読み込みエラー:', err));
+  }
+  // 一般モード時はルール以外では本番データを表示
+  else if (!isAdminMode && (view === 'ranking' || view === 'departments')) {
+    refreshData().catch(err => console.error('本番データ読み込みエラー:', err));
   }
 }
 

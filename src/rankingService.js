@@ -119,13 +119,40 @@ function getDraftRanking() {
   return cacheDraft;
 }
 
-/** draft キャッシュを public へコピーする（公開処理）。 */
+/**
+ * draft キャッシュを public へコピーする（公開処理）。
+ * 下書きデータを本番公開データへ反映させ、一般ユーザーに見えるようにする。
+ */
 function publishDraft() {
   if (!cacheDraft) {
     throw new Error('下書きデータが生成されていません');
   }
+  // draft から public へのディープコピー（独立性を保証）
   cachePublic = JSON.parse(JSON.stringify(cacheDraft));
+  console.log(`[${new Date().toISOString()}] 本番公開実行: 下書きデータが public へ反映されました`);
   return cachePublic;
 }
 
-module.exports = { getRanking, getDraftRanking, publishDraft, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV };
+/**
+ * サーバー起動時の初期化
+ * 本番公開データのキャッシュを初期化し、一般ユーザーにはこのデータが表示される
+ */
+function initializeCache() {
+  // public キャッシュの初期化（最初の一度のみ）
+  if (!cachePublic) {
+    reload('public');
+    console.log(`[${new Date().toISOString()}] サーバー起動: 本番公開データ（public）を初期化しました`);
+  }
+}
+
+module.exports = {
+  getRanking,
+  getDraftRanking,
+  publishDraft,
+  reload,
+  initializeCache,
+  DATA_CSV,
+  MASTER_CSV,
+  SHUUKEI_CSV,
+  EXTRACT_ALL_CSV
+};

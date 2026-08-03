@@ -89,13 +89,19 @@ router.get('/ranking', (req, res) => {
   }
 });
 
-/** CSVを再読み込みして集計し直す（データ更新時用）。 */
+/**
+ * CSVを再読み込みして集計し直す（管理者用・下書きデータ用）。
+ * 注: このエンドポイントは /api/admin 配下に移動すべきですが、
+ *     後方互換性のため現在の位置に残しています。
+ * 常に下書きデータ（'draft'）を再読み込みします。
+ */
 router.post('/reload', (req, res) => {
   try {
-    const data = reload();
+    // 下書きデータを明示的に再読み込み
+    const data = reload('draft');
     res.json({ ok: true, totalEmployees: data.totalEmployees, generatedAt: data.generatedAt });
   } catch (err) {
-    console.error('再読み込みエラー:', err);
+    console.error('下書きデータ再読み込みエラー:', err);
     res.status(500).json({ error: '再読み込みに失敗しました', detail: err.message });
   }
 });
