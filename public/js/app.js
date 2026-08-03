@@ -1058,9 +1058,9 @@ function tipDeficiency(row) {
   }
 
   const body =
-    `<p class="leading-relaxed text-slate-200"><b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんはインセンティブ対象外です。</p>` +
+    `<p class="leading-relaxed text-slate-200"><b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんはインセンティブ支給無しです。</p>` +
     outOfScopeItemsHtml;
-  return tipShell('インセンティブ対象外', 'bg-amber-400', body);
+  return tipShell('インセンティブ支給無し', 'bg-amber-400', body);
 }
 
 // ===== インセンティブルールについて（ドキュメントビューワー） =====
