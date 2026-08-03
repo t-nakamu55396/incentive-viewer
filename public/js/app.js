@@ -45,12 +45,31 @@ document.addEventListener('DOMContentLoaded', init);
 // 現在の対象者総数（タイトル下メタの再描画に使う）
 let currentTotal = 0;
 
+// ===== アクセス制御・管理者モード =====
+let isAdminMode = false;
+
+/** URLパラメータとセッションストレージから管理者モードを初期化する。 */
+function initAdminMode() {
+  // 1) URLの ?mode=admin をチェック
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('mode') === 'admin') {
+    sessionStorage.setItem('adminMode', 'true');
+    isAdminMode = true;
+  }
+  // 2) セッションストレージに管理者フラグがあれば、ブラウザ閉じるまで維持
+  if (sessionStorage.getItem('adminMode') === 'true') {
+    isAdminMode = true;
+  }
+}
+
 async function init() {
+  initAdminMode();
   initTooltip();
   initSidebar();
   initAdmin();
   initConfigForm();
   initPrintButton();
+  initPublishButton();
   await renderRules(); // API からルール定義を取得して描画
   try {
     const res = await fetch('/api/ranking');
@@ -94,6 +113,13 @@ function render(data) {
 // ===== サイドメニュー / ビュー切替 =====
 function initSidebar() {
   const aside = document.getElementById('side-index');
+
+  // 管理タブの表示/非表示を制御（デフォルトは hidden ）
+  const adminTabBtn = document.querySelector('[data-view="admin"]');
+  if (adminTabBtn && isAdminMode) {
+    adminTabBtn.classList.remove('hidden');
+  }
+
   document.querySelectorAll('.index-tab').forEach((btn) => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
@@ -117,6 +143,46 @@ function initPrintButton() {
       window.print();
     });
   }
+}
+
+/** 本番公開ボタンの初期化 */
+function initPublishButton() {
+  const publishBtn = document.getElementById('publish-btn');
+  const publishAlert = document.getElementById('publish-alert');
+  if (!publishBtn) return;
+
+  publishBtn.addEventListener('click', async () => {
+    // 確認ダイアログ
+    const confirmed = confirm(
+      '現在一般公開中のデータが上書きされます。\nよろしいですか？'
+    );
+    if (!confirmed) return;
+
+    publishBtn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/publish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showAlert(publishAlert, 'error', '<b>公開に失敗しました。</b>', data.errors || ['不明なエラー']);
+        return;
+      }
+
+      showAlert(publishAlert, 'success', '<b>本番公開が完了しました。</b>', [
+        `公開対象社員数: ${data.totalEmployees} 名`,
+      ]);
+
+      // 一般ユーザーの画面を最新化
+      await refreshData();
+    } catch (err) {
+      showAlert(publishAlert, 'error', '<b>公開処理中にエラーが発生しました。</b>', [escapeHtml(err.message)]);
+    } finally {
+      publishBtn.disabled = false;
+    }
+  });
 }
 
 // 切替可能なビュー（data-view → 要素ID）
@@ -147,6 +213,11 @@ function switchView(view) {
 
   // 画面切り替え時のスクロール位置をトップにリセット
   window.scrollTo(0, 0);
+
+  // 管理画面に切り替え時は下書きデータを表示
+  if (view === 'admin' && isAdminMode) {
+    refreshDraftData().catch(err => console.error('下書きデータ読み込みエラー:', err));
+  }
 }
 
 // ===== 部署別ダッシュボード =====
@@ -1597,10 +1668,10 @@ async function handleUpload(kind, zone, file) {
     // 成功: 警告があれば併記しつつ、成功メッセージを表示
     const extra = [`対象社員数: ${data.totalEmployees} 名`];
     if (data.warnings && data.warnings.length) extra.push(...data.warnings.map((w) => `⚠️ ${w}`));
-    showAlert(alertBox, 'success', `<b>${escapeHtml(data.label)} を更新しました。</b>ランキングを再集計しました。`, extra);
+    showAlert(alertBox, 'success', `<b>${escapeHtml(data.label)} を更新しました。</b>下書きランキングを再集計しました。`, extra);
 
-    // ランキング／部署集計を最新化（画面を開き直さなくても反映）
-    await refreshData();
+    // 下書きランキング／部署集計を最新化（画面を開き直さなくても反映）
+    await refreshDraftData();
   } catch (err) {
     showAlert(alertBox, 'error', '<b>アップロードに失敗しました。</b>', [escapeHtml(err.message)]);
   } finally {
@@ -1633,7 +1704,7 @@ function showAlert(box, type, headlineHtml, items = []) {
   box.innerHTML = `<div>${headlineHtml}</div>${list}`;
 }
 
-/** ランキングデータを再取得して画面を更新する。 */
+/** ランキングデータを再取得して画面を更新する（本番公開データ）。 */
 async function refreshData() {
   try {
     const res = await fetch('/api/ranking');
@@ -1641,6 +1712,17 @@ async function refreshData() {
     render(await res.json());
   } catch (err) {
     console.error('再取得に失敗:', err);
+  }
+}
+
+/** 下書きランキングデータを再取得して画面を更新する（管理画面用）。 */
+async function refreshDraftData() {
+  try {
+    const res = await fetch('/api/admin/draft-data');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    render(await res.json());
+  } catch (err) {
+    console.error('下書きデータの再取得に失敗:', err);
   }
 }
 

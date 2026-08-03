@@ -308,7 +308,7 @@
           </svg>
           <span class="nav-label">ルール</span>
         </button>
-        <button type="button" class="index-tab" data-view="admin">
+        <button type="button" class="index-tab hidden" data-view="admin">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="nav-icon">
             <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -543,6 +543,21 @@
               <div class="dz-alert" data-kind="master" hidden></div>
             </section>
           </div>
+
+          <!-- 公開確認セクション -->
+          <section class="glass-card mb-6 p-6 border-2 border-amber-200 bg-amber-50/50">
+            <h3 class="text-base font-bold text-slate-900">本番公開管理</h3>
+            <p class="mt-1 text-xs text-slate-500">
+              アップロード済みのCSVは「下書き」として保存されます。以下のボタンで本番公開へ反映させてください。
+            </p>
+            <div class="mt-4">
+              <button id="publish-btn" type="button"
+                class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-6 py-3 text-sm font-bold text-white shadow-glow transition hover:brightness-105 disabled:opacity-60">
+                <span>🚀</span> この内容で本番公開する
+              </button>
+            </div>
+            <div class="dz-alert" id="publish-alert" hidden></div>
+          </section>
         </div>
       </main>
 

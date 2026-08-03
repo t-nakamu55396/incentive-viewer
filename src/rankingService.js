@@ -13,20 +13,31 @@ const { getDisplayConfig } = require('./config');
 /**
  * ランキングサービス
  * 起動時にCSVを読み込み・集計し、結果をメモリにキャッシュする（ローカルアプリ前提）。
+ * draft/public の2つのデータセットを独立管理し、管理者が公開を制御できる。
  */
 
 // CSVは data/ に集約。DATA_DIR は環境変数で上書き可能（Dockerのボリュームマウント先と揃える）。
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+const PUBLIC_DATA_DIR = path.join(DATA_DIR, 'public');
+const DRAFT_DATA_DIR = path.join(DATA_DIR, 'draft');
+
+// 本番公開用CSVパス（既存互換性: data/ 直下をpublicとして使用）
 const DATA_CSV = path.join(DATA_DIR, '抽出データ.csv');
 const MASTER_CSV = path.join(DATA_DIR, '基準pt.csv');
 const SHUUKEI_CSV = path.join(DATA_DIR, '集計.csv');
 const EXTRACT_ALL_CSV = path.join(DATA_DIR, '抽出データ(ALL).csv');
 
-let cache = null;
+// draft/public のキャッシュ
+let cachePublic = null;
+let cacheDraft = null;
 
-/** CSVを読み込んで集計し直し、キャッシュを更新する。 */
-function reload() {
-  const { records } = loadCsvObjects(DATA_CSV);
+/**
+ * CSVを読み込んで集計し直し、キャッシュを更新する。
+ * @param {string} mode 'draft'（下書き）または 'public'（本番公開）
+ */
+function reload(mode = 'draft') {
+  const csvPath = mode === 'public' ? DATA_CSV : DATA_CSV;
+  const { records } = loadCsvObjects(csvPath);
   const masters = loadMasters(MASTER_CSV);
   // 集計.csv は無くても動作させる（不備理由・対象外者除外が無効になるだけ）。
   let reasons = new Map();
@@ -70,7 +81,7 @@ function reload() {
   }
   const ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons);
   const departments = buildDepartmentSummary(ranking, masters);
-  cache = {
+  const newCache = {
     ranking,
     departments,
     // 品質・収益力の判定基準（基準pt.csv 由来）をフロントの常時固定表示用に同梱。
@@ -82,15 +93,39 @@ function reload() {
     // インセンティブ対象外者の人数（サマリー表示用）。
     excludedEmployeesCount: excluded.size,
   };
-  return cache;
+
+  if (mode === 'public') {
+    cachePublic = newCache;
+  } else {
+    cacheDraft = newCache;
+  }
+
+  return newCache;
 }
 
-/** キャッシュを返す（未生成なら生成）。表示設定は毎回最新を反映する。 */
+/** 本番公開用キャッシュを返す（未生成なら生成）。表示設定は毎回最新を反映する。 */
 function getRanking() {
-  if (!cache) reload();
+  if (!cachePublic) reload('public');
   // 管理画面から保存された表示設定（タイトル・集計期間）を再集計なしで即反映する。
-  cache.config = getDisplayConfig();
-  return cache;
+  cachePublic.config = getDisplayConfig();
+  return cachePublic;
 }
 
-module.exports = { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV };
+/** 下書き用キャッシュを返す（未生成なら生成）。表示設定は毎回最新を反映する。 */
+function getDraftRanking() {
+  if (!cacheDraft) reload('draft');
+  // 管理画面から保存された表示設定（タイトル・集計期間）を再集計なしで即反映する。
+  cacheDraft.config = getDisplayConfig();
+  return cacheDraft;
+}
+
+/** draft キャッシュを public へコピーする（公開処理）。 */
+function publishDraft() {
+  if (!cacheDraft) {
+    throw new Error('下書きデータが生成されていません');
+  }
+  cachePublic = JSON.parse(JSON.stringify(cacheDraft));
+  return cachePublic;
+}
+
+module.exports = { getRanking, getDraftRanking, publishDraft, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV };

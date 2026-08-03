@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const express = require('express');
-const { getRanking, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV } = require('../src/rankingService');
+const { getRanking, getDraftRanking, publishDraft, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV } = require('../src/rankingService');
 const { loadCsvObjects, loadCsvRows } = require('../src/data/csvLoader');
 const {
   validateIncentiveData,
@@ -13,6 +13,13 @@ const {
 const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
 
 const router = express.Router();
+
+/** キャッシュ無効化ヘッダーを設定する。 */
+function setNoCacheHeaders(res) {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
+}
 
 // アップロード対象の定義（種別 → 保存先パス・表示名・バリデータ）
 // validate は「読込済みデータ配列」を検査する共通関数に委譲する。
@@ -70,8 +77,9 @@ router.post('/admin/config', (req, res) => {
   return res.json({ ok: true, config: result.config });
 });
 
-/** ランキング取得: 合計降順・順位付きの社員配列を返す。 */
+/** ランキング取得: 合計降順・順位付きの社員配列を返す（本番公開データ）。 */
 router.get('/ranking', (req, res) => {
+  setNoCacheHeaders(res);
   try {
     const data = getRanking();
     res.json(data);
@@ -92,8 +100,9 @@ router.post('/reload', (req, res) => {
   }
 });
 
-/** サマリー（部署別人数・受賞集計）: 部署別ダッシュボード用の集計を返す。 */
+/** サマリー（部署別人数・受賞集計）: 部署別ダッシュボード用の集計を返す（本番公開データ）。 */
 router.get('/summary', (req, res) => {
+  setNoCacheHeaders(res);
   try {
     const data = getRanking();
     res.json({
@@ -123,9 +132,11 @@ router.get('/rules', (req, res) => {
  * CSVアップロード（管理画面）。
  * ボディ: { kind: 'extract'|'master', filename?: string, base64: string }
  * 流れ: 一時ファイルへ保存 → 共通バリデータで検査 →
- *   OK: 既存CSVを上書き＆再集計 / NG: エラー内容を返し既存ファイルは変更しない。
+ *   OK: 既存CSVを上書き＆下書きキャッシュ更新 / NG: エラー内容を返し既存ファイルは変更しない。
+ * 本番データ（公開中）は変更されず、管理者が公開ボタンを押すまで反映されません。
  */
 router.post('/admin/upload', (req, res) => {
+  setNoCacheHeaders(res);
   const { kind, base64, filename } = req.body || {};
   const target = UPLOAD_TARGETS[kind];
   if (!target) {
@@ -163,8 +174,8 @@ router.post('/admin/upload', (req, res) => {
     // 3) 検査OK → 既存CSVを上書き（一時ファイルをリネーム）
     fs.renameSync(tmpPath, target.path);
 
-    // 4) 再集計してキャッシュ更新
-    const data = reload();
+    // 4) 下書きキャッシュのみ更新（公開中の本番データは変更しない）
+    const data = reload('draft');
     return res.json({
       ok: true,
       kind,
@@ -179,6 +190,38 @@ router.post('/admin/upload', (req, res) => {
     try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) { /* noop */ }
     console.error('アップロードエラー:', err);
     return res.status(500).json({ ok: false, errors: [`サーバーエラー: ${err.message}`] });
+  }
+});
+
+/** 下書きデータ取得: 管理画面用の下書きランキングを返す（管理者のみ）。 */
+router.get('/admin/draft-data', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const data = getDraftRanking();
+    res.json(data);
+  } catch (err) {
+    console.error('下書きデータ取得エラー:', err);
+    res.status(500).json({ error: '下書きデータの取得に失敗しました', detail: err.message });
+  }
+});
+
+/**
+ * 本番公開処理: 下書きデータを本番公開へ反映させる。
+ * PUT /api/admin/publish
+ * 応答: { ok: true, totalEmployees, generatedAt }
+ */
+router.post('/admin/publish', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const data = publishDraft();
+    return res.json({
+      ok: true,
+      totalEmployees: data.totalEmployees,
+      generatedAt: data.generatedAt,
+    });
+  } catch (err) {
+    console.error('公開処理エラー:', err);
+    return res.status(500).json({ ok: false, errors: [`公開に失敗しました: ${err.message}`] });
   }
 });
 
