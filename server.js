@@ -6,6 +6,30 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 const HOST = process.env.HOST || '0.0.0.0';
 
+// ===== 管理者認証設定 =====
+const ADMIN_KEY = process.env.ADMIN_KEY || 'Incentive2026';
+
+/**
+ * 管理者認証ミドルウェア
+ * ヘッダー（x-admin-token）またはクエリ（adminKey）で管理者キーを検証
+ * 一致しない場合は 403 エラーを返す
+ */
+function requireAdminAuth(req, res, next) {
+  const tokenFromHeader = req.headers['x-admin-token'];
+  const tokenFromQuery = req.query.adminKey;
+  const token = tokenFromHeader || tokenFromQuery;
+
+  if (!token || token !== ADMIN_KEY) {
+    return res.status(403).json({
+      error: 'Forbidden',
+      message: '管理者認証が必要です'
+    });
+  }
+
+  // 認証成功、次のミドルウェアへ
+  next();
+}
+
 // JSONボディのパース（CSVアップロードはbase64で送るため上限を引き上げる）
 app.use(express.json({ limit: '25mb' }));
 
@@ -14,6 +38,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // インセンティブ ランキング API
 app.use('/api', apiRouter);
+
+// 管理者API ルーターに認証ミドルウェアを適用
+app.use('/api/admin', requireAdminAuth);
 
 // サンプルAPIエンドポイント
 app.get('/api/hello', (req, res) => {

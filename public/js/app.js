@@ -47,19 +47,55 @@ let currentTotal = 0;
 
 // ===== アクセス制御・管理者モード =====
 let isAdminMode = false;
+const ADMIN_KEY = 'Incentive2026'; // バックエンドと同じキーを定義
 
-/** URLパラメータとセッションストレージから管理者モードを初期化する。 */
+/**
+ * URLパラメータとセッションストレージから管理者モードを初期化する。
+ * 正しい ?mode=admin&key=ADMIN_KEY でアクセスされた場合のみ有効化。
+ */
 function initAdminMode() {
-  // 1) URLの ?mode=admin をチェック
   const params = new URLSearchParams(window.location.search);
-  if (params.get('mode') === 'admin') {
+  const urlKey = params.get('key');
+  const mode = params.get('mode');
+
+  // 1) URLパラメータで正しいキーが渡されたか確認
+  if (mode === 'admin' && urlKey === ADMIN_KEY) {
     sessionStorage.setItem('adminMode', 'true');
+    sessionStorage.setItem('adminToken', urlKey);
     isAdminMode = true;
+
+    // URLから &key=... パラメータを消去（セキュリティ）
+    const cleanUrl = window.location.href.split('?')[0];
+    const newParams = new URLSearchParams(window.location.search);
+    newParams.delete('key');
+    const newSearch = newParams.toString();
+    const newUrl = newSearch ? `${cleanUrl}?${newSearch}` : cleanUrl;
+    window.history.replaceState({}, document.title, newUrl);
   }
   // 2) セッションストレージに管理者フラグがあれば、ブラウザ閉じるまで維持
-  if (sessionStorage.getItem('adminMode') === 'true') {
+  else if (sessionStorage.getItem('adminMode') === 'true') {
     isAdminMode = true;
   }
+  // 3) 無効な ?mode=admin のみでアクセスされた場合は、一般モードで動作
+  else {
+    isAdminMode = false;
+  }
+}
+
+/**
+ * 管理者API呼び出し用 fetch wrapper
+ * 自動的に x-admin-token ヘッダーを付与
+ */
+async function adminFetch(url, options = {}) {
+  const token = sessionStorage.getItem('adminToken');
+  const headers = options.headers || {};
+
+  // 管理者トークンをヘッダーに付与
+  if (token) {
+    headers['x-admin-token'] = token;
+  }
+
+  return fetch(url, { ...options, headers });
 }
 
 async function init() {
@@ -160,7 +196,7 @@ function initPublishButton() {
 
     publishBtn.disabled = true;
     try {
-      const res = await fetch('/api/admin/publish', {
+      const res = await adminFetch('/api/admin/publish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
@@ -1543,7 +1579,7 @@ function initConfigForm() {
     }
     saveBtn.disabled = true;
     try {
-      const res = await fetch('/api/admin/config', {
+      const res = await adminFetch('/api/admin/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, periodLabel }),
@@ -1629,7 +1665,7 @@ async function handleUpload(kind, zone, file) {
 
   try {
     const base64 = await fileToBase64(file);
-    const res = await fetch('/api/admin/upload', {
+    const res = await adminFetch('/api/admin/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ kind, filename: file.name, base64 }),
@@ -1718,7 +1754,7 @@ async function refreshData() {
 /** 下書きランキングデータを再取得して画面を更新する（管理画面用）。 */
 async function refreshDraftData() {
   try {
-    const res = await fetch('/api/admin/draft-data');
+    const res = await adminFetch('/api/admin/draft-data');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     render(await res.json());
   } catch (err) {
