@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const { getRanking, getDraftRanking, publishDraft, reload, getCsvPaths, DRAFT_DATA_DIR, DRAFT_DATA_CSV, DRAFT_MASTER_CSV, DRAFT_SHUUKEI_CSV, DRAFT_EXTRACT_ALL_CSV } = require('../src/rankingService');
+const { getRanking, getDraftRanking, publishDraft, reload, getCsvPaths, DRAFT_DATA_DIR, PUBLIC_DATA_DIR } = require('../src/rankingService');
 const { loadCsvObjects, loadCsvRows } = require('../src/data/csvLoader');
 const {
   validateIncentiveData,
@@ -156,9 +156,18 @@ router.post('/admin/upload', (req, res) => {
 
   const tmpPath = `${target.path}.upload.tmp`;
   try {
-    // 0) draft ディレクトリが無ければ作成
+    // 0) draft ディレクトリが無ければ作成・初期化
     if (!fs.existsSync(DRAFT_DATA_DIR)) {
       fs.mkdirSync(DRAFT_DATA_DIR, { recursive: true });
+      // public フォルダからマスタファイルをコピー（初期化）
+      const csvNames = ['基準pt.csv', '集計.csv', '抽出データ(ALL).csv'];
+      for (const csvName of csvNames) {
+        const publicPath = path.join(PUBLIC_DATA_DIR, csvName);
+        const draftPath = path.join(DRAFT_DATA_DIR, csvName);
+        if (fs.existsSync(publicPath) && !fs.existsSync(draftPath)) {
+          fs.copyFileSync(publicPath, draftPath);
+        }
+      }
     }
 
     // 1) 受信データを一時ファイルへ（元のバイト列＝文字コードを保持）

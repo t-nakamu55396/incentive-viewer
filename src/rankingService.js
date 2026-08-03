@@ -72,9 +72,18 @@ function reload(mode = 'draft') {
     if (fs.existsSync(legacyExtractAllCsv)) fs.copyFileSync(legacyExtractAllCsv, extractAllCsvPath);
   }
 
-  // ディレクトリが無ければ作成（draft mode）
+  // ディレクトリが無ければ作成・初期化（draft mode）
   if (mode === 'draft' && !fs.existsSync(DRAFT_DATA_DIR)) {
     fs.mkdirSync(DRAFT_DATA_DIR, { recursive: true });
+    // public フォルダからマスタファイルをコピー（初期化）
+    const csvNames = ['抽出データ.csv', '基準pt.csv', '集計.csv', '抽出データ(ALL).csv'];
+    for (const csvName of csvNames) {
+      const publicPath = path.join(PUBLIC_DATA_DIR, csvName);
+      const draftPath = path.join(DRAFT_DATA_DIR, csvName);
+      if (fs.existsSync(publicPath)) {
+        fs.copyFileSync(publicPath, draftPath);
+      }
+    }
   }
 
   const { records } = loadCsvObjects(dataCsvPath);
