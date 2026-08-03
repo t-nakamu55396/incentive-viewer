@@ -73,15 +73,28 @@ function reload(mode = 'draft') {
   }
 
   // ディレクトリが無ければ作成・初期化（draft mode）
-  if (mode === 'draft' && !fs.existsSync(DRAFT_DATA_DIR)) {
-    fs.mkdirSync(DRAFT_DATA_DIR, { recursive: true });
+  // または、必要なファイルが不足していれば public からコピー
+  const csvNames = ['抽出データ.csv', '基準pt.csv', '集計.csv', '抽出データ(ALL).csv'];
+  const masterFiles = ['基準pt.csv', '集計.csv', '抽出データ(ALL).csv'];
+  const needsInitialization = mode === 'draft' &&
+    (!fs.existsSync(DRAFT_DATA_DIR) ||
+     masterFiles.some(f => !fs.existsSync(path.join(DRAFT_DATA_DIR, f))));
+
+  if (needsInitialization) {
+    if (!fs.existsSync(DRAFT_DATA_DIR)) {
+      fs.mkdirSync(DRAFT_DATA_DIR, { recursive: true });
+      console.log(`[${new Date().toISOString()}] draft フォルダを作成しました: ${DRAFT_DATA_DIR}`);
+    }
+
     // public フォルダからマスタファイルをコピー（初期化）
-    const csvNames = ['抽出データ.csv', '基準pt.csv', '集計.csv', '抽出データ(ALL).csv'];
     for (const csvName of csvNames) {
       const publicPath = path.join(PUBLIC_DATA_DIR, csvName);
       const draftPath = path.join(DRAFT_DATA_DIR, csvName);
       if (fs.existsSync(publicPath)) {
         fs.copyFileSync(publicPath, draftPath);
+        console.log(`[${new Date().toISOString()}] ${csvName} を public → draft へコピーしました`);
+      } else {
+        console.warn(`[${new Date().toISOString()}] ${csvName} が public に見つかりません: ${publicPath}`);
       }
     }
   }
