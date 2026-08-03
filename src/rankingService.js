@@ -21,11 +21,28 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const PUBLIC_DATA_DIR = path.join(DATA_DIR, 'public');
 const DRAFT_DATA_DIR = path.join(DATA_DIR, 'draft');
 
-// 本番公開用CSVパス（既存互換性: data/ 直下をpublicとして使用）
-const DATA_CSV = path.join(DATA_DIR, '抽出データ.csv');
-const MASTER_CSV = path.join(DATA_DIR, '基準pt.csv');
-const SHUUKEI_CSV = path.join(DATA_DIR, '集計.csv');
-const EXTRACT_ALL_CSV = path.join(DATA_DIR, '抽出データ(ALL).csv');
+// 本番公開用・下書き用 CSV パスの取得関数
+function getCsvPaths(mode = 'public') {
+  const dir = mode === 'public' ? PUBLIC_DATA_DIR : DRAFT_DATA_DIR;
+  return {
+    data: path.join(dir, '抽出データ.csv'),
+    master: path.join(dir, '基準pt.csv'),
+    shuukei: path.join(dir, '集計.csv'),
+    extractAll: path.join(dir, '抽出データ(ALL).csv'),
+  };
+}
+
+// 本番公開用・下書き用 CSV パス（公開用は初期化時に）
+const DATA_CSV = path.join(PUBLIC_DATA_DIR, '抽出データ.csv');
+const MASTER_CSV = path.join(PUBLIC_DATA_DIR, '基準pt.csv');
+const SHUUKEI_CSV = path.join(PUBLIC_DATA_DIR, '集計.csv');
+const EXTRACT_ALL_CSV = path.join(PUBLIC_DATA_DIR, '抽出データ(ALL).csv');
+
+// draft 用 CSV パス定義
+const DRAFT_DATA_CSV = path.join(DRAFT_DATA_DIR, '抽出データ.csv');
+const DRAFT_MASTER_CSV = path.join(DRAFT_DATA_DIR, '基準pt.csv');
+const DRAFT_SHUUKEI_CSV = path.join(DRAFT_DATA_DIR, '集計.csv');
+const DRAFT_EXTRACT_ALL_CSV = path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv');
 
 // draft/public のキャッシュ
 let cachePublic = null;
@@ -36,47 +53,70 @@ let cacheDraft = null;
  * @param {string} mode 'draft'（下書き）または 'public'（本番公開）
  */
 function reload(mode = 'draft') {
-  const csvPath = mode === 'public' ? DATA_CSV : DATA_CSV;
-  const { records } = loadCsvObjects(csvPath);
-  const masters = loadMasters(MASTER_CSV);
+  const csvPaths = getCsvPaths(mode);
+  const dataCsvPath = csvPaths.data;
+  const masterCsvPath = csvPaths.master;
+  const shuukeiCsvPath = csvPaths.shuukei;
+  const extractAllCsvPath = csvPaths.extractAll;
+
+  // 本番公開モードで初回読み込みの場合、data/ 直下にファイルが存在しれば public/ へコピー
+  if (mode === 'public' && !fs.existsSync(PUBLIC_DATA_DIR)) {
+    fs.mkdirSync(PUBLIC_DATA_DIR, { recursive: true });
+    const legacyDataCsv = path.join(DATA_DIR, '抽出データ.csv');
+    const legacyMasterCsv = path.join(DATA_DIR, '基準pt.csv');
+    const legacyShuukeiCsv = path.join(DATA_DIR, '集計.csv');
+    const legacyExtractAllCsv = path.join(DATA_DIR, '抽出データ(ALL).csv');
+    if (fs.existsSync(legacyDataCsv)) fs.copyFileSync(legacyDataCsv, dataCsvPath);
+    if (fs.existsSync(legacyMasterCsv)) fs.copyFileSync(legacyMasterCsv, masterCsvPath);
+    if (fs.existsSync(legacyShuukeiCsv)) fs.copyFileSync(legacyShuukeiCsv, shuukeiCsvPath);
+    if (fs.existsSync(legacyExtractAllCsv)) fs.copyFileSync(legacyExtractAllCsv, extractAllCsvPath);
+  }
+
+  // ディレクトリが無ければ作成（draft mode）
+  if (mode === 'draft' && !fs.existsSync(DRAFT_DATA_DIR)) {
+    fs.mkdirSync(DRAFT_DATA_DIR, { recursive: true });
+  }
+
+  const { records } = loadCsvObjects(dataCsvPath);
+  const masters = loadMasters(masterCsvPath);
   // 集計.csv は無くても動作させる（不備理由・対象外者除外が無効になるだけ）。
   let reasons = new Map();
   let excluded = new Set();
   let validEmployeeIds = new Set(); // 有効な社員番号（集計.csv の社員マスタ）
-  if (fs.existsSync(SHUUKEI_CSV)) {
+  if (fs.existsSync(shuukeiCsvPath)) {
     try {
-      reasons = loadDeficiencyReasons(SHUUKEI_CSV);
-      excluded = loadExcludedEmployees(SHUUKEI_CSV);
-      validEmployeeIds = loadValidEmployeeIds(SHUUKEI_CSV);
+      reasons = loadDeficiencyReasons(shuukeiCsvPath);
+      excluded = loadExcludedEmployees(shuukeiCsvPath);
+      validEmployeeIds = loadValidEmployeeIds(shuukeiCsvPath);
     } catch (e) {
-      console.warn('集計.csv の読み込みに失敗（不備理由・対象外者除外・有効社員フィルタリングなしで継続）:', e.message);
+      console.warn(`${mode} の集計.csv の読み込みに失敗（不備理由・対象外者除外・有効社員フィルタリングなしで継続）:`, e.message);
     }
   }
   // 抽出データ(ALL).csv は無くても動作させる（対象外案件の表示が無効になるだけ）。
   let allWorks = new Map();
-  if (fs.existsSync(EXTRACT_ALL_CSV)) {
+  if (fs.existsSync(extractAllCsvPath)) {
     try {
-      allWorks = loadAllExtract(EXTRACT_ALL_CSV);
+      allWorks = loadAllExtract(extractAllCsvPath);
     } catch (e) {
-      console.warn('抽出データ(ALL).csv の読み込みに失敗（対象外案件なしで継続）:', e.message);
+      console.warn(`${mode} の抽出データ(ALL).csv の読み込みに失敗（対象外案件なしで継続）:`, e.message);
     }
   }
   // 抽出データ.csv から対象外理由を読み込む
   let outOfScopeReasons = new Map();
-  if (fs.existsSync(DATA_CSV)) {
+  if (fs.existsSync(dataCsvPath)) {
     try {
-      outOfScopeReasons = loadOutOfScopeReasons(DATA_CSV);
+      outOfScopeReasons = loadOutOfScopeReasons(dataCsvPath);
     } catch (e) {
-      console.warn('抽出データ.csv の対象外理由読み込みに失敗（対象外理由表示なしで継続）:', e.message);
+      console.warn(`${mode} の抽出データ.csv の対象外理由読み込みに失敗（対象外理由表示なしで継続）:`, e.message);
     }
   }
   // AI評価は集計.csv から読み込む（AI評価列が無い場合は空Mapが返される）。
   let aiEvaluations = new Map();
-  if (fs.existsSync(SHUUKEI_CSV)) {
+  if (fs.existsSync(shuukeiCsvPath)) {
     try {
-      aiEvaluations = loadAiEvaluations(SHUUKEI_CSV);
+      aiEvaluations = loadAiEvaluations(shuukeiCsvPath);
     } catch (e) {
-      console.warn('集計.csv のAI評価読み込みに失敗（AI評価表示なしで継続）:', e.message);
+      console.warn(`${mode} の集計.csv のAI評価読み込みに失敗（AI評価表示なしで継続）:`, e.message);
     }
   }
   const ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons);
@@ -100,6 +140,7 @@ function reload(mode = 'draft') {
     cacheDraft = newCache;
   }
 
+  console.log(`[${new Date().toISOString()}] ${mode} モードのデータを再読み込みしました（対象者: ${ranking.length}名）`);
   return newCache;
 }
 
@@ -120,17 +161,45 @@ function getDraftRanking() {
 }
 
 /**
- * draft キャッシュを public へコピーする（公開処理）。
- * 下書きデータを本番公開データへ反映させ、一般ユーザーに見えるようにする。
+ * draft キャッシュと CSV を public へコピーする（公開処理）。
+ * 下書きデータ（ファイル＋キャッシュ）を本番公開データへ反映させ、一般ユーザーに見えるようにする。
  */
 function publishDraft() {
   if (!cacheDraft) {
     throw new Error('下書きデータが生成されていません');
   }
-  // draft から public へのディープコピー（独立性を保証）
+
+  // 1) ファイルシステム: draft/ → public/ へ全 CSV をコピー
+  ensureDirectoryExists(PUBLIC_DATA_DIR);
+  const draftPaths = getCsvPaths('draft');
+  const publicPaths = getCsvPaths('public');
+
+  const csvFiles = [
+    { draft: draftPaths.data, public: publicPaths.data },
+    { draft: draftPaths.master, public: publicPaths.master },
+    { draft: draftPaths.shuukei, public: publicPaths.shuukei },
+    { draft: draftPaths.extractAll, public: publicPaths.extractAll },
+  ];
+
+  for (const files of csvFiles) {
+    if (fs.existsSync(files.draft)) {
+      fs.copyFileSync(files.draft, files.public);
+    }
+  }
+
+  // 2) メモリ: draft → public へのディープコピー（独立性を保証）
   cachePublic = JSON.parse(JSON.stringify(cacheDraft));
-  console.log(`[${new Date().toISOString()}] 本番公開実行: 下書きデータが public へ反映されました`);
+  console.log(`[${new Date().toISOString()}] 本番公開実行: 下書きデータ（ファイル＋キャッシュ）が public へ反映されました`);
   return cachePublic;
+}
+
+/**
+ * ディレクトリが存在しなければ作成する。
+ */
+function ensureDirectoryExists(dir) {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
 }
 
 /**
@@ -138,6 +207,12 @@ function publishDraft() {
  * 本番公開データのキャッシュを初期化し、一般ユーザーにはこのデータが表示される
  */
 function initializeCache() {
+  // draft キャッシュの初期化（管理画面の最初のロード用）
+  if (!cacheDraft) {
+    reload('draft');
+    console.log(`[${new Date().toISOString()}] サーバー起動: 下書きデータ（draft）を初期化しました`);
+  }
+
   // public キャッシュの初期化（最初の一度のみ）
   if (!cachePublic) {
     reload('public');
@@ -151,8 +226,15 @@ module.exports = {
   publishDraft,
   reload,
   initializeCache,
+  getCsvPaths,
   DATA_CSV,
   MASTER_CSV,
   SHUUKEI_CSV,
-  EXTRACT_ALL_CSV
+  EXTRACT_ALL_CSV,
+  DRAFT_DATA_CSV,
+  DRAFT_MASTER_CSV,
+  DRAFT_SHUUKEI_CSV,
+  DRAFT_EXTRACT_ALL_CSV,
+  PUBLIC_DATA_DIR,
+  DRAFT_DATA_DIR,
 };

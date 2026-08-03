@@ -52,11 +52,13 @@ const ADMIN_KEY = 'Incentive2026'; // バックエンドと同じキーを定義
 /**
  * URLパラメータとセッションストレージから管理者モードを初期化する。
  * 正しい ?mode=admin&key=ADMIN_KEY でアクセスされた場合のみ有効化。
+ * セキュリティを厳格化：token 検証が正確でない場合は確実にリセット。
  */
 function initAdminMode() {
   const params = new URLSearchParams(window.location.search);
   const urlKey = params.get('key');
   const mode = params.get('mode');
+  const storedToken = sessionStorage.getItem('adminToken');
 
   // 1) URLパラメータで正しいキーが渡されたか確認
   if (mode === 'admin' && urlKey === ADMIN_KEY) {
@@ -72,12 +74,11 @@ function initAdminMode() {
     const newUrl = newSearch ? `${cleanUrl}?${newSearch}` : cleanUrl;
     window.history.replaceState({}, document.title, newUrl);
   }
-  // 2) セッションストレージに管理者フラグがあれば、ブラウザ閉じるまで維持
-  else if (sessionStorage.getItem('adminMode') === 'true') {
+  // 2) セッションストレージに正しい管理者トークンが存在するか確認
+  else if (sessionStorage.getItem('adminMode') === 'true' && storedToken === ADMIN_KEY) {
     isAdminMode = true;
   }
-  // 3) 無効な ?mode=admin のみでアクセスされた場合は、一般モードで動作
-  // セッションストレージをクリアして確実に一般社員モードにリセット
+  // 3) それ以外は確実に一般モードにリセット（セキュリティ重視）
   else {
     isAdminMode = false;
     sessionStorage.removeItem('adminMode');

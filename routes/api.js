@@ -1,8 +1,9 @@
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 const express = require('express');
-const { getRanking, getDraftRanking, publishDraft, reload, DATA_CSV, MASTER_CSV, SHUUKEI_CSV, EXTRACT_ALL_CSV } = require('../src/rankingService');
+const { getRanking, getDraftRanking, publishDraft, reload, getCsvPaths, DRAFT_DATA_DIR, DRAFT_DATA_CSV, DRAFT_MASTER_CSV, DRAFT_SHUUKEI_CSV, DRAFT_EXTRACT_ALL_CSV } = require('../src/rankingService');
 const { loadCsvObjects, loadCsvRows } = require('../src/data/csvLoader');
 const {
   validateIncentiveData,
@@ -22,12 +23,13 @@ function setNoCacheHeaders(res) {
 }
 
 // アップロード対象の定義（種別 → 保存先パス・表示名・バリデータ）
+// 注: すべてのアップロードを draft フォルダに保存（本番公開処理で public へコピーされるまで隔離）
 // validate は「読込済みデータ配列」を検査する共通関数に委譲する。
 // 一時ファイル経由で読むことで、既存ローダーの文字コード判定をそのまま再利用する。
 const UPLOAD_TARGETS = {
   extract: {
     label: '抽出データ.csv',
-    path: DATA_CSV,
+    path: path.join(DRAFT_DATA_DIR, '抽出データ.csv'),
     validate(tmpPath) {
       const { records } = loadCsvObjects(tmpPath);
       return validateIncentiveData(records, { kind: 'extract', label: '抽出データ.csv' });
@@ -35,7 +37,7 @@ const UPLOAD_TARGETS = {
   },
   'extract-all': {
     label: '抽出データ(ALL).csv',
-    path: EXTRACT_ALL_CSV,
+    path: path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv'),
     validate(tmpPath) {
       const { records } = loadCsvObjects(tmpPath);
       return validateAllExtractLayout(records, { label: '抽出データ(ALL).csv' });
@@ -43,7 +45,7 @@ const UPLOAD_TARGETS = {
   },
   shuukei: {
     label: '集計.csv',
-    path: SHUUKEI_CSV,
+    path: path.join(DRAFT_DATA_DIR, '集計.csv'),
     validate(tmpPath) {
       const rows = loadCsvRows(tmpPath);
       return validateShuukeiLayout(rows, { label: '集計.csv' });
@@ -51,7 +53,7 @@ const UPLOAD_TARGETS = {
   },
   master: {
     label: '基準pt.csv',
-    path: MASTER_CSV,
+    path: path.join(DRAFT_DATA_DIR, '基準pt.csv'),
     validate(tmpPath) {
       const rows = loadCsvRows(tmpPath);
       return validateMasterLayout(rows, { label: '基準pt.csv' });
@@ -154,6 +156,11 @@ router.post('/admin/upload', (req, res) => {
 
   const tmpPath = `${target.path}.upload.tmp`;
   try {
+    // 0) draft ディレクトリが無ければ作成
+    if (!fs.existsSync(DRAFT_DATA_DIR)) {
+      fs.mkdirSync(DRAFT_DATA_DIR, { recursive: true });
+    }
+
     // 1) 受信データを一時ファイルへ（元のバイト列＝文字コードを保持）
     const buffer = Buffer.from(base64, 'base64');
     fs.writeFileSync(tmpPath, buffer);
@@ -177,7 +184,8 @@ router.post('/admin/upload', (req, res) => {
       });
     }
 
-    // 3) 検査OK → 既存CSVを上書き（一時ファイルをリネーム）
+    // 3) 検査OK → draft フォルダ内のCSVを上書き（一時ファイルをリネーム）
+    // 既存の本番データ（public フォルダ）は変更されない
     fs.renameSync(tmpPath, target.path);
 
     // 4) 下書きキャッシュのみ更新（公開中の本番データは変更しない）
