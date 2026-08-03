@@ -216,16 +216,17 @@ function ensureDirectoryExists(dir) {
  * 本番公開データのキャッシュを初期化し、一般ユーザーにはこのデータが表示される
  */
 function initializeCache() {
-  // draft キャッシュの初期化（管理画面の最初のロード用）
-  if (!cacheDraft) {
-    reload('draft');
-    console.log(`[${new Date().toISOString()}] サーバー起動: 下書きデータ（draft）を初期化しました`);
-  }
-
-  // public キャッシュの初期化（最初の一度のみ）
+  // public キャッシュを先に初期化（draft がここからコピーすることになるため）
   if (!cachePublic) {
     reload('public');
     console.log(`[${new Date().toISOString()}] サーバー起動: 本番公開データ（public）を初期化しました`);
+  }
+
+  // draft キャッシュの初期化（管理画面の最初のロード用）
+  // この時点で public は既に初期化済みなので、コピーが成功する
+  if (!cacheDraft) {
+    reload('draft');
+    console.log(`[${new Date().toISOString()}] サーバー起動: 下書きデータ（draft）を初期化しました`);
   }
 }
 
