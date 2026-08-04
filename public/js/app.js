@@ -800,7 +800,7 @@ function renderTable(ranking) {
         <div class="text-xs text-slate-400">${escapeHtml(row.部署CD)}</div>
       </td>
       <td class="px-4 py-3 font-mono text-slate-600">${escapeHtml(row.社員番号)}</td>
-      <td class="js-name-tip cursor-help px-4 py-3 font-medium ${nameCls}">${escapeHtml(row.社員名)}</td>
+      <td class="px-4 py-3 font-medium ${nameCls}">${escapeHtml(row.社員名)}</td>
       <td class="px-4 py-3">${awardBadge(row)}</td>
       <td class="px-4 py-3 text-slate-600">${escapeHtml(row.スキルポジション)}</td>
       <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="品質">${fmt2(row.品質)}</td>
@@ -817,8 +817,6 @@ function renderTable(ranking) {
       const tips = buildTips(row);
       tr.querySelectorAll('[data-tip]').forEach((el) => attachTip(el, tips[el.dataset.tip], row));
     }
-    // 社員名ホバーはAIコメントを表示（不備・非不備を問わず。AIコメントが無ければ非表示）。
-    attachTip(tr.querySelector('.js-name-tip'), tipAI(row), row);
     body.appendChild(tr);
   });
 
@@ -912,20 +910,6 @@ function outOfScopeBlock(row) {
     (w) => `・${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)}`
   );
   return workSection('[対象外案件・開発作業以外]', items);
-}
-
-/**
- * 社員名ホバー時のAIコメントツールチップ（集計.csv 由来の講評文）。
- * 長文でも枠を突き抜けないよう max-h-48 + overflow-y-auto、
- * .tip-scroll でホイールをツールチップ内スクロールに閉じ込める（onTipWheel 参照）。
- * 改行は whitespace-pre-line で保持。AIコメントが空なら空文字を返し、attachTip 側で非表示。
- */
-function tipAI(row) {
-  const text = row.aiEvaluation;
-  if (!text) return '';
-  const body =
-    `<div class="tip-scroll max-h-48 overflow-y-auto overscroll-contain whitespace-pre-line pr-1 leading-relaxed text-slate-200">${escapeHtml(text)}</div>`;
-  return tipShell('AIコメント', 'bg-violet-400', body);
 }
 
 function tipQuality(row) {
