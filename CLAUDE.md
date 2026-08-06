@@ -582,6 +582,38 @@ data/
     - `public/js/app.js`: `tipAI()` 関数削除
     - `public/js/app.js`: `renderTable()` 関数内の AIコメント attachTip 呼び出し削除
 
+### v2.16.0
+- **【UI改善】ルール画面テーブルの列幅・表幅の最適化 + 描画パフォーマンス強化**
+  - **ルール画面テーブル（ruleTable 関数）の最適化:**
+    - テーブルセル（`<th>` / `<td>`）に `whitespace-nowrap` クラスを追加
+      - テキスト折り返しを防止し、中身のテキスト長に正確にフィット
+    - テーブル本体を `w-auto` に設定
+      - コンテンツ幅に自動調整（親要素いっぱいに広がらない）
+    - 外枠コンテナ（`.overflow-x-auto`）を `display: inline-block; width: auto;` に最適化
+      - セクション5, 7, 10 のテーブル右側の不要な余白を完全に削除
+      - 中身のテーブル幅にぴったりフィット
+    - セル罫線（`border border-slate-300`）は完全に維持
+  - **CSS 描画アクセラレーション（GPU最適化）:**
+    - `.glass-card` に `transform: translateZ(0)` と `contain: content` を追加
+      - GPU レイヤー化で描画パフォーマンス向上
+      - レイアウト計算の局所化
+    - `.view` クラスに以下を追加：
+      - `transform: translateZ(0)` - GPU描画への強制委譲
+      - `will-change: transform` - ブラウザの事前最適化
+      - `contain: content` - レイアウト計算の局所化
+    - `ruleTable` コンテナに `style="transform: translateZ(0); contain: paint;"` を追加
+      - テーブルスクロール時の再描画範囲を限定
+      - 画面幅変更後のスクロール時の白抜けを防止
+  - **実装ファイル:**
+    - `src/styles/input.css`: CSS 最適化（`.view`, `.glass-card` 更新）
+    - `public/js/app.js`: `ruleTable()` 関数の外枠・セル修正
+  - **ビルド:**
+    - `npm run build:css` で Tailwind CSS を再ビルド
+  - **メリット:**
+    - ルール画面が整理され、見やすくなる（不要な余白削除）
+    - スクロール時のパフォーマンス向上（白抜けチラつき防止）
+    - すべての機能・デザインは維持（互換性100%）
+
 ---
 
 ## 実装済み機能一覧（運用サポート）

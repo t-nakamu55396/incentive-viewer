@@ -1080,7 +1080,7 @@ function calcBox(title, html) {
 /** シンプルな2〜3列テーブル。 */
 function ruleTable(headers, rows, accentFirst = true) {
   const head = headers
-    .map((h, i) => `<th class="px-4 py-3 text-left font-semibold border border-slate-300 ${i === 0 ? '' : 'text-right'}">${h}</th>`)
+    .map((h, i) => `<th class="px-4 py-3 text-left font-semibold border border-slate-300 whitespace-nowrap ${i === 0 ? '' : 'text-right'}">${h}</th>`)
     .join('');
   const body = rows
     .filter(r => r !== null)  // null 行をスキップ
@@ -1096,19 +1096,19 @@ function ruleTable(headers, rows, accentFirst = true) {
             const baseClass = isFirst
               ? `${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}`
               : 'text-right text-slate-700';
-            return `<td class="px-4 py-3 border border-slate-300 ${baseClass}"${rowspan}${colspan}>${text}</td>`;
+            return `<td class="px-4 py-3 border border-slate-300 whitespace-nowrap ${baseClass}"${rowspan}${colspan}>${text}</td>`;
           }
           // セルが文字列の場合（従来の処理）
           return i === 0
-            ? `<td class="px-4 py-3 border border-slate-300 ${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}">${c}</td>`
-            : `<td class="px-4 py-3 border border-slate-300 text-right text-slate-700">${c}</td>`;
+            ? `<td class="px-4 py-3 border border-slate-300 whitespace-nowrap ${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}">${c}</td>`
+            : `<td class="px-4 py-3 border border-slate-300 whitespace-nowrap text-right text-slate-700">${c}</td>`;
         })
         .join('')}</tr>`
     )
     .join('');
   return `
-    <div class="overflow-x-auto rounded-lg border-2 border-slate-300 flex-1 min-w-0">
-      <table class="w-full text-sm border-collapse">
+    <div class="overflow-x-auto rounded-lg border-2 border-slate-300" style="transform: translateZ(0); contain: paint; display: inline-block; width: auto;">
+      <table class="w-auto text-sm border-collapse">
         <thead class="bg-slate-100 text-xs uppercase tracking-wider text-slate-600 border-b-2 border-slate-300">
           <tr>${head}</tr>
         </thead>

@@ -3,6 +3,13 @@
 @tailwind utilities;
 
 @layer components {
+  /* メインビュー：スクロール時の描画パフォーマンス最適化 */
+  .view {
+    transform: translateZ(0);
+    will-change: transform;
+    contain: content;
+  }
+
   /* 表彰台メダルのグラデーション文字 */
   .medal-text {
     @apply bg-clip-text text-transparent;
@@ -11,6 +18,8 @@
   /* ダッシュボードのカード（ライトモード: 白基調＋淡いボーダー＋柔らかな影） */
   .glass-card {
     @apply rounded-2xl border border-slate-200/80 bg-white/85 backdrop-blur shadow-card;
+    transform: translateZ(0);
+    contain: content;
   }
 
   /* 順位バッジ */
