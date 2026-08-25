@@ -354,17 +354,28 @@ src/
 │   ├── validation.js           # データバリデーション
 │   ├── rules.json              # ルール画面の定義データ（10セクション）
 │   └── bk_rules.json           # rules.json のバックアップ（※運用時のみ使用）
-└── scoring/
-    ├── aggregate.js            # ランキング集計エンジン
-    └── departmentSummary.js    # 部署別集計エンジン
+├── scoring/
+│   ├── aggregate.js            # ランキング集計エンジン
+│   ├── departmentSummary.js    # 部署別集計エンジン
+│   └── rules.js                # スコアリング・ユーティリティ関数
+└── styles/
+    └── input.css               # CSS 原本（Tailwind ビルド対象）
 
 public/
 ├── index.html                  # フロント HTML
+├── hello.html                  # デモテストページ（開発用）
 ├── js/app.js                   # フロント JavaScript（UI描画、管理画面）
-└── css/tailwind.css            # Tailwind CSS
+└── css/tailwind.css            # Tailwind CSS（Tailwind プリフライト + トランスパイル後）
 
 scripts/
 ├── exportRankingCsv.js         # 運用ツール：ランキングをCSV形式で出力
+
+【開発・テストファイル】（git 管理内）
+├── test-app.js                 # アプリケーションテスト
+├── test-heatmap.js             # ヒートマップ機能テスト
+├── check-rendered-html.js      # 描画確認ユーティリティ
+├── verify-final.js             # 最終検証スクリプト
+└── verify-styles.js            # スタイル検証スクリプト
 
 data/
 ├── public/                      # 本番公開用データ（一般ユーザー表示）
@@ -407,6 +418,49 @@ data/
 
 ---
 
+## サーバー設定・認証
+
+### 起動オプション・環境変数
+- **ADMIN_KEY**: 管理者モード認証用秘密鍵
+  - デフォルト値: `Incentive2026`
+  - `public/js/app.js` と `routes/api.js` で同じ値を定義（同期必須）
+  - 本番運用時は安全な値に変更を推奨
+- **HOST**: バインドホストアドレス（デフォルト: `localhost`）
+- **PORT**: バインドポート番号（デフォルト: `3001`）
+- **起動コマンド:** `npm start` または `npm run dev`
+
+### API エンドポイント実装（routes/api.js）
+| エンドポイント | 方式 | 認証 | 説明 |
+|---|---|---|---|
+| `/api/ranking` | GET | 不要 | 本番公開中のランキングデータ |
+| `/api/summary` | GET | 不要 | 本番公開中の集計サマリー |
+| `/api/config` | GET | 不要 | 表示設定（タイトル・集計期間） |
+| `/api/rules` | GET | 不要 | ルール定義 JSON（src/data/rules.json） |
+| `/api/admin/draft-data` | GET | 必須 | 管理者用ドラフトデータ |
+| `/api/admin/upload` | POST | 必須 | CSV アップロード処理 |
+| `/api/admin/publish` | POST | 必須 | ドラフト→本番公開処理 |
+| `/api/admin/config` | POST | 必須 | 表示設定保存 |
+| `/api/reload` | POST | 不要 | ドラフトデータ再読み込み（レガシー） |
+
+- **認証** ヘッダー: `x-admin-token: ${ADMIN_KEY}`（必須エンドポイント）
+
+### サーバー認証ミドルウェア（server.js）
+- **実装位置:** `server.js` lines 18-32
+- **認証ロジック:**
+  - `/api/admin/*` エンドポイントに対して認証ミドルウェアを適用
+  - リクエストヘッダーから `x-admin-token` を抽出
+  - トークン値が環境設定の `ADMIN_KEY` と一致することを検証
+  - 認証失敗時は `401 Unauthorized` を返却
+- **トークン検証フロー:**
+  1. クライアントがブラウザ URL で `?mode=admin&key=ADMIN_KEY` を指定
+  2. `public/js/app.js` の `initAdminMode()` が key を検証し、sessionStorage に adminToken を保存
+  3. その後のすべての admin API 呼び出しは `adminFetch()` ラッパー経由で `x-admin-token` ヘッダーを付与
+  4. サーバーミドルウェアがヘッダーをチェックして認証
+- **セッション有効期限:** sessionStorage はブラウザ再起動まで有効（タブを閉じても失われない）
+- **セキュリティ:** URL パラメータ `&key=...` は認証後に自動削除（ブラウザ履歴に秘密鍵が残らない）
+
+---
+
 ## 開発時の注意点
 
 ### CSV ファイルの処理
@@ -416,6 +470,31 @@ data/
 - AI評価データは集計.csv の「AI評価」列から取得（v2.9.0 以降）
   - 集計.csv は最初にサマリーセクション（行0-9）があり、ヘッダー行（行10）以降がデータ
   - 「順位」マーカーでヘッダー行を検出し、その後のAI評価列を抽出
+
+#### CSV 処理の詳細機能（`src/data/csvLoader.js`）
+- **文字エンコーディング検出**: `iconv-lite` で Shift_JIS / UTF-8 を自動判定
+- **列インデックスビルダー** (`buildColumnIndex()` 関数)
+  - CSV ヘッダーから列インデックスを構築
+  - 列名で JSON キーを生成（例：「社員番号」→ `employeeId`）
+  - 複数カラム対応の柔軟な抽出が可能
+- **ファイル不足時の自動復旧**: 必要なマスタファイルが不足している場合、エラーログを出力し、初期化ロジックが対応
+- **バリデーション失敗時の安全性**: CSV アップロード時に一時ファイルで検証し、既存ファイルに影響させない（トランザクション的）
+
+### フロントエンド状態管理（`public/js/app.js`）
+- **グローバル状態変数:**
+  - `isAdminMode`: 管理者モード有効フラグ（boolean）
+  - `adminToken`: セッションストレージから読み込んだ認証トークン（string）
+  - `nextZIndex`: ツールチップ z-index 自動インクリメント用カウンター（number）
+  - `tooltips`: マルチウィンドウツールチップ状態オブジェクト（key: `${社員番号}_${項目}`）
+  - `currentDraggingTipId`: 現在ドラッグ中のツールチップ ID（string）
+- **機能関数:**
+  - `initAdminMode()`: URL パラメータから管理者キーを読み込み、検証、トークン保存
+  - `adminFetch()`: `x-admin-token` ヘッダーを自動付与する fetch ラッパー
+  - `bringToFront()`: z-index 動的更新（`nextZIndex` をインクリメント）
+- **セッション管理:**
+  - 正しいキーでアクセス → sessionStorage に adminToken を保存（ブラウザ再起動まで有効）
+  - URL から &key=... は自動削除（セキュリティ対策）
+  - トークンが無い or 不正な場合は確実に一般モードにリセット
 
 ### 管理者モード・下書き/本番データ分離（v2.15.0〜）
 - **アクセス URL:** `http://localhost:3000?mode=admin&key=ADMIN_KEY`
@@ -450,8 +529,17 @@ data/
 - 固定ウィンドウのz-index は 1000 以上（コンテナは 9999）で、表彰台や他要素より常に前面
 - ツールチップID：`${社員番号}_${項目タイプ}` で重複表示を防止
 - ドラッグ移動：`currentDraggingTipId` で現在ドラッグ中のウィンドウのみを追跡・移動
-- **z-index 動的制御**：`bringToFront()` 関数でドラッグ・クリック時に最前面へ昇格（`nextZIndex` で自動インクリメント）
-- **ホイールスクロール対応**：`.tip-scroll` クラス内でのマウスホイール操作に対応（`onWindowTipWheel()` 関数）
+
+#### z-index 動的制御の仕組み
+- **`nextZIndex` カウンター**: 初期値 1000、新規ツールチップ作成時と `bringToFront()` 呼び出し時にインクリメント
+- **`bringToFront()` 関数**: ドラッグ・クリック時に呼び出され、対象ツールチップに最新の `nextZIndex` 値を割り当て
+  - 複数のツールチップが存在する場合、最後に操作したツールチップが常に最前面へ移動
+  - 視覚的には「最後に触った付箋が手前に来る」という直感的な UX を実現
+- **ツールチップコンテナ**: z-index 9999 で、ページ内のすべての要素より前面に固定
+
+#### ホイールスクロール対応
+- `.tip-scroll` クラス内でのマウスホイール操作に対応（`onWindowTipWheel()` 関数）
+- スクロール時にページ全体のスクロール（スクロール伝播）を防止
 
 ### サマリーUIのレスポンシブ対応（v2.6.0以降）
 - **`alignSummaryToTableColumns()` 関数**
@@ -511,12 +599,25 @@ data/
     - `cacheDraft`: 下書き用（管理者が見るデータ）
     - サーバー起動時に両キャッシュを初期化（public 優先、draft は public からコピー）
     - **実装ファイル:** `src/rankingService.js` の `initializeCache()` 関数
+    - **キャッシュデータ構造:**
+      ```javascript
+      cache = {
+        employees: [],        // 社員マスタ
+        awardSummary: {},     // 賞別サマリー
+        departmentSummary: {} // 部署別集計
+      }
+      ```
+    - **キャッシュ分離の効果:**
+      - 一般ユーザーは常に公開済みデータ（cachePublic）を閲覧
+      - 管理者は下書きデータ（cacheDraft）を編集・検証
+      - 公開ボタン操作時に cacheDraft → cachePublic へディープコピー（ファイル + メモリ同期）
+      - 2つのキャッシュが独立しているため、下書き編集中に一般ユーザーへ影響しない
   - **API エンドポイントの分岐:**
-    - `GET /api/ranking` → 本番公開データ（一般ユーザー向け）
-    - `GET /api/admin/draft-data` → 下書きデータ（管理者向け、トークン検証必須）
-    - `POST /api/admin/upload` → CSV アップロード（下書きフォルダへ保存、本番データに影響しない）
-    - `POST /api/admin/publish` → 本番公開処理（下書き → 本番への反映）
-    - `POST /api/admin/config` → 表示設定保存（管理者のみ）
+    - `GET /api/ranking` → 本番公開データ（一般ユーザー向け、認証不要）
+    - `GET /api/admin/draft-data` → 下書きデータ（管理者向け、`x-admin-token` ヘッダー必須）
+    - `POST /api/admin/upload` → CSV アップロード（下書きフォルダへ保存、本番データに影響しない、認証必須）
+    - `POST /api/admin/publish` → 本番公開処理（下書き → 本番への反映、認証必須）
+    - `POST /api/admin/config` → 表示設定保存（管理者のみ、認証必須）
   - **本番公開処理（publish）:**
     - ファイルシステム: draft/ の全 CSV を public/ へコピー
     - メモリ: cacheDraft を cachePublic へディープコピー
@@ -620,7 +721,43 @@ data/
 
 - **CSV エクスポート**: `scripts/exportRankingCsv.js` で実装済み
   - ランキング一覧をCSV形式で出力可能（確認・分析用）
+  - 実行: `node scripts/exportRankingCsv.js [出力パス]`
 - **PDF 印刷機能**: ランキング表をブラウザの印刷機能（window.print()）で PDF 出力可能
+
+---
+
+## トラブルシューティング・よくある質問
+
+### 管理者トークンが無効になった場合
+- **症状**: 管理者モードからログアウトされ、一般表示に戻る
+- **原因**: sessionStorage がクリアされた（ブラウザキャッシュクリア等）
+- **解決**: `http://localhost:3000?mode=admin&key=ADMIN_KEY` を再度訪問
+
+### 下書きデータが公開されない
+- **症状**: 「本番公開」ボタンをクリックしても下書きが反映されない
+- **原因**: キャッシュのディープコピーが失敗している可能性
+- **確認**: ブラウザの開発者ツール（F12）でコンソールエラーを確認
+- **解決**: サーバーを再起動（`npm start`）して両キャッシュを再初期化
+
+### CSV アップロード失敗
+- **症状**: ファイルを選択しても「ファイル無し」または「フォーマットエラー」
+- **原因**: 文字エンコーディングが Shift_JIS / UTF-8 でない可能性
+- **確認**: CSV ファイルを Excel で開き、名前を付けて保存で「CSV（カンマ区切り）」を選択
+- **解決**: 正しいフォーマットで再保存してアップロード
+
+### ツールチップが表示されない（クリック後）
+- **症状**: テーブル/表彰台の指標をクリックしても何も起こらない
+- **原因**: JavaScript エラーまたはツールチップコンテナの非表示化
+- **確認**: ブラウザコンソールでエラーを確認（F12）
+- **解決**: ページをリロード（Ctrl+R）
+
+### 部署別集計グラフが空白
+- **症状**: グラフエリアに「グラフが表示されない」「軸ラベルなし」
+- **原因**: データが 0 人（対象外）の可能性
+- **確認**: ランキング表で対象人数を確認
+- **解決**: CSV に有効社員を追加（集計.csv の VALID_FLG=1）
+
+---
 
 ## 今後の拡張予定（参考）
 
