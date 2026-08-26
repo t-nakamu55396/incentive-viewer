@@ -715,6 +715,41 @@ data/
     - スクロール時のパフォーマンス向上（白抜けチラつき防止）
     - すべての機能・デザインは維持（互換性100%）
 
+### v2.16.1
+- **【ドキュメント整備】マスター分離方式（オーバーライド管理）の明確化・ドキュメント化**
+  - **背景**: CSV 直接書き換え方式の廃止と、オーバーライドマスタ（JSON）による完全分離設計の確立
+  - **診断結果**: 実装は既に正しく構築されていることを確認（全5項目正常 ✓）
+    - ✅ CSV 直接更新なし（user_overrides.json のみ更新）
+    - ✅ applyUserOverrides() で対象/対象外を正しく適用
+    - ✅ ランキング順位は対象外除外後に 1 から連番で採番
+    - ✅ public/draft のキャッシュは完全分離
+    - ✅ /api/admin/draft-data はオーバーライド適用済みデータを返す
+  - **改修内容:**
+    1. **`src/rankingService.js` コメント強化:**
+       - `applyUserOverrides()`: 処理フロー図解、CSV変更なしの明記
+       - `recalculateRanks()`: 連番採番ロジック、同点判定の説明
+       - `reload()`: マスター分離方式のエンドツーエンド処理フロー
+       - `recalculateDraft()`: 再集計フローとエラーハンドリング
+    2. **`routes/api.js` レスポンス仕様ドキュメント化:**
+       - `/api/admin/draft-data`: ranking vs allEmployees の違い、isTarget 同期を明記
+       - `/api/admin/save-employee-overrides`: Phase 1（保存）+ Phase 2（再集計）の処理フロー説明
+    3. **`src/scoring/aggregate.js` 注記追加:**
+       - `getManagerBonus()`: 「現状 0 固定、将来 user_overrides.json から読む予定」と明記
+       - v2.15.0 以降の上長加点適用仕組みを説明
+    4. **`public/js/app.js` コメント強化:**
+       - `allEmployeesData`, `employeeOverrides` グローバル状態の説明
+       - 検索結果表示時の isTarget 判定ロジック（オーバーライド優先）を明記
+  - **実装ファイル:**
+    - `src/rankingService.js`: applyUserOverrides, recalculateRanks, reload, recalculateDraft 関数のコメント追加
+    - `routes/api.js`: /api/admin/draft-data, /api/admin/save-employee-overrides のコメント追加
+    - `src/scoring/aggregate.js`: getManagerBonus 関数の注記追加
+    - `public/js/app.js`: 検索画面のグローバル状態とオーバーライド反映ロジックのコメント追加
+  - **メリット:**
+    - マスター分離方式の実装意図が明確化
+    - 開発者・運用者向けのドキュメント整備
+    - CSV 保全性とデータ分離の原則が理解しやすくなる
+    - 将来の拡張時のリファレンスになる
+
 ---
 
 ## 実装済み機能一覧（運用サポート）

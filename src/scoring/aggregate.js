@@ -35,7 +35,24 @@ const COL = {
   revenue: '収益金額',
 };
 
-/** 上長加点（現状0固定。将来 社員番号→加点 のマージ口）。 */
+/**
+ * 上長加点を取得する関数（マージポイント）。
+ *
+ * 現状: 常に 0 を返す（集計時には上長加点が適用されない）
+ *
+ * 将来実装予定:
+ * - user_overrides.json から社員ごとの上長加点（johoKaten, -30～+30）を読み込む
+ * - 例: function getManagerBonus(empId) {
+ *   return overrides.employees[empId]?.johoKaten ?? 0;
+ * }
+ *
+ * 注意:
+ * - v2.15.0 以降は buildRanking() 実行後、applyUserOverrides() で上長加点が上書きされるため、
+ *   この関数の戻り値は集計時には使用されない
+ * - 上長加点の最終値は applyUserOverrides() 内で user_overrides.json から直接適用される
+ *   （行: rankingService.js の line 73-75）
+ * - この関数は将来的な拡張や互換性維持のために保持
+ */
 function getManagerBonus(/* empId */) {
   return 0;
 }

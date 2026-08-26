@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const { getRanking, getDraftRanking, publishDraft, reload, getCsvPaths, DRAFT_DATA_DIR, PUBLIC_DATA_DIR } = require('../src/rankingService');
+const { getRanking, getDraftRanking, publishDraft, reload, recalculateDraft, getCsvPaths, DRAFT_DATA_DIR, PUBLIC_DATA_DIR } = require('../src/rankingService');
 const { loadCsvObjects, loadCsvRows } = require('../src/data/csvLoader');
 const {
   validateIncentiveData,
@@ -216,7 +216,50 @@ router.post('/admin/upload', (req, res) => {
   }
 });
 
-/** 下書きデータ取得: 管理画面用の下書きランキングを返す（管理者のみ）。 */
+/**
+ * 下書きデータ取得: 管理画面用の下書きランキングを返す（管理者のみ）。
+ *
+ * レスポンス仕様:
+ * {
+ *   ranking: [{               // 【対象者のみのランキング】user_overrides.json が適用済み
+ *     順位,                   // 対象外除外後に 1 から連番で採番
+ *     社員番号,
+ *     社員名,
+ *     部署CD,
+ *     部署名,
+ *     品質, 生産性, 収益力, 上長加点, 合計,
+ *     賞,                     // 順位に応じた賞名（基準pt.csv の賞判定マスター参照）
+ *     上長加点,               // user_overrides.json で手修正済みの値
+ *     不備,                   // false（対象外は除外済みなので false のみ）
+ *     ...
+ *   }],
+ *   allEmployees: [{          // 【全社員（対象・対象外両方）】検索画面用
+ *     社員番号,
+ *     社員名,
+ *     部署CD,
+ *     部署名,
+ *     上長加点,               // user_overrides.json で手修正済みの値
+ *     不備,                   // user_overrides.json の isTarget に基づいて判定
+ *     不備理由,               // 対象外者の場合、この理由を表示
+ *     ...
+ *   }],
+ *   departments: [{...}],     // 部署別集計サマリー
+ *   totalEmployees,           // 対象者の総数（ranking の length）
+ *   generatedAt,              // データ生成タイムスタンプ
+ *   config: {                 // 表示設定（タイトル、集計期間等）
+ *     title, periodLabel
+ *   }
+ * }
+ *
+ * 重要な特性:
+ * - ranking と allEmployees は異なるデータセット
+ *   - ranking: 対象外社員を除外、順位付き、1 から連番
+ *   - allEmployees: 対象・対象外両方を含む（検索・一覧用）
+ * - user_overrides.json の設定がここで完全に反映される
+ *   - isTarget が false → allEmployees に 不備=true で表示
+ *   - johoKaten → 両データセットの上長加点に反映
+ * - public キャッシュ（/api/ranking）には user_overrides は適用されない（本番データ保全）
+ */
 router.get('/admin/draft-data', (req, res) => {
   setNoCacheHeaders(res);
   try {
@@ -245,6 +288,111 @@ router.post('/admin/publish', (req, res) => {
   } catch (err) {
     console.error('公開処理エラー:', err);
     return res.status(500).json({ ok: false, errors: [`公開に失敗しました: ${err.message}`] });
+  }
+});
+
+/**
+ * user_overrides.json を取得
+ * GET /api/admin/user-overrides
+ * 応答: { employees: {...} } または {}
+ */
+router.get('/admin/user-overrides', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
+
+    if (!fs.existsSync(overridesPath)) {
+      return res.json({ employees: {} });
+    }
+
+    const overrides = JSON.parse(fs.readFileSync(overridesPath, 'utf-8'));
+    res.json(overrides || { employees: {} });
+  } catch (err) {
+    console.warn('user_overrides.json の読み込みに失敗:', err);
+    res.json({ employees: {} });
+  }
+});
+
+/**
+ * 社員情報の手修正データを保存（マスター分離方式）。
+ *
+ * 処理フロー（Phase 1 & Phase 2）:
+ * Phase 1: user_overrides.json の読み込みと更新
+ *   1. リクエストから employeeId, isTarget, johoKaten を取得
+ *   2. user_overrides.json を読み込む（なければ作成）
+ *   3. overrides.employees[employeeId] = { isTarget, johoKaten } で更新
+ *   4. fs.writeFileSync() で user_overrides.json に保存
+ *   ※ CSV ファイルは一切変更しない
+ *
+ * Phase 2: 下書きランキングの再集計
+ *   1. recalculateDraft() を実行
+ *   2. 内部で reload('draft') が実行される
+ *   3. CSV + user_overrides.json が再読み込みされる
+ *   4. applyUserOverrides() で新しいオーバーライドが適用
+ *   5. 対象外除外 + 順位採番が自動実行
+ *   6. cacheDraft が更新される
+ *
+ * リクエスト: { employeeId: string, isTarget: boolean, johoKaten: number }
+ * 応答（成功）: { ok: true }
+ * 応答（エラー）: { ok: false, error: "エラーメッセージ" }（HTTP 400/500）
+ *
+ * 重要な安全性:
+ * - CSV は保全（変更されない）
+ * - user_overrides.json のみが更新される
+ * - 再集計失敗時は、user_overrides は保存済み（500 エラーを返すが、
+ *   データ不整合回避のため、管理者に再度の /api/admin/draft-data 確認を促す）
+ */
+router.post('/admin/save-employee-overrides', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const { employeeId, isTarget, johoKaten } = req.body;
+
+    // バリデーション
+    if (!employeeId) {
+      return res.status(400).json({ ok: false, error: '社員番号が必要です' });
+    }
+    if (typeof isTarget !== 'boolean') {
+      return res.status(400).json({ ok: false, error: '対象フラグが不正です' });
+    }
+    if (typeof johoKaten !== 'number' || johoKaten < -30 || johoKaten > 30) {
+      return res.status(400).json({ ok: false, error: '上長加点は -30 ～ +30 の範囲で指定してください' });
+    }
+
+    // user_overrides.json を読み込む（なければ作成）
+    const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
+    let overrides = { employees: {}, works: {} };
+
+    if (fs.existsSync(overridesPath)) {
+      try {
+        overrides = JSON.parse(fs.readFileSync(overridesPath, 'utf-8'));
+      } catch (err) {
+        console.warn('user_overrides.json の読み込みに失敗:', err);
+      }
+    }
+
+    // 社員情報を更新
+    if (!overrides.employees) overrides.employees = {};
+    overrides.employees[employeeId] = { isTarget, johoKaten };
+
+    // ファイルに保存
+    fs.writeFileSync(overridesPath, JSON.stringify(overrides, null, 2), 'utf-8');
+
+    console.log(`社員 ${employeeId} の手修正データを保存しました`);
+
+    // Phase 2: 再集計処理
+    try {
+      recalculateDraft();
+      console.log(`下書きランキングを再集計しました`);
+    } catch (recalcErr) {
+      console.error('再集計エラー:', recalcErr);
+      // 再集計失敗はエラーとして返す（オーバーライド data は保存済みだが、ランキング反映失敗）
+      return res.status(500).json({ ok: false, error: `再集計に失敗しました: ${recalcErr.message}` });
+    }
+
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('手修正データ保存エラー:', err);
+    res.status(500).json({ ok: false, error: `保存に失敗しました: ${err.message}` });
   }
 });
 

@@ -108,6 +108,9 @@ async function init() {
   initSidebar();
   initAdmin();
   initConfigForm();
+  initAdminSubNav();
+  initDataSearch();
+  initEditModal();
   initPrintButton();
   initPublishButton();
   await renderRules(); // API からルール定義を取得して描画
@@ -1069,24 +1072,36 @@ function ruleList(items) {
 }
 
 /** 計算例・補足を強調するボックス。 */
-function calcBox(title, html) {
+function calcBox(title, html, fitWidth = false) {
+  const widthClass = fitWidth ? 'block w-fit' : 'w-full';
   return `
-    <div class="rounded-xl border border-gold-dark/25 bg-gold/10 px-4 py-3">
+    <div class="${widthClass} rounded-xl border border-gold-dark/25 bg-gold/10 px-4 py-3">
       ${title ? `<p class="mb-1 text-xs font-bold uppercase tracking-widest text-gold-dark">${title}</p>` : ''}
       <div class="font-mono text-[13px] leading-relaxed text-slate-700">${html}</div>
     </div>`;
 }
 
 /** シンプルな2〜3列テーブル。 */
-function ruleTable(headers, rows, accentFirst = true) {
+function ruleTable(headers, rows, accentFirst = true, aligns = []) {
+  // ヘッダーをすべて中央揃え
   const head = headers
-    .map((h, i) => `<th class="px-4 py-3 text-left font-semibold border border-slate-300 whitespace-nowrap ${i === 0 ? '' : 'text-right'}">${h}</th>`)
+    .map((h) => `<th class="px-4 py-3 text-center font-semibold border border-slate-300 whitespace-nowrap">${h}</th>`)
     .join('');
+
+  // セルの文字揃え判定関数
+  const getAlignClass = (cell, colIndex) => {
+    const align = (typeof cell === 'object' && cell !== null && cell.align)
+      || aligns[colIndex]
+      || (colIndex === 0 ? 'left' : 'right');
+    return align === 'center' ? 'text-center' : align === 'left' ? 'text-left' : 'text-right';
+  };
+
   const body = rows
     .filter(r => r !== null)  // null 行をスキップ
     .map(
       (r) => `<tr class="border-b border-slate-300">${r
         .map((c, i) => {
+          const alignClass = getAlignClass(c, i);
           // セルがオブジェクトの場合（rowspan対応）
           if (typeof c === 'object' && c !== null) {
             const text = c.text || '';
@@ -1095,20 +1110,20 @@ function ruleTable(headers, rows, accentFirst = true) {
             const isFirst = i === 0;
             const baseClass = isFirst
               ? `${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}`
-              : 'text-right text-slate-700';
-            return `<td class="px-4 py-3 border border-slate-300 whitespace-nowrap ${baseClass}"${rowspan}${colspan}>${text}</td>`;
+              : 'text-slate-700';
+            return `<td class="px-4 py-3 border border-slate-300 whitespace-nowrap ${baseClass} ${alignClass}"${rowspan}${colspan}>${text}</td>`;
           }
           // セルが文字列の場合（従来の処理）
-          return i === 0
-            ? `<td class="px-4 py-3 border border-slate-300 whitespace-nowrap ${accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700'}">${c}</td>`
-            : `<td class="px-4 py-3 border border-slate-300 whitespace-nowrap text-right text-slate-700">${c}</td>`;
+          const isFirst = i === 0;
+          const baseClass = isFirst && accentFirst ? 'font-bold text-gold-dark' : 'text-slate-700';
+          return `<td class="px-4 py-3 border border-slate-300 whitespace-nowrap ${baseClass} ${alignClass}">${c}</td>`;
         })
         .join('')}</tr>`
     )
     .join('');
   return `
-    <div class="overflow-x-auto rounded-lg border-2 border-slate-300" style="transform: translateZ(0); contain: paint; display: inline-block; width: auto;">
-      <table class="w-auto text-sm border-collapse">
+    <div class="overflow-x-auto rounded-lg border-2 border-slate-300" style="transform: translateZ(0); contain: paint; display: block; width: fit-content;">
+      <table class="text-sm border-collapse">
         <thead class="bg-slate-100 text-xs uppercase tracking-wider text-slate-600 border-b-2 border-slate-300">
           <tr>${head}</tr>
         </thead>
@@ -1212,10 +1227,10 @@ function renderRuleContent(item) {
       return ruleList(item.items || []);
 
     case 'calcBox':
-      return calcBox(item.title || '', item.html || '');
+      return calcBox(item.title || '', item.html || '', !!item.fitWidth);
 
     case 'table':
-      return ruleTable(item.headers || [], item.rows || [], item.accentFirst !== false);
+      return ruleTable(item.headers || [], item.rows || [], item.accentFirst !== false, item.aligns || []);
 
     case 'image':
       return ruleImage(item.src || '', item.caption || '');
@@ -1763,4 +1778,353 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+// ===== データ修正・検索機能 =====
+
+/** グローバル状態: 現在検索中のすべての社員データ
+ * /api/admin/draft-data から取得した allEmployees 配列
+ * 対象・対象外両方の社員が含まれる（検索画面用）
+ */
+let allEmployeesData = [];
+
+/** グローバル状態: user_overrides.json の内容
+ * 形式: { employeeId: { isTarget: boolean, johoKaten: number } }
+ * 検索結果表示時に各社員の「対象」「対象外」ステータスを判定するのに使用
+ */
+let employeeOverrides = {};
+
+/** 検索機能を初期化 */
+function initDataSearch() {
+  const searchBtn = document.getElementById('search-btn');
+  const deptCdInput = document.getElementById('search-dept-cd');
+  const empIdInput = document.getElementById('search-emp-id');
+  const empNameInput = document.getElementById('search-emp-name');
+
+  if (!searchBtn) return;
+
+  searchBtn.addEventListener('click', performSearch);
+
+  // Enterキーでも検索できるように
+  [deptCdInput, empIdInput, empNameInput].forEach((input) => {
+    if (input) {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          performSearch();
+        }
+      });
+    }
+  });
+}
+
+/** 検索を実行 */
+async function performSearch() {
+  const deptCd = document.getElementById('search-dept-cd')?.value.trim() || '';
+  const empId = document.getElementById('search-emp-id')?.value.trim() || '';
+  const empName = document.getElementById('search-emp-name')?.value.trim() || '';
+  const resultsContainer = document.getElementById('search-results-container');
+  const resultsBody = document.getElementById('search-results-body');
+
+  if (!resultsContainer || !resultsBody) return;
+
+  // 下書きデータと user_overrides.json を取得
+  try {
+    const res = await adminFetch('/api/admin/draft-data');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    // 検索用：全社員データを使用（対象・対象外問わず）
+    allEmployeesData = data.allEmployees || data.ranking || [];
+
+    // user_overrides.json も取得（ない場合は空オブジェクト）
+    try {
+      const overridesRes = await adminFetch('/api/admin/user-overrides');
+      if (overridesRes.ok) {
+        const overridesData = await overridesRes.json();
+        employeeOverrides = (overridesData && overridesData.employees) || {};
+      }
+    } catch (err) {
+      console.warn('user_overrides.json の取得に失敗（ファイルが存在しない可能性）:', err);
+      employeeOverrides = {};
+    }
+  } catch (err) {
+    console.error('下書きデータの取得に失敗:', err);
+    resultsBody.innerHTML = '<tr><td colspan="7" class="px-4 py-4 text-center text-red-600">データ取得に失敗しました</td></tr>';
+    resultsContainer.classList.remove('hidden');
+    return;
+  }
+
+  // フィルタリング
+  let filtered = allEmployeesData;
+
+  if (deptCd) {
+    filtered = filtered.filter((emp) => emp['部署CD']?.toLowerCase().includes(deptCd.toLowerCase()));
+  }
+  if (empId) {
+    filtered = filtered.filter((emp) => emp['社員番号']?.includes(empId));
+  }
+  if (empName) {
+    filtered = filtered.filter((emp) => emp['社員名']?.includes(empName));
+  }
+
+  // 社員番号でソート（昇順、数値として処理）
+  filtered.sort((a, b) => {
+    const aEmpNo = String(a['社員番号'] || '');
+    const bEmpNo = String(b['社員番号'] || '');
+    return aEmpNo.localeCompare(bEmpNo, undefined, { numeric: true });
+  });
+
+  // 結果を表示
+  if (filtered.length === 0) {
+    resultsBody.innerHTML = '<tr><td colspan="7" class="px-4 py-4 text-center text-slate-500">検索結果がありません</td></tr>';
+  } else {
+    resultsBody.innerHTML = filtered
+      .map((emp) => {
+        const empId = emp['社員番号'];
+        // 部署CDと部署名：複数のキー名に対応（フォールバック構造）
+        const deptCd = emp['部署CD'] || emp.dept_cd || emp.deptCode || emp.department_code || '—';
+        const deptName = emp['部署名'] || emp.dept_name || emp.deptName || emp.department_name || '—';
+        const invalidReason = emp['不備理由'] || '';
+        const hasModification = emp.hasModification ? '✏️' : '';
+
+        // オーバーライド状態を確認（マスター分離方式）
+        // 1. employeeOverrides（user_overrides.json）に明示的な設定がある → それを使用
+        // 2. なければ、allEmployeesData の不備フラグを使用
+        // これにより、管理画面での手修正が検索結果に正確に反映される
+        let isTarget = !emp['不備']; // デフォルト：不備フラグから判定
+        if (employeeOverrides && employeeOverrides[empId]) {
+          isTarget = employeeOverrides[empId].isTarget !== false; // user_overrides が優先
+        }
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 text-sm">${escapeHtml(deptCd)}</td>
+            <td class="px-4 py-3 text-sm">${escapeHtml(deptName)}</td>
+            <td class="px-4 py-3 text-sm font-semibold">${escapeHtml(empId)}</td>
+            <td class="px-4 py-3 text-sm">${escapeHtml(emp['社員名'])}</td>
+            <td class="px-4 py-3 text-sm">
+              <span class="inline-block px-2 py-1 rounded text-xs font-semibold ${
+                isTarget
+                  ? 'bg-green-50 text-green-700 border border-green-200'
+                  : 'bg-red-50 text-red-700 border border-red-200'
+              }">
+                ${isTarget ? '対象' : `対象外 (${escapeHtml(invalidReason || '不備')})`}
+              </span>
+            </td>
+            <td class="px-4 py-3 text-center text-sm">${hasModification}</td>
+            <td class="px-4 py-3 text-center text-sm">
+              <button type="button" class="inline-flex items-center gap-1 rounded px-3 py-1 text-xs font-bold text-slate-800 bg-slate-200 hover:bg-slate-300 transition"
+                onclick="openEditModal('${empId}')">
+                ✏️ 詳細編集
+              </button>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
+
+  resultsContainer.classList.remove('hidden');
+}
+
+/** 社員情報の手修正データを保存 */
+async function saveEmployeeOverrides() {
+  const empIdEl = document.getElementById('modal-emp-id');
+  const targetYes = document.getElementById('modal-target-yes');
+  const targetNo = document.getElementById('modal-target-no');
+  const managerBonus = document.getElementById('modal-manager-bonus');
+  const saveBtn = document.getElementById('modal-save-btn');
+
+  if (!empIdEl) return;
+
+  // 社員番号を取得（ヘッダーから「社員番号: 00056025」形式）
+  const empIdText = empIdEl.textContent || '';
+  const employeeId = empIdText.replace('社員番号: ', '').trim();
+
+  if (!employeeId) {
+    alert('社員番号を特定できません');
+    return;
+  }
+
+  // 対象/対象外を判定
+  const isTarget = targetYes ? targetYes.checked : false;
+
+  // 上長加点を取得
+  const johoKaten = managerBonus ? parseFloat(managerBonus.value || 0) : 0;
+
+  // バリデーション
+  if (isNaN(johoKaten) || johoKaten < -30 || johoKaten > 30) {
+    alert('上長加点は -30 ～ +30 の範囲で入力してください');
+    return;
+  }
+
+  // ボタンを無効化
+  if (saveBtn) saveBtn.disabled = true;
+
+  try {
+    // サーバーへ保存
+    const res = await adminFetch('/api/admin/save-employee-overrides', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        employeeId,
+        isTarget,
+        johoKaten,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      alert(`保存に失敗しました: ${data.error || '不明なエラー'}`);
+      return;
+    }
+
+    // 成功メッセージ
+    alert(`💾 社員 ${employeeId} の情報を保存しました`);
+
+    // モーダルを閉じる
+    closeEditModal();
+
+    // 検索結果・ランキングを自動リロード
+    await refreshDraftData();
+  } catch (err) {
+    alert(`保存に失敗しました: ${err.message}`);
+    console.error('保存エラー:', err);
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+}
+
+/** 詳細編集モーダルを開く */
+function openEditModal(employeeId) {
+  const emp = allEmployeesData.find((e) => e['社員番号'] === employeeId);
+  if (!emp) {
+    console.error('社員が見つかりません:', employeeId);
+    return;
+  }
+
+  // ヘッダー情報を設定
+  const empIdEl = document.getElementById('modal-emp-id');
+  const empNameEl = document.getElementById('modal-emp-name');
+  if (empIdEl) empIdEl.textContent = `社員番号: ${escapeHtml(emp['社員番号'])}`;
+  if (empNameEl) empNameEl.textContent = escapeHtml(emp['社員名']);
+
+  // 読取専用情報を設定
+  const deptCdEl = document.getElementById('modal-dept-cd');
+  const deptNameEl = document.getElementById('modal-dept-name');
+  const skillPositionEl = document.getElementById('modal-skill-position');
+
+  if (deptCdEl) deptCdEl.textContent = escapeHtml(emp['部署CD'] || '—');
+  if (deptNameEl) deptNameEl.textContent = escapeHtml(emp['部署名'] || '—');
+  if (skillPositionEl) skillPositionEl.textContent = escapeHtml(emp['スキルポジション'] || '—');
+
+  // 編集可能情報を設定
+  const targetYes = document.getElementById('modal-target-yes');
+  const targetNo = document.getElementById('modal-target-no');
+  const managerBonus = document.getElementById('modal-manager-bonus');
+
+  if (targetYes && targetNo) {
+    // デフォルト：ランキング配列に含まれている = 対象
+    let isTarget = true;
+
+    // user_overrides.json に設定がある場合はそれを使用
+    if (employeeOverrides && employeeOverrides[emp['社員番号']]) {
+      const override = employeeOverrides[emp['社員番号']];
+      isTarget = override.isTarget !== false;
+    }
+
+    if (isTarget) {
+      targetYes.checked = true;
+    } else {
+      targetNo.checked = true;
+    }
+  }
+
+  if (managerBonus) {
+    managerBonus.value = emp['上長加点'] || 0;
+  }
+
+  // 工番明細を設定（仮データ）
+  const projectsBody = document.getElementById('modal-projects-body');
+  if (projectsBody) {
+    projectsBody.innerHTML = `
+      <tr>
+        <td colspan="4" class="px-3 py-4 text-center text-sm text-slate-500">
+          工番情報はStep 2で実装予定です。
+        </td>
+      </tr>
+    `;
+  }
+
+  // モーダルを表示
+  const modal = document.getElementById('edit-modal');
+  if (modal) {
+    modal.classList.remove('hidden');
+  }
+}
+
+/** 詳細編集モーダルを閉じる */
+function closeEditModal() {
+  const modal = document.getElementById('edit-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+  }
+}
+
+/** モーダルイベントを初期化 */
+function initEditModal() {
+  const closeBtn = document.getElementById('modal-close-btn');
+  const cancelBtn = document.getElementById('modal-cancel-btn');
+  const saveBtn = document.getElementById('modal-save-btn');
+  const modal = document.getElementById('edit-modal');
+
+  if (closeBtn) {
+    closeBtn.addEventListener('click', closeEditModal);
+  }
+
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', closeEditModal);
+  }
+
+  if (saveBtn) {
+    saveBtn.addEventListener('click', saveEmployeeOverrides);
+  }
+
+  // モーダル背景をクリックしても閉じる
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        closeEditModal();
+      }
+    });
+  }
+}
+
+/** 管理画面内のサブナビゲーション（タブ切り替え）を初期化 */
+function initAdminSubNav() {
+  const tabImport = document.getElementById('admin-tab-import');
+  const tabEdit = document.getElementById('admin-tab-edit');
+  const viewImport = document.getElementById('admin-view-import');
+  const viewEdit = document.getElementById('admin-view-edit');
+
+  if (!tabImport || !tabEdit || !viewImport || !viewEdit) return;
+
+  tabImport.addEventListener('click', () => {
+    tabImport.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
+    tabImport.classList.remove('text-slate-500', 'border-transparent');
+    tabEdit.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
+    tabEdit.classList.add('text-slate-500', 'border-transparent');
+    viewImport.classList.remove('hidden');
+    viewEdit.classList.add('hidden');
+  });
+
+  tabEdit.addEventListener('click', () => {
+    tabEdit.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
+    tabEdit.classList.remove('text-slate-500', 'border-transparent');
+    tabImport.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
+    tabImport.classList.add('text-slate-500', 'border-transparent');
+    viewEdit.classList.remove('hidden');
+    viewImport.classList.add('hidden');
+  });
 }
