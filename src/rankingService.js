@@ -3,12 +3,13 @@
 const fs = require('fs');
 const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
-const { loadMasters } = require('./data/masters');
+const { loadMastersAuto } = require('./data/masters');
 const { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations } = require('./data/shuukei');
 const { loadAllExtract, loadOutOfScopeReasons } = require('./data/extractAll');
-const { buildRanking } = require('./scoring/aggregate');
+const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
 const { getDisplayConfig } = require('./config');
+const { buildEmployeeMaster, loadEmployeeMaster } = require('./data/employeeMasterBuilder');
 
 /**
  * ランキングサービス
@@ -67,45 +68,47 @@ let cacheDraft = null;
  * @param {Array} ranking - CSV 由来の初期ランキング配列（全社員）
  * @returns {Array} オーバーライド適用済みランキング（対象外は除外済み、1～連番採番）
  */
-function applyUserOverrides(ranking) {
-  const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
+/**
+ * employee_master.json の target_type を適用（v2.15.0 以降の新仕様）
+ * ランキングから対象外（target_type='対象外'）社員を除外
+ * @param {Array} ranking - ランキング配列
+ * @param {Object} employeeMaster - employee_master.json のデータ
+ * @returns {Array} 対象外を除外したランキング
+ */
+function applyUserOverrides(ranking, employeeMaster = null) {
+  if (!ranking || ranking.length === 0) return ranking;
 
-  if (!fs.existsSync(overridesPath)) {
-    return ranking; // オーバーライドなし
+  // employee_master.json から対象/対象外を取得
+  const employeeMasterMap = new Map();
+  if (employeeMaster && employeeMaster.employees) {
+    for (const [empNo, emp] of Object.entries(employeeMaster.employees)) {
+      employeeMasterMap.set(empNo, emp);
+    }
   }
 
-  try {
-    const overrides = JSON.parse(fs.readFileSync(overridesPath, 'utf-8'));
-    if (!overrides.employees) return ranking;
+  // 対象外（target_type='対象外'）に設定された社員をランキングから除外
+  let result = ranking.filter((emp) => {
+    const empNo = emp['社員番号'];
+    const masterEmp = employeeMasterMap.get(empNo);
 
-    // 各社員に対してオーバーライドを適用
-    let result = ranking.map((emp) => {
-      const override = overrides.employees[emp['社員番号']];
-      if (!override) return emp;
+    if (!masterEmp) {
+      // employee_master に存在しない社員はランキングに含める（フォールバック）
+      return true;
+    }
 
-      // 上長加点を適用
-      if (override.johoKaten !== undefined) {
-        emp['上長加点'] = override.johoKaten;
-      }
+    // target_type='対象外' なら除外
+    if (masterEmp.target_type === '対象外') {
+      console.log(`[applyUserOverrides] 対象外を除外: ${empNo}（${masterEmp.emp_name}）`);
+      return false;
+    }
 
-      return emp;
-    });
+    return true; // 対象者はランキングに含める
+  });
 
-    // 対象外（isTarget = false）に設定された社員をランキングから除外
-    result = result.filter((emp) => {
-      const override = overrides.employees[emp['社員番号']];
-      if (!override) return true; // オーバーライドなし = ランキングに含める
-      return override.isTarget !== false; // isTarget = false = 除外
-    });
+  // 対象外除外後、順位を連番で再採番
+  result = recalculateRanks(result);
 
-    // 対象外除外後、順位を連番で再採番
-    result = recalculateRanks(result);
-
-    return result;
-  } catch (err) {
-    console.warn('user_overrides.json の適用に失敗:', err);
-    return ranking;
-  }
+  return result;
 }
 
 /**
@@ -162,6 +165,7 @@ function recalculateRanks(ranking) {
  * 1. cacheDraft = null でクリア
  * 2. reload('draft') を実行：
  *    - CSV ファイル群（抽出データ.csv 等）を読み込む
+ *    - buildEmployeeMaster() で employee_master.json を再生成（CSV 変更検知）
  *    - buildRanking() で初期ランキング生成
  *    - applyUserOverrides() で user_overrides.json を適用
  *    - 対象外社員を除外、1 から連番で順位を採番
@@ -179,10 +183,10 @@ function recalculateDraft() {
     // 既存の下書きキャッシュをクリア
     cacheDraft = null;
 
-    // 再読み込み
+    // 再読み込み（employee_master.json の再生成を含む）
     reload('draft');
 
-    console.log('[Phase 2] 下書きランキングを再集計しました');
+    console.log('[Phase 2] 下書きランキングを再集計しました（employee_master.json も再生成）');
   } catch (err) {
     console.error('下書きランキングの再集計に失敗:', err);
     throw err;
@@ -221,6 +225,7 @@ function recalculateDraft() {
  * @returns {{ranking: Array, allEmployees: Array, departments: Object, generatedAt: string}}
  */
 function reload(mode = 'draft') {
+  const dir = mode === 'public' ? PUBLIC_DATA_DIR : DRAFT_DATA_DIR;
   const csvPaths = getCsvPaths(mode);
   const dataCsvPath = csvPaths.data;
   const masterCsvPath = csvPaths.master;
@@ -267,8 +272,19 @@ function reload(mode = 'draft') {
     }
   }
 
+  // employee_master.json を生成（必要に応じて自動生成）
+  const masterJsonPath = path.join(dir, 'employee_master.json');
+  if (fs.existsSync(dataCsvPath) && fs.existsSync(shuukeiCsvPath)) {
+    try {
+      buildEmployeeMaster(dataCsvPath, shuukeiCsvPath, masterCsvPath, masterJsonPath);
+    } catch (err) {
+      console.warn(`[${mode}] employee_master.json の生成に失敗（スキップします）:`, err.message);
+    }
+  }
+
   const { records } = loadCsvObjects(dataCsvPath);
-  const masters = loadMasters(masterCsvPath);
+  const masterJsonDir = path.join(dir, 'master');
+  const masters = loadMastersAuto(masterJsonDir, masterCsvPath);
   // 集計.csv は無くても動作させる（不備理由・対象外者除外が無効になるだけ）。
   let reasons = new Map();
   let excluded = new Set();
@@ -309,17 +325,18 @@ function reload(mode = 'draft') {
       console.warn(`${mode} の集計.csv のAI評価読み込みに失敗（AI評価表示なしで継続）:`, e.message);
     }
   }
-  let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons);
+  // employee_master.json を読み込む（マスタ駆動型計算用）
+  const employeeMaster = loadEmployeeMaster(masterJsonPath);
+
+  let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster);
 
   // 検索画面用：全社員情報（対象外も含む）を保存（applyUserOverrides 前）
   const rankingAllEmployees = ranking;
   const rankingByEmpId = new Map(rankingAllEmployees.map(r => [r['社員番号'], r]));
 
-  // Phase 2: user_overrides.json を適用（対象/対象外の切り替えをランキングに反映）
-  // ビューアー用ランキング：対象者のみ
-  if (mode === 'draft') {
-    ranking = applyUserOverrides(ranking);
-  }
+  // Phase 2: employee_master.json の target_type を適用（v2.15.0 以降）
+  // ビューアー用ランキング：対象者のみ（対象外を除外）
+  ranking = applyUserOverrides(ranking, employeeMaster);
 
   const departments = buildDepartmentSummary(ranking, masters);
 
@@ -332,6 +349,14 @@ function reload(mode = 'draft') {
       userOverrides = JSON.parse(fs.readFileSync(overridesPath, 'utf-8'));
     } catch (err) {
       console.warn('user_overrides.json の読み込みに失敗:', err);
+    }
+  }
+
+  // employee_master.json から全社員の部署情報を取得（対象外社員対応）
+  const employeeMasterMap = new Map();
+  if (employeeMaster && employeeMaster.employees) {
+    for (const [empNo, emp] of Object.entries(employeeMaster.employees)) {
+      employeeMasterMap.set(empNo, emp);
     }
   }
 
@@ -348,13 +373,48 @@ function reload(mode = 'draft') {
       const rankingRow = rankingByEmpId.get(empId);
       const isInRankingAll = !!rankingRow; // applyUserOverrides 前の ランキング状態
 
-      // user_overrides.json の isTarget を確認
-      const override = userOverrides.employees[empId];
-      const isTarget = override !== undefined ? override.isTarget : isInRankingAll;
+      // isTarget の判定（優先順位: employee_master > user_overrides > rankingByEmpId）
+      // employee_master.json の target_type を優先（v2.15.0 以降のマスター分離方式）
+      let isTarget = isInRankingAll; // デフォルト
+      if (employeeMasterMap.has(empId)) {
+        const masterEmp = employeeMasterMap.get(empId);
+        isTarget = masterEmp.target_type === '対象'; // employee_master を優先適用
+      } else {
+        // employee_master に存在しない場合、user_overrides を参照（レガシー対応）
+        const override = userOverrides.employees[empId];
+        if (override !== undefined) {
+          isTarget = override.isTarget !== false;
+        }
+      }
 
-      // ranking から部署情報を取得（対象外社員は ranking に含まれないため、records から取得）
-      const deptCd = rankingRow ? rankingRow['部署CD'] : r['部署CD'] || '';
-      const deptName = rankingRow ? rankingRow['部署名'] : masters.departments?.get(r['部署CD']) || '';
+      // 部署情報取得（優先順位: ranking > employee_master > records）
+      let deptCd = '';
+      let deptName = '';
+
+      if (rankingRow) {
+        // 対象者：ranking から取得
+        deptCd = rankingRow['部署CD'];
+        deptName = rankingRow['部署名'];
+      } else if (employeeMasterMap.has(empId)) {
+        // 対象外社員：employee_master から取得
+        const masterEmp = employeeMasterMap.get(empId);
+        deptCd = masterEmp.dept_cd || '';
+        deptName = masters.departments?.get(masterEmp.dept_cd) || '';
+      } else {
+        // フォールバック：records から取得
+        deptCd = r['部署CD'] || '';
+        deptName = masters.departments?.get(r['部署CD']) || '';
+      }
+
+      // 対象外理由取得（優先順位: employee_master > 集計.csv）
+      let deficiencyReason = '';
+      if (!isTarget && employeeMasterMap.has(empId)) {
+        // 対象外社員：employee_master から out_of_scope_reason を取得
+        deficiencyReason = employeeMasterMap.get(empId).out_of_scope_reason || '';
+      } else {
+        // 対象者または対象外社員の不備理由（集計.csv 由来）
+        deficiencyReason = reasons.get(empId) || '';
+      }
 
       return {
         '社員番号': empId,
@@ -364,7 +424,7 @@ function reload(mode = 'draft') {
         'スキルポジション': rankingRow ? rankingRow['スキルポジション'] : (r['スキルポジション'] || ''),
         '上長加点': rankingRow ? rankingRow['上長加点'] : (r['上長加点'] || 0),
         '不備': !isTarget, // isTarget = false = 対象外
-        '不備理由': reasons.get(empId) || '',
+        '不備理由': deficiencyReason,
       };
     });
 
@@ -380,12 +440,33 @@ function reload(mode = 'draft') {
     totalEmployees: ranking.length,
     // インセンティブ対象外者の人数（サマリー表示用）。
     excludedEmployeesCount: excluded.size,
+    // 社員マスタ（全社員の統合管理）
+    employeeMaster,
   };
 
   if (mode === 'public') {
     cachePublic = newCache;
   } else {
     cacheDraft = newCache;
+  }
+
+  // 【v2.17.0】集計.csv を自動生成するステップ
+  // draft モードのみ（public は手動で管理）
+  // buildRanking() の結果（rankingAllEmployees）を含む全ランキング（対象外含む）から集計.csv を生成
+  if (mode === 'draft') {
+    try {
+      // 全ランキング（対象・対象外両方）を CSV 形式に変換
+      // rankingAllEmployees は applyUserOverrides 前の全社員ランキング（不備フラグ付き）
+      const csvRows = rankingToCsv(rankingAllEmployees);
+      const csvText = csvRowsToText(csvRows);
+
+      // 下書き用集計.csv に書き込み
+      fs.writeFileSync(shuukeiCsvPath, csvText, 'utf-8');
+      console.log(`[${new Date().toISOString()}] 集計.csv を自動生成しました: ${shuukeiCsvPath}`);
+    } catch (err) {
+      console.warn(`[${new Date().toISOString()}] 集計.csv の自動生成に失敗（スキップします）:`, err.message);
+      // エラーが発生してもシステム継続（ユーザーには影響しない）
+    }
   }
 
   console.log(`[${new Date().toISOString()}] ${mode} モードのデータを再読み込みしました（対象者: ${ranking.length}名）`);
@@ -411,13 +492,14 @@ function getDraftRanking() {
 /**
  * draft キャッシュと CSV を public へコピーする（公開処理）。
  * 下書きデータ（ファイル＋キャッシュ）を本番公開データへ反映させ、一般ユーザーに見えるようにする。
+ * employee_master.json も一緒にコピー（マスタの同期）。
  */
 function publishDraft() {
   if (!cacheDraft) {
     throw new Error('下書きデータが生成されていません');
   }
 
-  // 1) ファイルシステム: draft/ → public/ へ全 CSV をコピー
+  // 1) ファイルシステム: draft/ → public/ へ全 CSV + employee_master.json をコピー
   ensureDirectoryExists(PUBLIC_DATA_DIR);
   const draftPaths = getCsvPaths('draft');
   const publicPaths = getCsvPaths('public');
@@ -435,9 +517,16 @@ function publishDraft() {
     }
   }
 
+  // employee_master.json もコピー
+  const draftMasterJson = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+  const publicMasterJson = path.join(PUBLIC_DATA_DIR, 'employee_master.json');
+  if (fs.existsSync(draftMasterJson)) {
+    fs.copyFileSync(draftMasterJson, publicMasterJson);
+  }
+
   // 2) メモリ: draft → public へのディープコピー（独立性を保証）
   cachePublic = JSON.parse(JSON.stringify(cacheDraft));
-  console.log(`[${new Date().toISOString()}] 本番公開実行: 下書きデータ（ファイル＋キャッシュ）が public へ反映されました`);
+  console.log(`[${new Date().toISOString()}] 本番公開実行: 下書きデータ（CSV + employee_master.json + キャッシュ）が public へ反映されました`);
   return cachePublic;
 }
 

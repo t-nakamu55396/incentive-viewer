@@ -7,7 +7,6 @@ const { getRanking, getDraftRanking, publishDraft, reload, recalculateDraft, get
 const { loadCsvObjects, loadCsvRows } = require('../src/data/csvLoader');
 const {
   validateIncentiveData,
-  validateMasterLayout,
   validateShuukeiLayout,
   validateAllExtractLayout,
 } = require('../src/data/validation');
@@ -43,22 +42,17 @@ const UPLOAD_TARGETS = {
       return validateAllExtractLayout(records, { label: '抽出データ(ALL).csv' });
     },
   },
+  // 注: v2.17.0 以降、集計.csv は自動生成キャッシュのため、手動アップロード機能は廃止
+  // アップロード要求があった場合はエラーを返す
   shuukei: {
     label: '集計.csv',
     path: path.join(DRAFT_DATA_DIR, '集計.csv'),
     validate(tmpPath) {
-      const rows = loadCsvRows(tmpPath);
-      return validateShuukeiLayout(rows, { label: '集計.csv' });
+      // 集計.csv の手動アップロードは禁止（自動生成のみ）
+      throw new Error('集計.csv は自動生成キャッシュです。手動アップロードはできません。マスタ変更後に自動的に再生成されます。');
     },
   },
-  master: {
-    label: '基準pt.csv',
-    path: path.join(DRAFT_DATA_DIR, '基準pt.csv'),
-    validate(tmpPath) {
-      const rows = loadCsvRows(tmpPath);
-      return validateMasterLayout(rows, { label: '基準pt.csv' });
-    },
-  },
+  // 注: v3.0以降、基準pt.csvはJSONマスタで管理。CSVアップロードは廃止予定（v4.0で完全削除予定）
 };
 
 /** 表示設定（タイトル・集計期間）を返す。 */
@@ -393,6 +387,265 @@ router.post('/admin/save-employee-overrides', (req, res) => {
   } catch (err) {
     console.error('手修正データ保存エラー:', err);
     res.status(500).json({ ok: false, error: `保存に失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * 社員マスタ取得: employee_master.json の全社員情報を返す（管理者のみ）。
+ *
+ * GET /api/admin/employee-master
+ * 応答: { employees: {emp_no: {emp_no, emp_name, dept_cd, skill_position, target_type, out_of_scope_reason, jocho_katen}} }
+ */
+router.get('/admin/employee-master', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const { loadEmployeeMaster } = require('../src/data/employeeMasterBuilder');
+    const masterPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+    const master = loadEmployeeMaster(masterPath);
+    res.json(master);
+  } catch (err) {
+    console.error('社員マスタ取得エラー:', err);
+    res.status(500).json({ error: '社員マスタの取得に失敗しました', detail: err.message });
+  }
+});
+
+/**
+ * 社員マスタ更新: employee_master.json の社員情報を直接更新（マスタ駆動型）。
+ *
+ * Phase 3 改修: employee_master.json を基準にマスタを管理
+ * - target_type: "対象" または "対象外" に変更
+ * - out_of_scope_reason: 対象外理由を記載
+ * - jocho_katen: 上長加点（-30～+30）を設定
+ *
+ * 処理フロー:
+ * 1. リクエストボディから社員情報を取得
+ * 2. employee_master.json に直接書き込み
+ * 3. recalculateDraft() で即座に再集計
+ * 4. ランキング、allEmployees に反映
+ *
+ * リクエスト: { empNo: string, targetType: "対象"|"対象外", outOfScopeReason?: string, jochoKaten?: number }
+ * 応答（成功）: { ok: true, message: "更新しました" }
+ * 応答（エラー）: { ok: false, error: "エラーメッセージ" }（HTTP 400/500）
+ *
+ * 重要な特性:
+ * - CSV は保全（変更されない）
+ * - employee_master.json のみが更新される
+ * - 更新後、自動的に再集計が実行される
+ * - draft のみ更新（public は管理者が明示的に「公開」するまで変わらない）
+ */
+router.post('/admin/employee-master/update', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const { empNo, targetType, outOfScopeReason, jochoKaten } = req.body;
+
+    // バリデーション
+    if (!empNo) {
+      return res.status(400).json({ ok: false, error: '社員番号が必要です' });
+    }
+    if (!['対象', '対象外'].includes(targetType)) {
+      return res.status(400).json({ ok: false, error: '対象区分は「対象」または「対象外」である必要があります' });
+    }
+    if (jochoKaten !== undefined && (typeof jochoKaten !== 'number' || jochoKaten < -30 || jochoKaten > 30)) {
+      return res.status(400).json({ ok: false, error: '上長加点は -30 ～ +30 の範囲で指定してください' });
+    }
+
+    // employee_master.json を読み込む
+    const { loadEmployeeMaster } = require('../src/data/employeeMasterBuilder');
+    const masterPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+    const master = loadEmployeeMaster(masterPath);
+
+    // 社員が存在するか確認
+    if (!master.employees || !master.employees[empNo]) {
+      return res.status(404).json({ ok: false, error: `社員番号 ${empNo} が見つかりません` });
+    }
+
+    // 社員情報を更新
+    const emp = master.employees[empNo];
+    const beforeTargetType = emp.target_type;
+
+    emp.target_type = targetType;
+    emp.out_of_scope_reason = targetType === '対象外' ? (outOfScopeReason || '') : '';
+    if (jochoKaten !== undefined) {
+      emp.jocho_katen = jochoKaten;
+    }
+
+    // ファイルに保存
+    fs.writeFileSync(masterPath, JSON.stringify(master, null, 2), 'utf-8');
+    console.log(`社員 ${empNo}（${emp.emp_name}）を更新: ${beforeTargetType} → ${targetType}`);
+
+    // 再集計処理
+    try {
+      recalculateDraft();
+      console.log(`下書きランキングを再集計しました`);
+    } catch (recalcErr) {
+      console.error('再集計エラー:', recalcErr);
+      return res.status(500).json({ ok: false, error: `再集計に失敗しました: ${recalcErr.message}` });
+    }
+
+    res.json({
+      ok: true,
+      message: `社員 ${empNo}（${emp.emp_name}）を更新しました`,
+      updated: {
+        empNo,
+        empName: emp.emp_name,
+        targetType: emp.target_type,
+        outOfScopeReason: emp.out_of_scope_reason,
+        jochoKaten: emp.jocho_katen,
+      },
+    });
+  } catch (err) {
+    console.error('社員マスタ更新エラー:', err);
+    res.status(500).json({ ok: false, error: `更新に失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * マスタ管理APIエンドポイント
+ *
+ * GET /api/admin/masters
+ * 現在の下書きマスタ（JSON）をすべて取得
+ * 応答: { quality: {version, section_name, items}, scale: {...}, department: {...}, award: {...} }
+ */
+router.get('/admin/masters', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const masterDir = path.join(DRAFT_DATA_DIR, 'master');
+    const fs = require('fs');
+
+    if (!fs.existsSync(masterDir)) {
+      return res.status(404).json({ ok: false, error: 'master ディレクトリが見つかりません' });
+    }
+
+    const quality = JSON.parse(fs.readFileSync(path.join(masterDir, 'quality_point_master.json'), 'utf8'));
+    const scale = JSON.parse(fs.readFileSync(path.join(masterDir, 'scale_point_master.json'), 'utf8'));
+    const department = JSON.parse(fs.readFileSync(path.join(masterDir, 'department_master.json'), 'utf8'));
+    const award = JSON.parse(fs.readFileSync(path.join(masterDir, 'award_master.json'), 'utf8'));
+
+    res.json({ quality, scale, department, award });
+  } catch (err) {
+    console.error('マスタ取得エラー:', err);
+    res.status(500).json({ ok: false, error: `マスタの取得に失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * マスタ更新APIエンドポイント
+ *
+ * POST /api/admin/masters/:type
+ * 指定されたマスタタイプ（quality/scale/department/award）を更新
+ *
+ * リクエスト: { items: [{id, ...}, ...] }
+ * 応答: { ok: true } または { ok: false, errors: [...] }
+ */
+router.post('/admin/masters/:type', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const { type } = req.params;
+    const { items } = req.body;
+    const fs = require('fs');
+    const { validateQualityMaster, validateScaleMaster, validateDepartmentMaster, validateAwardMaster } = require('../src/data/masterValidation');
+
+    // バリデーション: タイプチェック
+    const validTypes = ['quality', 'scale', 'department', 'award'];
+    if (!validTypes.includes(type)) {
+      return res.status(400).json({ ok: false, error: `無効なマスタタイプです: ${type}` });
+    }
+
+    // バリデーション: ビジネスルール
+    let validationResult;
+    if (type === 'quality') {
+      validationResult = validateQualityMaster(items);
+    } else if (type === 'scale') {
+      validationResult = validateScaleMaster(items);
+    } else if (type === 'department') {
+      validationResult = validateDepartmentMaster(items);
+    } else if (type === 'award') {
+      validationResult = validateAwardMaster(items);
+    }
+
+    if (!validationResult.ok) {
+      return res.status(422).json({ ok: false, errors: validationResult.errors, warnings: validationResult.warnings });
+    }
+
+    // マスタJSONを更新
+    const masterDir = path.join(DRAFT_DATA_DIR, 'master');
+    if (!fs.existsSync(masterDir)) {
+      fs.mkdirSync(masterDir, { recursive: true });
+    }
+
+    // JSON構造を再構築
+    let masterjson;
+    if (type === 'quality') {
+      masterjson = {
+        version: '1.0',
+        section_name: '品質（対工期進捗率）',
+        items: items.map(q => ({
+          id: q.id,
+          label: q.label,
+          lowerBound: q.lowerBound === -Infinity ? null : q.lowerBound,
+          point: q.point,
+          description: q.label,
+        })),
+      };
+    } else if (type === 'scale') {
+      masterjson = {
+        version: '1.0',
+        section_name: '規模（収益金額）',
+        items: items.map(s => ({
+          id: s.id,
+          label: s.label,
+          lowerBound: s.lowerBound === -Infinity ? null : s.lowerBound,
+          point: s.point,
+          description: s.label,
+        })),
+      };
+    } else if (type === 'department') {
+      masterjson = {
+        version: '1.0',
+        section_name: '部署マスタ',
+        items: items.map(d => ({
+          id: d.id,
+          deptCd: d.deptCd,
+          deptName: d.deptName,
+          displayOrder: d.displayOrder || 0,
+          isActive: d.isActive !== false,
+          createdAt: d.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        })),
+      };
+    } else if (type === 'award') {
+      masterjson = {
+        version: '1.0',
+        section_name: '賞判定',
+        items: items.map(a => ({
+          id: a.id,
+          maxRank: a.maxRank === Infinity ? null : a.maxRank,
+          awardName: a.awardName,
+          awardKey: a.awardKey,
+          description: a.description || `${a.awardName}（順位上限: ${a.maxRank === Infinity ? '以上' : a.maxRank}）`,
+        })),
+      };
+    }
+
+    // ファイル保存
+    const filename = `${type}_point_master.json`;
+    const filepath = path.join(masterDir, filename);
+    fs.writeFileSync(filepath, JSON.stringify(masterjson, null, 2), 'utf8');
+    console.log(`マスタ更新: ${filepath}`);
+
+    // 下書きキャッシュを再読み込み
+    try {
+      recalculateDraft();
+      console.log(`下書きランキングを再集計しました（マスタ変更: ${type}）`);
+    } catch (recalcErr) {
+      console.error('再集計エラー:', recalcErr);
+      return res.status(500).json({ ok: false, error: `マスタは更新されましたが、再集計に失敗しました: ${recalcErr.message}` });
+    }
+
+    res.json({ ok: true, message: `${type} マスタを更新しました`, warnings: validationResult.warnings });
+  } catch (err) {
+    console.error('マスタ更新エラー:', err);
+    res.status(500).json({ ok: false, error: `マスタの更新に失敗しました: ${err.message}` });
   }
 });
 

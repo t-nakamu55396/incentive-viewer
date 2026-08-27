@@ -98,6 +98,11 @@ function round2(n) {
 
 /**
  * 生データ＋マスターから社員別ランキングを生成する。
+ *
+ * マスタ駆動型の改修（v2.17.0）:
+ * - employeeMaster が渡された場合、その target_type から対象/対象外を判定
+ * - 従来の excludedIds は後方互換性のため並行サポート
+ *
  * @param {Array<Object>} records 抽出データのレコード配列
  * @param {{quality:Array, scale:Array, departments:Map}} masters
  * @param {Map<string,string>} [reasons] 社員番号→不備理由（集計.csv 由来）
@@ -106,16 +111,28 @@ function round2(n) {
  * @param {Map<string,string>} [aiRatings] 社員番号→AI評価テキスト（AI評価.csv 由来。社員名ホバー表示用）
  * @param {Set<string>} [validEmployeeIds] 集計.csv の有効社員番号（このSetに含まれる社員のみ処理対象）
  * @param {Map<string,string>} [outOfScopeReasons] 工番→対象外理由（抽出データ.csv 由来）
+ * @param {Object} [employeeMaster] employee_master.json（{employees: {emp_no: {target_type, ...}}}）
  * @returns {Array<Object>} 合計降順・順位付きのランキング
  */
-function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map()) {
+function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map(), employeeMaster = null) {
   const byEmployee = new Map();
 
   for (const rec of records) {
     const empId = String(rec[COL.empId]).trim();
     if (!empId) continue;
-    // 「対象外者」リストに載る社員は対象FLGに関わらず一覧から完全除外（行を作らない）。
-    if (excludedIds.has(empId)) continue;
+
+    // 対象外判定（優先順位: employeeMaster > excludedIds > 有効社員リスト）
+    let isExcluded = false;
+    if (employeeMaster && employeeMaster.employees && employeeMaster.employees[empId]) {
+      // employee_master.json から target_type を判定（新・マスタ駆動型）
+      isExcluded = employeeMaster.employees[empId].target_type === '対象外';
+    } else if (excludedIds.has(empId)) {
+      // 従来の excludedIds から判定（後方互換性）
+      isExcluded = true;
+    }
+
+    if (isExcluded) continue;
+
     // 集計.csv の有効社員番号リストが存在する場合、その中に含まれている社員のみを処理対象とする。
     // （集計.csvに記載されていない社員は、他のCSVにあってもシステム全体から完全除外）
     if (validEmployeeIds.size > 0 && !validEmployeeIds.has(empId)) continue;
@@ -276,4 +293,110 @@ function mean(arr) {
   return arr.reduce((a, b) => a + b, 0) / arr.length;
 }
 
-module.exports = { buildRanking, awardForRank, COL };
+/**
+ * ランキングデータをCSV形式の行配列に変換する（v2.17.0）
+ *
+ * 出力項目（最小限の列に絞込）:
+ *   順位, 部署CD, 部署名, 社員番号, 社員名, スキルポジション,
+ *   品質pt, 生産性pt, 収益力pt, 上長加点, 合計pt, 賞名, 支給対象区分
+ *
+ * 処理ロジック:
+ * - 対象者（不備=false）のみを対象に順位を 1 から採番
+ * - 対象外者（不備=true）は末尾に「【開発インセンティブ対象外者】」セクションでまとめて出力
+ * - CSV出力用のヘッダー行 + データ行を返す
+ *
+ * @param {Array<Object>} ranking - buildRanking() の出力（順位付き）
+ * @returns {Array<Array<string>>} CSV形式の行配列（ヘッダー+データ）
+ */
+function rankingToCsv(ranking) {
+  if (!ranking || !Array.isArray(ranking)) {
+    return [];
+  }
+
+  const rows = [];
+
+  // ヘッダー行
+  rows.push([
+    '順位',
+    '部署CD',
+    '部署名',
+    '社員番号',
+    '社員名',
+    'スキルポジション',
+    '品質pt',
+    '生産性pt',
+    '収益力pt',
+    '上長加点',
+    '合計pt',
+    '賞名',
+    '支給対象区分',
+  ]);
+
+  // 対象者のみで順位を採番（1から始まる連番）
+  const targetEmployees = ranking.filter(r => !r.不備);
+  targetEmployees.forEach((emp, idx) => {
+    rows.push([
+      String(idx + 1),                                    // 順位（連番）
+      emp.部署CD || '',
+      emp.部署名 || '',
+      emp.社員番号 || '',
+      emp.社員名 || '',
+      emp.スキルポジション || '',
+      String(emp.品質 ?? ''),
+      String(emp.生産性 ?? ''),
+      String(emp.収益力 ?? ''),
+      String(emp.上長加点 ?? ''),
+      String(emp.合計 ?? ''),
+      emp.賞 || '',
+      '対象',  // 支給対象区分
+    ]);
+  });
+
+  // 対象外者を別セクションで出力
+  const excludedEmployees = ranking.filter(r => r.不備);
+  if (excludedEmployees.length > 0) {
+    rows.push([]);  // 空行（区切り）
+    rows.push(['【開発インセンティブ対象外者】']);
+
+    excludedEmployees.forEach((emp) => {
+      rows.push([
+        '',                                                // 順位（なし）
+        emp.部署CD || '',
+        emp.部署名 || '',
+        emp.社員番号 || '',
+        emp.社員名 || '',
+        emp.スキルポジション || '',
+        String(emp.品質 ?? ''),
+        String(emp.生産性 ?? ''),
+        String(emp.収益力 ?? ''),
+        String(emp.上長加点 ?? ''),
+        String(emp.合計 ?? ''),
+        emp.賞 || '',
+        '対象外',  // 支給対象区分
+      ]);
+    });
+  }
+
+  return rows;
+}
+
+/**
+ * CSV行配列をテキスト形式に変換する（RFC 4180 準拠）
+ * @param {Array<Array<string>>} rows CSV行配列
+ * @returns {string} CSV テキスト（改行区切り）
+ */
+function csvRowsToText(rows) {
+  return rows.map((row) => {
+    return row.map((cell) => {
+      // 空文字列と null/undefined は区別しない
+      const str = (cell ?? '').toString();
+      // ダブルクォート、改行を含む場合はクォートで囲む
+      if (str.includes('"') || str.includes(',') || str.includes('\n')) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    }).join(',');
+  }).join('\n');
+}
+
+module.exports = { buildRanking, awardForRank, rankingToCsv, csvRowsToText, COL };
