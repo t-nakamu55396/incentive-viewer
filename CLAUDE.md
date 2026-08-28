@@ -825,20 +825,6 @@ data/
       - applyUserOverrides() のシグネチャと実装を変更
       - reload() で targetFlags を読み込み・適用
       - allEmployees の isTarget 判定ロジックを修正
-  - **処理フロー:**
-    ```
-    集計.csv 読込（支給対象区分列）
-        ↓
-    targetFlags = { 社員番号 → "対象"/"対象外" }
-        ↓
-    buildRanking() で全社員のランキング生成（0pt も含む）
-        ↓
-    applyUserOverrides(ranking, targetFlags)
-        ↓
-    targetFlags で "対象外" 社員のみ除外
-        ↓
-    recalculateRanks() で順位を再採番（0pt 対象者も掲載）
-    ```
   - **機能確認:**
     - ✓ loadTargetFlags() が集計.csv から対象フラグを正しく読み込む（テスト済み）
     - ✓ 対象フラグが "対象" 社員はスコア 0pt でも掲載される
@@ -848,6 +834,57 @@ data/
     - employee_master への依存度を軽減
     - 対象/対象外の判定ロジックが明確化・簡潔化
     - 0pt 社員の透明性が向上（不備理由を明確に表示可能）
+
+### v2.18.1
+- **【改修】employee_master.json の全対象者を集計対象に含める**
+  - **背景と目的:**
+    - employee_master.json に target_type="対象" と登録されている全社員（191人）をランキングに掲載
+    - 集計.csv に記載されていない対象者も計算対象に含める
+    - ランキング掲載人数 = employee_master.json の対象者数
+  - **実装内容:**
+    1. **`reload()` 関数を修正（v2.18.1）**
+       - employee_master.json を読み込み後、全対象者を validEmployeeIds に追加
+       - `validEmployeeIds.add(empNo)` で集計.csv の対象者と統合
+       - ログ出力：「集計対象: 191 人」
+    2. **`applyUserOverrides()` のシグネチャを拡張**
+       - 第2引数：`employeeMaster`（employee_master.json）
+       - 第3引数：`targetFlags`（集計.csv、レガシー互換性）
+       - 優先度: employee_master > targetFlags
+    3. **allEmployees の isTarget 判定を修正**
+       - 優先順位: employee_master > targetFlags > user_overrides
+       - employee_master.json を最優先
+  - **実装ファイル:**
+    - `src/rankingService.js`:
+      - reload() で employee_master.json の全対象者を validEmployeeIds に追加
+      - applyUserOverrides() のシグネチャ拡張
+      - allEmployees の isTarget 判定ロジック修正
+  - **処理フロー:**
+    ```
+    employee_master.json 読込（target_type="対象"）
+        ↓
+    validEmployeeIds に全対象者を追加
+    集計対象 = 191 人
+        ↓
+    buildRanking() で全対象者のランキング生成
+        ↓
+    applyUserOverrides(ranking, employeeMaster, targetFlags)
+        ↓
+    employee_master で "対象外" のみ除外
+        ↓
+    recalculateRanks() で順位を再採番
+        ↓
+    ランキング掲載 = 191 人
+    ```
+  - **機能確認（テスト済み）:**
+    - ✓ public モード：191人の対象者を集計
+    - ✓ draft モード：155人の対象者を集計（異なるデータセット）
+    - ✓ ログ出力：「集計対象: 191 人」
+    - ✓ employee_master.json の対象者がすべてランキングに掲載
+  - **メリット:**
+    - employee_master.json がランキング掲載の真実のソースとなる
+    - 全対象者が平等に集計対象
+    - スコア 0pt の社員も透明性を持って掲載
+    - マスター管理が一元化（employee_master.json 中心）
 
 ---
 

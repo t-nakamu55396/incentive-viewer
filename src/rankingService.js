@@ -70,38 +70,49 @@ let cacheDraft = null;
  * @returns {Array} オーバーライド適用済みランキング（対象外は除外済み、1～連番採番）
  */
 /**
- * 集計.csv の対象フラグを適用してランキングをフィルタリング（v2.18.0 以降の新仕様）
+ * employee_master.json の対象フラグを適用してランキングをフィルタリング（v2.18.1 以降の新仕様）
  * ランキングから対象外に設定された社員を除外する。対象と判定された社員は0ptでも掲載される。
  * @param {Array} ranking - ランキング配列
- * @param {Map<string,string>} targetFlags - 集計.csv から読み込んだ 社員番号 → 対象フラグ（"対象" | "対象外"）
+ * @param {Object} employeeMaster - employee_master.json のデータ
+ * @param {Map<string,string>} targetFlags - 集計.csv から読み込んだ 社員番号 → 対象フラグ（参考用、レガシー互換性）
  * @returns {Array} 対象外を除外したランキング
  */
-function applyUserOverrides(ranking, targetFlags = new Map()) {
+function applyUserOverrides(ranking, employeeMaster = null, targetFlags = new Map()) {
   if (!ranking || ranking.length === 0) return ranking;
 
-  // 対象フラグが集計.csvに記載されていない場合は全員対象と判定
-  let result = ranking;
+  // employee_master.json から対象/対象外を判定（優先度: employee_master > targetFlags）
+  const employeeMasterMap = new Map();
+  if (employeeMaster && employeeMaster.employees) {
+    for (const [empNo, emp] of Object.entries(employeeMaster.employees)) {
+      employeeMasterMap.set(empNo, emp);
+    }
+  }
 
-  // targetFlags が指定されている場合のみフィルタリング
-  if (targetFlags && targetFlags.size > 0) {
-    result = ranking.filter((emp) => {
-      const empNo = emp['社員番号'];
-      const targetFlag = targetFlags.get(empNo);
+  let result = ranking.filter((emp) => {
+    const empNo = emp['社員番号'];
 
-      // 対象フラグが記載されていない場合はスキップ（掲載）
-      if (!targetFlag) {
-        return true;
-      }
-
-      // 対象外（"対象外"）に設定された社員は除外
-      if (targetFlag === '対象外') {
+    // 優先度: employee_master > targetFlags
+    if (employeeMasterMap.has(empNo)) {
+      const masterEmp = employeeMasterMap.get(empNo);
+      if (masterEmp.target_type === '対象外') {
         console.log(`[applyUserOverrides] 対象外を除外: ${empNo}（${emp['社員名']}）`);
         return false;
       }
+      return true; // employee_master で対象なら含める
+    }
 
-      return true; // 対象者はランキングに含める
-    });
-  }
+    // employee_master に記載なし。targetFlags を参照（レガシー互換性）
+    if (targetFlags && targetFlags.has(empNo)) {
+      const targetFlag = targetFlags.get(empNo);
+      if (targetFlag === '対象外') {
+        console.log(`[applyUserOverrides] 対象外を除外（targetFlags）: ${empNo}（${emp['社員名']}）`);
+        return false;
+      }
+    }
+
+    // 両方に記載なし → ランキングに含める
+    return true;
+  });
 
   // 対象外除外後、順位を連番で再採番
   result = recalculateRanks(result);
@@ -375,16 +386,28 @@ function reload(mode = 'draft') {
   // employee_master.json を読み込む（マスタ駆動型計算用）
   const employeeMaster = loadEmployeeMaster(masterJsonPath);
 
+  // v2.18.1: employee_master.json の全対象者を validEmployeeIds に追加
+  // これにより、集計.csv に記載されていない対象者も集計対象に含める
+  if (employeeMaster && employeeMaster.employees) {
+    for (const [empNo, emp] of Object.entries(employeeMaster.employees)) {
+      if (emp.target_type === '対象') {
+        validEmployeeIds.add(empNo);
+      }
+    }
+    const targetCount = Array.from(validEmployeeIds).length;
+    console.log(`${mode} モード: employee_master.json から対象者を追加しました。集計対象: ${targetCount} 人`);
+  }
+
   let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, winnerComments);
 
   // 検索画面用：全社員情報（対象外も含む）を保存（applyUserOverrides 前）
   const rankingAllEmployees = ranking;
   const rankingByEmpId = new Map(rankingAllEmployees.map(r => [r['社員番号'], r]));
 
-  // Phase 2: 集計.csv の対象フラグを適用（v2.18.0 以降）
+  // Phase 2: employee_master.json の対象フラグを適用（v2.18.1 以降）
   // ビューアー用ランキング：対象者のみ（対象外を除外）
-  // targetFlags が取得できた場合はそれを使用、取得できない場合はフィルタリングなし
-  ranking = applyUserOverrides(ranking, targetFlags);
+  // 優先度: employee_master > targetFlags（集計.csv）
+  ranking = applyUserOverrides(ranking, employeeMaster, targetFlags);
 
   const departments = buildDepartmentSummary(ranking, masters);
 
@@ -421,19 +444,19 @@ function reload(mode = 'draft') {
       const rankingRow = rankingByEmpId.get(empId);
       const isInRankingAll = !!rankingRow; // applyUserOverrides 前の ランキング状態
 
-      // isTarget の判定（優先順位: targetFlags（集計.csv） > employee_master > user_overrides）
-      // v2.18.0 以降：集計.csv の「支給対象区分」を最優先
+      // isTarget の判定（優先順位: employee_master > targetFlags（集計.csv） > user_overrides）
+      // v2.18.1 以降：employee_master.json を最優先
       let isTarget = isInRankingAll; // デフォルト
-      if (targetFlags.has(empId)) {
-        // 集計.csv の対象フラグを優先適用
-        const targetFlag = targetFlags.get(empId);
-        isTarget = targetFlag === '対象';
-      } else if (employeeMasterMap.has(empId)) {
-        // employee_master を参照（集計.csv に記載なし）
+      if (employeeMasterMap.has(empId)) {
+        // employee_master を優先適用（v2.18.1）
         const masterEmp = employeeMasterMap.get(empId);
         isTarget = masterEmp.target_type === '対象';
+      } else if (targetFlags.has(empId)) {
+        // 集計.csv の対象フラグを参照（employee_master に記載なし）
+        const targetFlag = targetFlags.get(empId);
+        isTarget = targetFlag === '対象';
       } else {
-        // employee_master に存在しない場合、user_overrides を参照（レガシー対応）
+        // 両方に記載なし：user_overrides を参照（レガシー対応）
         const override = userOverrides.employees[empId];
         if (override !== undefined) {
           isTarget = override.isTarget !== false;
