@@ -11,6 +11,7 @@ const {
   validateAllExtractLayout,
 } = require('../src/data/validation');
 const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
+const { updateEmployeeMasterFromCsv } = require('../src/data/employeeMasterBuilder');
 
 const router = express.Router();
 
@@ -50,6 +51,30 @@ const UPLOAD_TARGETS = {
     validate(tmpPath) {
       // 集計.csv の手動アップロードは禁止（自動生成のみ）
       throw new Error('集計.csv は自動生成キャッシュです。手動アップロードはできません。マスタ変更後に自動的に再生成されます。');
+    },
+  },
+  // 社員マスタ.csv: 社員情報の更新・削除用（v2.18.0 以降）
+  'employee-master': {
+    label: '社員マスタ.csv',
+    path: path.join(DRAFT_DATA_DIR, '社員マスタ.csv'),
+    validate(tmpPath) {
+      // 基本的な CSV 読み込み可否をチェック
+      try {
+        const { records } = loadCsvObjects(tmpPath);
+        if (!records || records.length === 0) {
+          return { ok: false, errors: ['社員マスタ.csv が空です'], warnings: [] };
+        }
+        // 必須列の存在確認
+        const firstRecord = records[0];
+        const requiredColumns = ['社員番号', '対象'];
+        const missingColumns = requiredColumns.filter(col => !(col in firstRecord));
+        if (missingColumns.length > 0) {
+          return { ok: false, errors: [`必須列がありません: ${missingColumns.join(', ')}`], warnings: [] };
+        }
+        return { ok: true, warnings: [] };
+      } catch (err) {
+        return { ok: false, errors: [`CSV の解析に失敗しました: ${err.message}`], warnings: [] };
+      }
     },
   },
   // 注: v3.0以降、基準pt.csvはJSONマスタで管理。CSVアップロードは廃止予定（v4.0で完全削除予定）
@@ -140,6 +165,7 @@ router.get('/rules', (req, res) => {
 router.post('/admin/upload', (req, res) => {
   setNoCacheHeaders(res);
   const { kind, base64, filename } = req.body || {};
+  console.log('[DEBUG] /admin/upload called with kind:', kind, 'available kinds:', Object.keys(UPLOAD_TARGETS));
   const target = UPLOAD_TARGETS[kind];
   if (!target) {
     return res.status(400).json({ ok: false, errors: ['アップロード種別(kind)が不正です。'] });
@@ -187,12 +213,44 @@ router.post('/admin/upload', (req, res) => {
       });
     }
 
-    // 3) 検査OK → draft フォルダ内のCSVを上書き（一時ファイルをリネーム）
-    // 既存の本番データ（public フォルダ）は変更されない
+    // 3) 検査OK → 処理を分岐（employee-master は特別処理、その他は通常処理）
+    let data;
+
+    if (kind === 'employee-master') {
+      // 社員マスタ.csv の特別処理: employee_master.json に統合
+      try {
+        const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+        const { updateCount, deleteCount } = updateEmployeeMasterFromCsv(tmpPath, masterJsonPath);
+
+        // 一時ファイルを削除（CSV ファイル自体は保存しない）
+        fs.unlinkSync(tmpPath);
+
+        // 下書きキャッシュを再集計（employee_master.json の変更を反映）
+        recalculateDraft();
+        data = getDraftRanking();
+
+        return res.json({
+          ok: true,
+          kind,
+          label: target.label,
+          filename: filename || null,
+          warnings: result.warnings || [],
+          message: `社員マスタを更新しました（更新: ${updateCount}件、削除: ${deleteCount}件）`,
+          totalEmployees: data.totalEmployees,
+          generatedAt: data.generatedAt,
+        });
+      } catch (err) {
+        // 失敗時は一時ファイルを掃除
+        try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) { /* noop */ }
+        return res.status(500).json({ ok: false, errors: [`社員マスタの更新に失敗しました: ${err.message}`] });
+      }
+    }
+
+    // その他の CSV: 通常の上書き処理
     fs.renameSync(tmpPath, target.path);
 
     // 4) 下書きキャッシュのみ更新（公開中の本番データは変更しない）
-    const data = reload('draft');
+    data = reload('draft');
     return res.json({
       ok: true,
       kind,

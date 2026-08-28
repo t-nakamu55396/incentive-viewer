@@ -1,0 +1,69 @@
+{
+  "version": "1.0",
+  "section_name": "部署マスタ",
+  "items": [
+    {
+      "id": "dept_GB20",
+      "deptCd": "GB20",
+      "deptName": "デジ開・プロ・プロ",
+      "displayOrder": 0,
+      "isActive": true,
+      "createdAt": "2026-08-27T01:23:38.894Z",
+      "updatedAt": "2026-08-27T01:23:38.894Z"
+    },
+    {
+      "id": "dept_HC10",
+      "deptCd": "HC10",
+      "deptName": "デジ開・グル・推進",
+      "displayOrder": 1,
+      "isActive": true,
+      "createdAt": "2026-08-27T01:23:38.894Z",
+      "updatedAt": "2026-08-27T01:23:38.894Z"
+    },
+    {
+      "id": "dept_HC60",
+      "deptCd": "HC60",
+      "deptName": "デジ開・グル・大阪",
+      "displayOrder": 2,
+      "isActive": true,
+      "createdAt": "2026-08-27T01:23:38.894Z",
+      "updatedAt": "2026-08-27T01:23:38.894Z"
+    },
+    {
+      "id": "dept_HC70",
+      "deptCd": "HC70",
+      "deptName": "デジ開・グル・デジ",
+      "displayOrder": 3,
+      "isActive": true,
+      "createdAt": "2026-08-27T01:23:38.894Z",
+      "updatedAt": "2026-08-27T01:23:38.894Z"
+    },
+    {
+      "id": "dept_KB10",
+      "deptCd": "KB10",
+      "deptName": "事業・シス・開発晴",
+      "displayOrder": 4,
+      "isActive": true,
+      "createdAt": "2026-08-27T01:23:38.894Z",
+      "updatedAt": "2026-08-27T01:23:38.894Z"
+    },
+    {
+      "id": "dept_KB20",
+      "deptCd": "KB20",
+      "deptName": "事業・シス・開発西",
+      "displayOrder": 5,
+      "isActive": true,
+      "createdAt": "2026-08-27T01:23:38.894Z",
+      "updatedAt": "2026-08-27T01:23:38.894Z"
+    },
+    {
+      "id": "dept_KB30",
+      "deptCd": "KB30",
+      "deptName": "事業・シス・開発小",
+      "displayOrder": 6,
+      "isActive": true,
+      "createdAt": "2026-08-27T01:23:38.894Z",
+      "updatedAt": "2026-08-27T01:23:38.894Z"
+    }
+  ]
+}

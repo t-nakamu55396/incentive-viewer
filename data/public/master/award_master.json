@@ -1,0 +1,48 @@
+{
+  "version": "1.0",
+  "section_name": "賞判定",
+  "items": [
+    {
+      "id": "award_tier_0",
+      "maxRank": 1,
+      "awardName": "トップ賞",
+      "awardKey": "top",
+      "description": "トップ賞（順位上限: 1）"
+    },
+    {
+      "id": "award_tier_1",
+      "maxRank": 16,
+      "awardName": "金賞",
+      "awardKey": "gold",
+      "description": "金賞（順位上限: 16）"
+    },
+    {
+      "id": "award_tier_2",
+      "maxRank": 38,
+      "awardName": "銀賞",
+      "awardKey": "silver",
+      "description": "銀賞（順位上限: 38）"
+    },
+    {
+      "id": "award_tier_3",
+      "maxRank": 76,
+      "awardName": "銅賞",
+      "awardKey": "bronze",
+      "description": "銅賞（順位上限: 76）"
+    },
+    {
+      "id": "award_tier_4",
+      "maxRank": 115,
+      "awardName": "期待賞",
+      "awardKey": "expect",
+      "description": "期待賞（順位上限: 115）"
+    },
+    {
+      "id": "award_tier_5",
+      "maxRank": null,
+      "awardName": "支給無し",
+      "awardKey": "none",
+      "description": "支給無し（順位上限: 以上）"
+    }
+  ]
+}

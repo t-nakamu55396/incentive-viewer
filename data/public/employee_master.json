@@ -1,0 +1,1728 @@
+{
+  "generatedAt": "2026-08-28T08:04:30.327Z",
+  "sourceVersion": {
+    "extractDataCsv": "46fb944e",
+    "shuukeiCsv": "e1bb1f19"
+  },
+  "employees": {
+    "00052852": {
+      "emp_no": "00052852",
+      "emp_name": "林　秀樹",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053645": {
+      "emp_no": "00053645",
+      "emp_name": "岡本　晋",
+      "dept_cd": "GB20",
+      "skill_position": "エキスパート",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053872": {
+      "emp_no": "00053872",
+      "emp_name": "栗村　陽介",
+      "dept_cd": "GB20",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054030": {
+      "emp_no": "00054030",
+      "emp_name": "春日　正伸",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054333": {
+      "emp_no": "00054333",
+      "emp_name": "勅使河原　司",
+      "dept_cd": "GB20",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054388": {
+      "emp_no": "00054388",
+      "emp_name": "松村　和幸",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054594": {
+      "emp_no": "00054594",
+      "emp_name": "狩集　隆司",
+      "dept_cd": "GB20",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054733": {
+      "emp_no": "00054733",
+      "emp_name": "髙橋　順一",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054856": {
+      "emp_no": "00054856",
+      "emp_name": "岸井　容子",
+      "dept_cd": "GB20",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054857": {
+      "emp_no": "00054857",
+      "emp_name": "岸尾　知子",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055029": {
+      "emp_no": "00055029",
+      "emp_name": "鈴木　広大",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055124": {
+      "emp_no": "00055124",
+      "emp_name": "長妻　広和",
+      "dept_cd": "GB20",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055775": {
+      "emp_no": "00055775",
+      "emp_name": "原田　佳祐",
+      "dept_cd": "GB20",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055997": {
+      "emp_no": "00055997",
+      "emp_name": "武田　雄大",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056112": {
+      "emp_no": "00056112",
+      "emp_name": "長田　郁哉",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056138": {
+      "emp_no": "00056138",
+      "emp_name": "松尾　雅樹",
+      "dept_cd": "GB20",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056147": {
+      "emp_no": "00056147",
+      "emp_name": "和田　直之",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056222": {
+      "emp_no": "00056222",
+      "emp_name": "郡司　創生",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056238": {
+      "emp_no": "00056238",
+      "emp_name": "鈴木　達也",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056346": {
+      "emp_no": "00056346",
+      "emp_name": "河内　大雅",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056353": {
+      "emp_no": "00056353",
+      "emp_name": "栗本　雅也",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056355": {
+      "emp_no": "00056355",
+      "emp_name": "後藤　海斗",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056468": {
+      "emp_no": "00056468",
+      "emp_name": "緖方　彩乃",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056521": {
+      "emp_no": "00056521",
+      "emp_name": "錦織　佑一",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056665": {
+      "emp_no": "00056665",
+      "emp_name": "中村　嘉希",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056749": {
+      "emp_no": "00056749",
+      "emp_name": "生田　勇人",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056838": {
+      "emp_no": "00056838",
+      "emp_name": "舘　勇之介",
+      "dept_cd": "GB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058052": {
+      "emp_no": "00058052",
+      "emp_name": "中野　志音",
+      "dept_cd": "GB20",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00929090": {
+      "emp_no": "00929090",
+      "emp_name": "星子　雅子",
+      "dept_cd": "GB20",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058053": {
+      "emp_no": "00058053",
+      "emp_name": "中村　未優",
+      "dept_cd": "HC10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00052793": {
+      "emp_no": "00052793",
+      "emp_name": "川上　博幸",
+      "dept_cd": "HC60",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053042": {
+      "emp_no": "00053042",
+      "emp_name": "伊藤　宗慶",
+      "dept_cd": "HC60",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053483": {
+      "emp_no": "00053483",
+      "emp_name": "西村　武士",
+      "dept_cd": "HC60",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053613": {
+      "emp_no": "00053613",
+      "emp_name": "福井　健人",
+      "dept_cd": "HC60",
+      "skill_position": "プロフェッショナル",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053871": {
+      "emp_no": "00053871",
+      "emp_name": "久堀　慎也",
+      "dept_cd": "HC60",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054132": {
+      "emp_no": "00054132",
+      "emp_name": "井塚　寛章",
+      "dept_cd": "HC60",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054564": {
+      "emp_no": "00054564",
+      "emp_name": "根来　佑樹",
+      "dept_cd": "HC60",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054705": {
+      "emp_no": "00054705",
+      "emp_name": "松村　麻里",
+      "dept_cd": "HC60",
+      "skill_position": "プロフェッショナル",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056475": {
+      "emp_no": "00056475",
+      "emp_name": "岸木　港都",
+      "dept_cd": "HC60",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056868": {
+      "emp_no": "00056868",
+      "emp_name": "長谷川　大策",
+      "dept_cd": "HC60",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056881": {
+      "emp_no": "00056881",
+      "emp_name": "藤井　ひなた",
+      "dept_cd": "HC60",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056911": {
+      "emp_no": "00056911",
+      "emp_name": "山村　知諒",
+      "dept_cd": "HC60",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058062": {
+      "emp_no": "00058062",
+      "emp_name": "萩森　結斗",
+      "dept_cd": "HC60",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058072": {
+      "emp_no": "00058072",
+      "emp_name": "藤野　奨馬",
+      "dept_cd": "HC60",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00881139": {
+      "emp_no": "00881139",
+      "emp_name": "伊藤　哲也",
+      "dept_cd": "HC60",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00885596": {
+      "emp_no": "00885596",
+      "emp_name": "堀内　勇貴",
+      "dept_cd": "HC60",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00050962": {
+      "emp_no": "00050962",
+      "emp_name": "鈴木　雅晴",
+      "dept_cd": "HC70",
+      "skill_position": "プロフェッショナル",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00052542": {
+      "emp_no": "00052542",
+      "emp_name": "室伏　邦博",
+      "dept_cd": "HC70",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00052827": {
+      "emp_no": "00052827",
+      "emp_name": "新藤　剛",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053000": {
+      "emp_no": "00053000",
+      "emp_name": "金子　良太",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053199": {
+      "emp_no": "00053199",
+      "emp_name": "岩瀬　高広",
+      "dept_cd": "HC70",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053398": {
+      "emp_no": "00053398",
+      "emp_name": "平山　正夫",
+      "dept_cd": "HC70",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054776": {
+      "emp_no": "00054776",
+      "emp_name": "峯岸　靖敏",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054990": {
+      "emp_no": "00054990",
+      "emp_name": "秋元　健史",
+      "dept_cd": "HC70",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055007": {
+      "emp_no": "00055007",
+      "emp_name": "加藤　佳紀",
+      "dept_cd": "HC70",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055129": {
+      "emp_no": "00055129",
+      "emp_name": "坂井　信介",
+      "dept_cd": "HC70",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055746": {
+      "emp_no": "00055746",
+      "emp_name": "高橋　理奈",
+      "dept_cd": "HC70",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055895": {
+      "emp_no": "00055895",
+      "emp_name": "熊谷　研哉",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055904": {
+      "emp_no": "00055904",
+      "emp_name": "斎藤　裕樹",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055905": {
+      "emp_no": "00055905",
+      "emp_name": "須藤　亮太",
+      "dept_cd": "HC70",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056226": {
+      "emp_no": "00056226",
+      "emp_name": "小林　海都",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056241": {
+      "emp_no": "00056241",
+      "emp_name": "鈴木　幹浩",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056371": {
+      "emp_no": "00056371",
+      "emp_name": "堤　圭佑",
+      "dept_cd": "HC70",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056512": {
+      "emp_no": "00056512",
+      "emp_name": "山田　桃子",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056538": {
+      "emp_no": "00056538",
+      "emp_name": "出来　太一",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056566": {
+      "emp_no": "00056566",
+      "emp_name": "淺井　航志",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056627": {
+      "emp_no": "00056627",
+      "emp_name": "志賀　瑞果",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056629": {
+      "emp_no": "00056629",
+      "emp_name": "篠田　陽介",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056774": {
+      "emp_no": "00056774",
+      "emp_name": "開田　朱馬",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056801": {
+      "emp_no": "00056801",
+      "emp_name": "小林　萌香",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056821": {
+      "emp_no": "00056821",
+      "emp_name": "杉村　篤哉",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056831": {
+      "emp_no": "00056831",
+      "emp_name": "髙橋　湧稀",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056892": {
+      "emp_no": "00056892",
+      "emp_name": "前原　蓮",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058031": {
+      "emp_no": "00058031",
+      "emp_name": "正治　悠真",
+      "dept_cd": "HC70",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058063": {
+      "emp_no": "00058063",
+      "emp_name": "原　百花",
+      "dept_cd": "HC70",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058070": {
+      "emp_no": "00058070",
+      "emp_name": "藤田　彩花",
+      "dept_cd": "HC70",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00490304": {
+      "emp_no": "00490304",
+      "emp_name": "冨永　慎太郎",
+      "dept_cd": "HC70",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00051447": {
+      "emp_no": "00051447",
+      "emp_name": "佐藤　敏治",
+      "dept_cd": "KB10",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00051965": {
+      "emp_no": "00051965",
+      "emp_name": "河田　康司",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00052293": {
+      "emp_no": "00052293",
+      "emp_name": "仲井　みゆき",
+      "dept_cd": "KB10",
+      "skill_position": "ﾏﾈｰｼﾞｬｰ(ｴｷｽﾊﾟｰﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00052776": {
+      "emp_no": "00052776",
+      "emp_name": "秋元　宏文",
+      "dept_cd": "KB10",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00052992": {
+      "emp_no": "00052992",
+      "emp_name": "西川　正直",
+      "dept_cd": "KB10",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053039": {
+      "emp_no": "00053039",
+      "emp_name": "江口　園子",
+      "dept_cd": "KB10",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053268": {
+      "emp_no": "00053268",
+      "emp_name": "小野　聖史",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053591": {
+      "emp_no": "00053591",
+      "emp_name": "柴田　克行",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053828": {
+      "emp_no": "00053828",
+      "emp_name": "鷹見　秀",
+      "dept_cd": "KB10",
+      "skill_position": "プロフェッショナル",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053859": {
+      "emp_no": "00053859",
+      "emp_name": "小川　有香",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053965": {
+      "emp_no": "00053965",
+      "emp_name": "野澤　こずえ",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054064": {
+      "emp_no": "00054064",
+      "emp_name": "杉田　雅直",
+      "dept_cd": "KB10",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054323": {
+      "emp_no": "00054323",
+      "emp_name": "川原　稔弘",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054447": {
+      "emp_no": "00054447",
+      "emp_name": "岸　美保",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054579": {
+      "emp_no": "00054579",
+      "emp_name": "渡部　真理子",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054646": {
+      "emp_no": "00054646",
+      "emp_name": "口石　梨紗子",
+      "dept_cd": "KB10",
+      "skill_position": "プロフェッショナル",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054684": {
+      "emp_no": "00054684",
+      "emp_name": "鳥羽　俊也",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054688": {
+      "emp_no": "00054688",
+      "emp_name": "長島　大輔",
+      "dept_cd": "KB10",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054724": {
+      "emp_no": "00054724",
+      "emp_name": "石井　宏美",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054823": {
+      "emp_no": "00054823",
+      "emp_name": "佐藤　裕幸",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054869": {
+      "emp_no": "00054869",
+      "emp_name": "境　将彦",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055090": {
+      "emp_no": "00055090",
+      "emp_name": "關　正彦",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055186": {
+      "emp_no": "00055186",
+      "emp_name": "北原　咲",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055204": {
+      "emp_no": "00055204",
+      "emp_name": "鷲見　公輔",
+      "dept_cd": "KB10",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055331": {
+      "emp_no": "00055331",
+      "emp_name": "小嶋　麻海",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055487": {
+      "emp_no": "00055487",
+      "emp_name": "福島　美奈",
+      "dept_cd": "KB10",
+      "skill_position": "プロフェッショナル",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055490": {
+      "emp_no": "00055490",
+      "emp_name": "藤原　一将",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055738": {
+      "emp_no": "00055738",
+      "emp_name": "倉重　和弘",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055759": {
+      "emp_no": "00055759",
+      "emp_name": "前野　朝輝",
+      "dept_cd": "KB10",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056000": {
+      "emp_no": "00056000",
+      "emp_name": "猪俣　雅人",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056017": {
+      "emp_no": "00056017",
+      "emp_name": "竹田　航",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056025": {
+      "emp_no": "00056025",
+      "emp_name": "古瀨　真由",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056036": {
+      "emp_no": "00056036",
+      "emp_name": "田中　一成",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056100": {
+      "emp_no": "00056100",
+      "emp_name": "黄　冠勲",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056134": {
+      "emp_no": "00056134",
+      "emp_name": "伴木　凪",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056142": {
+      "emp_no": "00056142",
+      "emp_name": "山岡　泉",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056231": {
+      "emp_no": "00056231",
+      "emp_name": "佐藤　豪",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056253": {
+      "emp_no": "00056253",
+      "emp_name": "永野　皓人",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056285": {
+      "emp_no": "00056285",
+      "emp_name": "加藤　泉吹",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056293": {
+      "emp_no": "00056293",
+      "emp_name": "山内　薫",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056335": {
+      "emp_no": "00056335",
+      "emp_name": "曽谷　公一",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056398": {
+      "emp_no": "00056398",
+      "emp_name": "山村　駿介",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056463": {
+      "emp_no": "00056463",
+      "emp_name": "大石　舞佳",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056573": {
+      "emp_no": "00056573",
+      "emp_name": "生田　晴奈",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056577": {
+      "emp_no": "00056577",
+      "emp_name": "伊藤　和樹",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056673": {
+      "emp_no": "00056673",
+      "emp_name": "原田　斉",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056692": {
+      "emp_no": "00056692",
+      "emp_name": "茂木　駿介",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056697": {
+      "emp_no": "00056697",
+      "emp_name": "矢口　拓也",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056861": {
+      "emp_no": "00056861",
+      "emp_name": "中村　信吾",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056877": {
+      "emp_no": "00056877",
+      "emp_name": "平座　大樹",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056918": {
+      "emp_no": "00056918",
+      "emp_name": "吉留　規皓",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058015": {
+      "emp_no": "00058015",
+      "emp_name": "齊藤　愛子",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058017": {
+      "emp_no": "00058017",
+      "emp_name": "齋藤　龍輝",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00548477": {
+      "emp_no": "00548477",
+      "emp_name": "坂爪　巧",
+      "dept_cd": "KB10",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00836588": {
+      "emp_no": "00836588",
+      "emp_name": "佐藤　麻奈",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00876729": {
+      "emp_no": "00876729",
+      "emp_name": "津崎　洋二",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00876741": {
+      "emp_no": "00876741",
+      "emp_name": "中原　由貴",
+      "dept_cd": "KB10",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00906496": {
+      "emp_no": "00906496",
+      "emp_name": "中島　恵美",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00910714": {
+      "emp_no": "00910714",
+      "emp_name": "佐々木　知美",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00910716": {
+      "emp_no": "00910716",
+      "emp_name": "藤本　優衣",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "01001080": {
+      "emp_no": "01001080",
+      "emp_name": "相馬　理恵",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "01030906": {
+      "emp_no": "01030906",
+      "emp_name": "鬼柳　澪",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "01030907": {
+      "emp_no": "01030907",
+      "emp_name": "柿沼　綾",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "01081521": {
+      "emp_no": "01081521",
+      "emp_name": "早坂　咲輝",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00052614": {
+      "emp_no": "00052614",
+      "emp_name": "永井　智",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053206": {
+      "emp_no": "00053206",
+      "emp_name": "武智　剛",
+      "dept_cd": "KB20",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053444": {
+      "emp_no": "00053444",
+      "emp_name": "奥野　順司",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053507": {
+      "emp_no": "00053507",
+      "emp_name": "川上　岳志",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053756": {
+      "emp_no": "00053756",
+      "emp_name": "村松　孝俊",
+      "dept_cd": "KB20",
+      "skill_position": "プロフェッショナル",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053787": {
+      "emp_no": "00053787",
+      "emp_name": "北口　雅浩",
+      "dept_cd": "KB20",
+      "skill_position": "ﾏﾈｰｼﾞｬｰ(ｴｷｽﾊﾟｰﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053958": {
+      "emp_no": "00053958",
+      "emp_name": "新谷　純一",
+      "dept_cd": "KB20",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054091": {
+      "emp_no": "00054091",
+      "emp_name": "間永　隆文",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054210": {
+      "emp_no": "00054210",
+      "emp_name": "網家　正博",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054601": {
+      "emp_no": "00054601",
+      "emp_name": "桐川　隆之",
+      "dept_cd": "KB20",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055150": {
+      "emp_no": "00055150",
+      "emp_name": "今村　佑介",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055486": {
+      "emp_no": "00055486",
+      "emp_name": "廣辻　拓海",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055727": {
+      "emp_no": "00055727",
+      "emp_name": "大谷　有",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056148": {
+      "emp_no": "00056148",
+      "emp_name": "森本　順一",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056251": {
+      "emp_no": "00056251",
+      "emp_name": "中　建斗",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056494": {
+      "emp_no": "00056494",
+      "emp_name": "手登根　玲太",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056530": {
+      "emp_no": "00056530",
+      "emp_name": "井出　凱人",
+      "dept_cd": "KB20",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056568": {
+      "emp_no": "00056568",
+      "emp_name": "網本　進之助",
+      "dept_cd": "KB20",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056652": {
+      "emp_no": "00056652",
+      "emp_name": "田野　恭一",
+      "dept_cd": "KB20",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056800": {
+      "emp_no": "00056800",
+      "emp_name": "小林　みなみ",
+      "dept_cd": "KB20",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056914": {
+      "emp_no": "00056914",
+      "emp_name": "山本　陸夢",
+      "dept_cd": "KB20",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058078": {
+      "emp_no": "00058078",
+      "emp_name": "前庭　梨里子",
+      "dept_cd": "KB20",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00050963": {
+      "emp_no": "00050963",
+      "emp_name": "関　昌敏",
+      "dept_cd": "KB30",
+      "skill_position": "プロフェッショナル",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00051413": {
+      "emp_no": "00051413",
+      "emp_name": "坂口　俊之",
+      "dept_cd": "KB30",
+      "skill_position": "エキスパート",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00051664": {
+      "emp_no": "00051664",
+      "emp_name": "猿渡　淳司",
+      "dept_cd": "KB30",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00052415": {
+      "emp_no": "00052415",
+      "emp_name": "永山　輝夫",
+      "dept_cd": "KB30",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053493": {
+      "emp_no": "00053493",
+      "emp_name": "伏見　智朗",
+      "dept_cd": "KB30",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00053681": {
+      "emp_no": "00053681",
+      "emp_name": "長島　暢貴",
+      "dept_cd": "KB30",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054262": {
+      "emp_no": "00054262",
+      "emp_name": "真田　匠",
+      "dept_cd": "KB30",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00054359": {
+      "emp_no": "00054359",
+      "emp_name": "佐藤　匠",
+      "dept_cd": "KB30",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055396": {
+      "emp_no": "00055396",
+      "emp_name": "中村　俊幸",
+      "dept_cd": "KB30",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055443": {
+      "emp_no": "00055443",
+      "emp_name": "川島　貴裕",
+      "dept_cd": "KB30",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055597": {
+      "emp_no": "00055597",
+      "emp_name": "木口　あさひ",
+      "dept_cd": "KB30",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00055690": {
+      "emp_no": "00055690",
+      "emp_name": "長谷川　正和",
+      "dept_cd": "KB30",
+      "skill_position": "ﾕﾆｯﾄ長(ﾌﾟﾛﾌｪｯｼｮﾅﾙ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056196": {
+      "emp_no": "00056196",
+      "emp_name": "益田　裕司",
+      "dept_cd": "KB30",
+      "skill_position": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056279": {
+      "emp_no": "00056279",
+      "emp_name": "森廣　幸紀",
+      "dept_cd": "KB30",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056342": {
+      "emp_no": "00056342",
+      "emp_name": "岡田　啓伸",
+      "dept_cd": "KB30",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056376": {
+      "emp_no": "00056376",
+      "emp_name": "長田　実子",
+      "dept_cd": "KB30",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056437": {
+      "emp_no": "00056437",
+      "emp_name": "濵田　海斗",
+      "dept_cd": "KB30",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056444": {
+      "emp_no": "00056444",
+      "emp_name": "角龍　颯太",
+      "dept_cd": "KB30",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056511": {
+      "emp_no": "00056511",
+      "emp_name": "山口 大輝",
+      "dept_cd": "KB30",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056590": {
+      "emp_no": "00056590",
+      "emp_name": "大下　湧",
+      "dept_cd": "KB30",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056677": {
+      "emp_no": "00056677",
+      "emp_name": "深澤　竣介",
+      "dept_cd": "KB30",
+      "skill_position": "アソシエイト",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056818": {
+      "emp_no": "00056818",
+      "emp_name": "渋谷　ルイ",
+      "dept_cd": "KB30",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056871": {
+      "emp_no": "00056871",
+      "emp_name": "濱﨑　遼",
+      "dept_cd": "KB30",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056887": {
+      "emp_no": "00056887",
+      "emp_name": "保川　央和",
+      "dept_cd": "KB30",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056912": {
+      "emp_no": "00056912",
+      "emp_name": "山本　千裕",
+      "dept_cd": "KB30",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056922": {
+      "emp_no": "00056922",
+      "emp_name": "レイ　アレクサンダー",
+      "dept_cd": "KB30",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058022": {
+      "emp_no": "00058022",
+      "emp_name": "佐々木　瞬",
+      "dept_cd": "KB30",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00058067": {
+      "emp_no": "00058067",
+      "emp_name": "廣瀬　創士",
+      "dept_cd": "KB30",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    }
+  }
+}

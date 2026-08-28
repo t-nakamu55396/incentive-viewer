@@ -153,4 +153,91 @@ function lastNonEmpty(row) {
   return '';
 }
 
-module.exports = { loadMasters };
+/**
+ * JSON版マスタを読み込む。
+ * @param {string} masterDir - master/ ディレクトリパス
+ * @returns {{ quality: Array, scale: Array, departments: Map, awards: Array }}
+ */
+function loadMastersFromJson(masterDir) {
+  const fs = require('fs');
+  const path = require('path');
+
+  // 各JSON ファイルを読み込み
+  const qualityPath = path.join(masterDir, 'quality_point_master.json');
+  const scalePath = path.join(masterDir, 'scale_point_master.json');
+  const departmentPath = path.join(masterDir, 'department_master.json');
+  const awardPath = path.join(masterDir, 'award_master.json');
+
+  const quality = JSON.parse(fs.readFileSync(qualityPath, 'utf8'));
+  const scale = JSON.parse(fs.readFileSync(scalePath, 'utf8'));
+  const department = JSON.parse(fs.readFileSync(departmentPath, 'utf8'));
+  const award = JSON.parse(fs.readFileSync(awardPath, 'utf8'));
+
+  // CSV版の形式に正規化（集計ロジック互換性のため）
+  const qualityList = quality.items.map(q => ({
+    lowerBound: q.lowerBound !== null ? q.lowerBound : -Infinity,
+    pt: q.point,
+    label: q.label,
+  }));
+
+  const scaleList = scale.items.map(s => ({
+    lowerBound: s.lowerBound !== null ? s.lowerBound : -Infinity,
+    pt: s.point,
+    label: s.label,
+  }));
+
+  const departmentMap = new Map(
+    department.items.map(d => [d.deptCd, d.deptName])
+  );
+
+  const awardList = award.items.map(a => ({
+    maxRank: a.maxRank === null ? Infinity : a.maxRank,
+    賞: a.awardName,
+    賞キー: a.awardKey,
+  }));
+
+  return {
+    quality: qualityList,
+    scale: scaleList,
+    departments: departmentMap,
+    awards: awardList,
+  };
+}
+
+/**
+ * 自動フォールバック版マスタロード。
+ * JSON版が存在すれば優先、無ければCSV版を読む。
+ *
+ * 使用フロー:
+ * 1. masterJsonDir（data/public/master など）が存在 → JSON版を読む
+ * 2. JSON版が無い or エラー → CSV版にフォールバック
+ * 3. 集計ロジックは同じ出力形式で動作（互換性100%）
+ *
+ * @param {string} masterJsonDir - master/ ディレクトリパス（JSON版がここに配置される）
+ * @param {string} masterCsvPath - 基準pt.csv のパス（フォールバック用）
+ * @returns {{ quality: Array, scale: Array, departments: Map, awards: Array }}
+ */
+function loadMastersAuto(masterJsonDir, masterCsvPath) {
+  const fs = require('fs');
+  const path = require('path');
+
+  // JSON版が存在するか確認
+  if (fs.existsSync(masterJsonDir)) {
+    const indexPath = path.join(masterJsonDir, 'index.json');
+    if (fs.existsSync(indexPath)) {
+      try {
+        const result = loadMastersFromJson(masterJsonDir);
+        console.log(`[マスタ読込] JSON版を使用: ${masterJsonDir}`);
+        return result;
+      } catch (err) {
+        console.warn(`[マスタ読込] JSON版の読み込みに失敗（フォールバック）:`, err.message);
+      }
+    }
+  }
+
+  // CSV版にフォールバック
+  console.log(`[マスタ読込] CSV版を使用: ${masterCsvPath}`);
+  return loadMasters(masterCsvPath);
+}
+
+module.exports = { loadMasters, loadMastersFromJson, loadMastersAuto };

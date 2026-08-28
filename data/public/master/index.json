@@ -1,0 +1,11 @@
+{
+  "version": "1.0",
+  "generated_at": "2026-08-27T01:23:38.890Z",
+  "mode": "public",
+  "files": {
+    "quality": "quality_point_master.json",
+    "scale": "scale_point_master.json",
+    "department": "department_master.json",
+    "award": "award_master.json"
+  }
+}

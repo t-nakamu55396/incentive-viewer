@@ -42,7 +42,8 @@
         {
           "type": "calcBox",
           "title": "算出式",
-          "html": "品質(MAX 100pt) ＋ 生産性(MAX 100pt) ＋ 収益力(MAX 70pt) ＋ 上長加減点(MAX ±30pt)"
+          "html": "品質(MAX 100pt) ＋ 生産性(MAX 100pt) ＋ 収益力(MAX 70pt) ＋ 上長加減点(MAX ±30pt)",
+          "fitWidth": true
         },
         {
           "type": "text",
@@ -135,12 +136,13 @@
             ["40pt", "対工期進捗率98%～103%", "ほぼ期待通り"],
             ["0pt", "対工期進捗率97%以下", "納期遅延"]
           ],
-          "accentFirst": false
+          "accentFirst": false,
+          "aligns": ["right", "left", "left"]
         },
         {
           "type": "calcBox",
           "title": "算出例",
-          "html": "A-Prj 15h 100% → 対象外　B-Prj 100h 100% → 40pt　C-Prj 150h 97% → 0pt　D-Prj 200h 105% → 60pt<br>（40 + 0 + 60）/ 3Prj ＝ <b class=\"text-gold-dark\">33.33pt</b>（対象Prjの平均値）"
+          "fitWidth": true
         },
         {
           "type": "image",
@@ -160,12 +162,17 @@
         {
           "type": "calcBox",
           "title": "算出式",
-          "html": "生産性 ＝ 収支対応工番（投資案件含む） ÷ 期間内の総労働時間 ✖ 100"
+          "fitWidth": true
+        },
+        {
+          "type": "image",
+          "src": "/img/rule-productivity-calc.png",
+          "caption": "生産性（量）の算出式イメージ"
         },
         {
           "type": "calcBox",
           "title": "算出例",
-          "html": "A氏の3カ月の総労働時間 480h（A-Prj 15h / B-Prj 100h / C-Prj 150h / D-Prj 200h / 教育 15h）<br>収益対応 465h ÷ 480h ✖ 100 ＝ <b class=\"text-gold-dark\">96.87%（pt）</b>"
+          "fitWidth": true
         },
         {
           "type": "image",
@@ -199,12 +206,13 @@
             ["5pt", "500千円〜1,000千円未満"],
             ["0pt", "〜500千円未満"]
           ],
-          "accentFirst": false
+          "accentFirst": false,
+          "aligns": ["right", "right"]
         },
         {
           "type": "calcBox",
           "title": "算出例",
-          "html": "A-Prj 15h（20h未満のため対象外）　B-Prj 400千円　C-Prj 4,600千円　D-Prj 12,000千円 <br>合算 400 + 4,600 + 7,500 ＝ 12,500 → <b class=\"text-gold-dark\">50pt</b> とする"
+          "fitWidth": true
         },
         {
           "type": "image",
@@ -258,7 +266,8 @@
         {
           "type": "calcBox",
           "title": "",
-          "html": "品質評価(33.33pt) ＋ 生産性評価(96.87pt) ＋ 収益力評価(50pt) ＋ 上長加減点(±0pt)<br>　⇒ 評価ポイント <b class=\"text-gold-dark text-base\">180.20pt</b>"
+          "html": "品質評価(33.33pt) ＋ 生産性評価(96.87pt) ＋ 収益力評価(50pt) ＋ 上長加減点(±0pt)<br>　⇒ 評価ポイント <b class=\"text-gold-dark text-base\">180.20pt</b>",
+          "fitWidth": true
         }
       ]
     },
@@ -275,7 +284,8 @@
             ["10/1〜12/31", "2月", "2月度"],
             ["1/1〜3/31", "5月", "5月度"]
           ],
-          "accentFirst": false
+          "accentFirst": false,
+          "aligns": ["left", "right", "right"]
         }
       ]
     }

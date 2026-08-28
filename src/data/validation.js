@@ -163,49 +163,6 @@ function validateIncentiveData(records, options = {}) {
  * @param {{label?:string}} [options] label: エラー文に出すファイル名
  * @returns {{ok:boolean, errors:string[], warnings:string[]}}
  */
-function validateMasterLayout(rows, options = {}) {
-  const errors = [];
-  const warnings = [];
-  const label = options.label || '基準pt.csv';
-
-  if (!Array.isArray(rows) || rows.length === 0) {
-    return { ok: false, errors: [`${label}にデータがありません。`], warnings };
-  }
-
-  // 全セルを正規化して集合化し、必須トークンの有無を判定
-  const cells = new Set();
-  for (const row of rows) {
-    if (!Array.isArray(row)) continue;
-    for (const cell of row) {
-      const n = normalizeHeader(cell);
-      if (n) cells.add(n);
-    }
-  }
-  const missing = REQUIRED_MASTER_TOKENS.filter((t) => !cells.has(normalizeHeader(t)));
-  for (const t of missing) {
-    errors.push(`${label}に必須の項目『${t}』が見つかりません。`);
-  }
-
-  // 部署マスタ行が最低1件あるか（部署ＣＤ見出しの後段に GBxx/HCxx/KBxx 形式が出るか）
-  const hasDeptRow = rows.some((row) =>
-    Array.isArray(row) && row.some((c) => /^[A-Za-z]{2}\d{2}$/.test(normalizeHeader(c)))
-  );
-  if (!hasDeptRow) {
-    warnings.push('部署マスタの明細行（例: GB20, KB30）が見つかりませんでした。');
-  }
-
-  // 賞判定マスタ行が最低1件あるか（賞キー: top/gold/silver/bronze/expect/none が出るか）
-  const AWARD_KEY_RE = /^(top|gold|silver|bronze|expect|none)$/i;
-  const hasAwardRow = rows.some((row) =>
-    Array.isArray(row) && row.some((c) => AWARD_KEY_RE.test(normalizeHeader(c)))
-  );
-  if (!hasAwardRow) {
-    warnings.push('賞判定マスタの明細行（賞キー: top/gold/silver/bronze/expect/none）が見つかりませんでした。');
-  }
-
-  return { ok: errors.length === 0, errors, warnings };
-}
-
 /**
  * 集計.csv（縦積み二次元配列）のレイアウトチェック。
  * - 社員番号が入る列（インデックス3）に 6〜8桁の社員番号行が最低1件あるか
@@ -298,12 +255,12 @@ function recordsFromMatrix(matrix) {
 
 module.exports = {
   validateIncentiveData,
-  validateMasterLayout,
   validateShuukeiLayout,
   validateAllExtractLayout,
   recordsFromMatrix,
   REQUIRED_EXTRACT_COLUMNS,
   NUMERIC_EXTRACT_COLUMNS,
-  REQUIRED_MASTER_TOKENS,
   REQUIRED_EXTRACT_ALL_COLUMNS,
+  // 注: validateMasterLayout 及び REQUIRED_MASTER_TOKENS は v3.0 で廃止（CSV版マスタ廃止）
+  // v4.0 で完全削除予定
 };

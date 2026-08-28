@@ -1,0 +1,62 @@
+{
+  "version": "1.0",
+  "section_name": "規模（収益金額）",
+  "items": [
+    {
+      "id": "scale_tier_0",
+      "label": "20,000,000円以上",
+      "lowerBound": 20000000,
+      "point": 70,
+      "description": "20,000,000円以上"
+    },
+    {
+      "id": "scale_tier_1",
+      "label": "10,000,000円以上",
+      "lowerBound": 10000000,
+      "point": 50,
+      "description": "10,000,000円以上"
+    },
+    {
+      "id": "scale_tier_2",
+      "label": "5,000,000円以上",
+      "lowerBound": 5000000,
+      "point": 40,
+      "description": "5,000,000円以上"
+    },
+    {
+      "id": "scale_tier_3",
+      "label": "3,000,000円以上",
+      "lowerBound": 3000000,
+      "point": 30,
+      "description": "3,000,000円以上"
+    },
+    {
+      "id": "scale_tier_4",
+      "label": "2,000,000円以上",
+      "lowerBound": 2000000,
+      "point": 20,
+      "description": "2,000,000円以上"
+    },
+    {
+      "id": "scale_tier_5",
+      "label": "1,000,000円以上",
+      "lowerBound": 1000000,
+      "point": 10,
+      "description": "1,000,000円以上"
+    },
+    {
+      "id": "scale_tier_6",
+      "label": "500,000円以上",
+      "lowerBound": 500000,
+      "point": 5,
+      "description": "500,000円以上"
+    },
+    {
+      "id": "scale_tier_7",
+      "label": "500,000円未満",
+      "lowerBound": null,
+      "point": 0,
+      "description": "500,000円未満"
+    }
+  ]
+}

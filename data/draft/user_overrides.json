@@ -1,0 +1,17 @@
+{
+  "employees": {
+    "00056437": {
+      "isTarget": true,
+      "johoKaten": 0
+    },
+    "00056887": {
+      "isTarget": false,
+      "johoKaten": 0
+    },
+    "00052852": {
+      "isTarget": false,
+      "johoKaten": 0
+    }
+  },
+  "works": {}
+}

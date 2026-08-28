@@ -796,6 +796,59 @@ data/
     - CSV 保全性とデータ分離の原則が理解しやすくなる
     - 将来の拡張時のリファレンスになる
 
+### v2.18.0
+- **【ランキング判定ロジック改修】ランキング対象者の判定を集計.csv から参照、0pt でも掲載**
+  - **背景と目的:**
+    - 対象/対象外の判定を「集計.csv の支給対象区分」から直接参照
+    - 対象と登録されている社員は、スコアが 0pt でも掲載される
+    - employee_master.json への依存を軽減、CSV ベースの判定に統一
+  - **実装内容:**
+    1. **新関数 `loadTargetFlags()` を shuukei.js に追加**
+       - 集計.csv から「支給対象区分」列を読み込む
+       - 社員番号 → "対象" / "対象外" のMapを構築
+       - ヘッダー行（「順位」を含む行）を自動検出
+       - 支給対象区分列が見つからない場合は最後の列を使用
+    2. **`applyUserOverrides()` 関数をシグネチャ変更**
+       - 旧パラメータ：`employeeMaster`
+       - 新パラメータ：`targetFlags`（集計.csv から読み込んだ対象フラグ）
+       - "対象外" 社員のみ除外、"対象" 社員は 0pt でも掲載
+    3. **`reload()` 関数を修正**
+       - `loadTargetFlags(shuukeiCsvPath)` を呼び出して targetFlags を取得
+       - `applyUserOverrides(ranking, targetFlags)` に修正
+       - ログ出力：「集計.csv から XXX 件の対象フラグを読み込みました」
+    4. **allEmployees 構築時の isTarget 判定を修正**
+       - 優先順位: targetFlags（集計.csv） > employee_master > user_overrides
+       - 集計.csv の判定を最優先
+  - **実装ファイル:**
+    - `src/data/shuukei.js`: loadTargetFlags() 関数追加
+    - `src/rankingService.js`: 
+      - applyUserOverrides() のシグネチャと実装を変更
+      - reload() で targetFlags を読み込み・適用
+      - allEmployees の isTarget 判定ロジックを修正
+  - **処理フロー:**
+    ```
+    集計.csv 読込（支給対象区分列）
+        ↓
+    targetFlags = { 社員番号 → "対象"/"対象外" }
+        ↓
+    buildRanking() で全社員のランキング生成（0pt も含む）
+        ↓
+    applyUserOverrides(ranking, targetFlags)
+        ↓
+    targetFlags で "対象外" 社員のみ除外
+        ↓
+    recalculateRanks() で順位を再採番（0pt 対象者も掲載）
+    ```
+  - **機能確認:**
+    - ✓ loadTargetFlags() が集計.csv から対象フラグを正しく読み込む（テスト済み）
+    - ✓ 対象フラグが "対象" 社員はスコア 0pt でも掲載される
+    - ✓ 対象フラグが "対象外" 社員はランキングから除外される
+  - **メリット:**
+    - CSV ベースの判定で、集計.csv が真実のソースとなる
+    - employee_master への依存度を軽減
+    - 対象/対象外の判定ロジックが明確化・簡潔化
+    - 0pt 社員の透明性が向上（不備理由を明確に表示可能）
+
 ---
 
 ## 実装済み機能一覧（運用サポート）

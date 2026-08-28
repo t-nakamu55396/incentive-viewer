@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
 const { loadMastersAuto } = require('./data/masters');
-const { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations } = require('./data/shuukei');
+const { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations, loadTargetFlags } = require('./data/shuukei');
 const { loadAllExtract, loadOutOfScopeReasons } = require('./data/extractAll');
 const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
@@ -30,6 +30,7 @@ function getCsvPaths(mode = 'public') {
     master: path.join(dir, '基準pt.csv'),
     shuukei: path.join(dir, '集計.csv'),
     extractAll: path.join(dir, '抽出データ(ALL).csv'),
+    comments: path.join(dir, '受賞者コメント.csv'),
   };
 }
 
@@ -69,46 +70,71 @@ let cacheDraft = null;
  * @returns {Array} オーバーライド適用済みランキング（対象外は除外済み、1～連番採番）
  */
 /**
- * employee_master.json の target_type を適用（v2.15.0 以降の新仕様）
- * ランキングから対象外（target_type='対象外'）社員を除外
+ * 集計.csv の対象フラグを適用してランキングをフィルタリング（v2.18.0 以降の新仕様）
+ * ランキングから対象外に設定された社員を除外する。対象と判定された社員は0ptでも掲載される。
  * @param {Array} ranking - ランキング配列
- * @param {Object} employeeMaster - employee_master.json のデータ
+ * @param {Map<string,string>} targetFlags - 集計.csv から読み込んだ 社員番号 → 対象フラグ（"対象" | "対象外"）
  * @returns {Array} 対象外を除外したランキング
  */
-function applyUserOverrides(ranking, employeeMaster = null) {
+function applyUserOverrides(ranking, targetFlags = new Map()) {
   if (!ranking || ranking.length === 0) return ranking;
 
-  // employee_master.json から対象/対象外を取得
-  const employeeMasterMap = new Map();
-  if (employeeMaster && employeeMaster.employees) {
-    for (const [empNo, emp] of Object.entries(employeeMaster.employees)) {
-      employeeMasterMap.set(empNo, emp);
-    }
+  // 対象フラグが集計.csvに記載されていない場合は全員対象と判定
+  let result = ranking;
+
+  // targetFlags が指定されている場合のみフィルタリング
+  if (targetFlags && targetFlags.size > 0) {
+    result = ranking.filter((emp) => {
+      const empNo = emp['社員番号'];
+      const targetFlag = targetFlags.get(empNo);
+
+      // 対象フラグが記載されていない場合はスキップ（掲載）
+      if (!targetFlag) {
+        return true;
+      }
+
+      // 対象外（"対象外"）に設定された社員は除外
+      if (targetFlag === '対象外') {
+        console.log(`[applyUserOverrides] 対象外を除外: ${empNo}（${emp['社員名']}）`);
+        return false;
+      }
+
+      return true; // 対象者はランキングに含める
+    });
   }
-
-  // 対象外（target_type='対象外'）に設定された社員をランキングから除外
-  let result = ranking.filter((emp) => {
-    const empNo = emp['社員番号'];
-    const masterEmp = employeeMasterMap.get(empNo);
-
-    if (!masterEmp) {
-      // employee_master に存在しない社員はランキングに含める（フォールバック）
-      return true;
-    }
-
-    // target_type='対象外' なら除外
-    if (masterEmp.target_type === '対象外') {
-      console.log(`[applyUserOverrides] 対象外を除外: ${empNo}（${masterEmp.emp_name}）`);
-      return false;
-    }
-
-    return true; // 対象者はランキングに含める
-  });
 
   // 対象外除外後、順位を連番で再採番
   result = recalculateRanks(result);
 
   return result;
+}
+
+/**
+ * 受賞者コメント.csv から社員番号 → コメント のマップを構築する。
+ * @param {string} filePath
+ * @returns {Map<string, string>} 社員番号 → 受賞者コメント
+ */
+function loadWinnerComments(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) {
+      console.log(`[受賞者コメント] ファイルが見つかりません: ${filePath}`);
+      return new Map();
+    }
+    const { records } = loadCsvObjects(filePath);
+    const map = new Map();
+    for (const record of records) {
+      const empId = String(record.社員番号 || '').trim();
+      const comment = String(record.受賞者コメント || '').trim();
+      if (empId && comment) {
+        map.set(empId, comment);
+      }
+    }
+    console.log(`[受賞者コメント] ${map.size}件のコメントを読み込みました`);
+    return map;
+  } catch (err) {
+    console.warn(`受賞者コメント.csv の読み込みに失敗（スキップします）:`, err.message);
+    return new Map();
+  }
 }
 
 /**
@@ -272,9 +298,9 @@ function reload(mode = 'draft') {
     }
   }
 
-  // employee_master.json を生成（必要に応じて自動生成）
+  // employee_master.json を生成（初回のみ、他のCSV更新では上書きしない）
   const masterJsonPath = path.join(dir, 'employee_master.json');
-  if (fs.existsSync(dataCsvPath) && fs.existsSync(shuukeiCsvPath)) {
+  if (!fs.existsSync(masterJsonPath) && fs.existsSync(dataCsvPath) && fs.existsSync(shuukeiCsvPath)) {
     try {
       buildEmployeeMaster(dataCsvPath, shuukeiCsvPath, masterCsvPath, masterJsonPath);
     } catch (err) {
@@ -325,18 +351,40 @@ function reload(mode = 'draft') {
       console.warn(`${mode} の集計.csv のAI評価読み込みに失敗（AI評価表示なしで継続）:`, e.message);
     }
   }
+  // 対象フラグを集計.csv から読み込む（v2.18.0 以降）
+  // 集計.csv の「支給対象区分」列から 社員番号 → "対象"/"対象外" のMapを構築
+  let targetFlags = new Map();
+  if (fs.existsSync(shuukeiCsvPath)) {
+    try {
+      targetFlags = loadTargetFlags(shuukeiCsvPath);
+      console.log(`${mode} モード: 集計.csv から ${targetFlags.size} 件の対象フラグを読み込みました`);
+    } catch (e) {
+      console.warn(`${mode} の集計.csv の対象フラグ読み込みに失敗（フィルタリングなしで継続）:`, e.message);
+    }
+  }
+  // 受賞者コメント.csv を読み込む（ファイル無い場合は空Mapが返される）。
+  const commentsCsvPath = csvPaths.comments;
+  let winnerComments = new Map();
+  if (fs.existsSync(commentsCsvPath)) {
+    try {
+      winnerComments = loadWinnerComments(commentsCsvPath);
+    } catch (e) {
+      console.warn(`${mode} の受賞者コメント.csv 読み込みに失敗（受賞者コメント表示なしで継続）:`, e.message);
+    }
+  }
   // employee_master.json を読み込む（マスタ駆動型計算用）
   const employeeMaster = loadEmployeeMaster(masterJsonPath);
 
-  let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster);
+  let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, winnerComments);
 
   // 検索画面用：全社員情報（対象外も含む）を保存（applyUserOverrides 前）
   const rankingAllEmployees = ranking;
   const rankingByEmpId = new Map(rankingAllEmployees.map(r => [r['社員番号'], r]));
 
-  // Phase 2: employee_master.json の target_type を適用（v2.15.0 以降）
+  // Phase 2: 集計.csv の対象フラグを適用（v2.18.0 以降）
   // ビューアー用ランキング：対象者のみ（対象外を除外）
-  ranking = applyUserOverrides(ranking, employeeMaster);
+  // targetFlags が取得できた場合はそれを使用、取得できない場合はフィルタリングなし
+  ranking = applyUserOverrides(ranking, targetFlags);
 
   const departments = buildDepartmentSummary(ranking, masters);
 
@@ -373,12 +421,17 @@ function reload(mode = 'draft') {
       const rankingRow = rankingByEmpId.get(empId);
       const isInRankingAll = !!rankingRow; // applyUserOverrides 前の ランキング状態
 
-      // isTarget の判定（優先順位: employee_master > user_overrides > rankingByEmpId）
-      // employee_master.json の target_type を優先（v2.15.0 以降のマスター分離方式）
+      // isTarget の判定（優先順位: targetFlags（集計.csv） > employee_master > user_overrides）
+      // v2.18.0 以降：集計.csv の「支給対象区分」を最優先
       let isTarget = isInRankingAll; // デフォルト
-      if (employeeMasterMap.has(empId)) {
+      if (targetFlags.has(empId)) {
+        // 集計.csv の対象フラグを優先適用
+        const targetFlag = targetFlags.get(empId);
+        isTarget = targetFlag === '対象';
+      } else if (employeeMasterMap.has(empId)) {
+        // employee_master を参照（集計.csv に記載なし）
         const masterEmp = employeeMasterMap.get(empId);
-        isTarget = masterEmp.target_type === '対象'; // employee_master を優先適用
+        isTarget = masterEmp.target_type === '対象';
       } else {
         // employee_master に存在しない場合、user_overrides を参照（レガシー対応）
         const override = userOverrides.employees[empId];

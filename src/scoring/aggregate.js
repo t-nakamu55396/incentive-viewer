@@ -114,7 +114,7 @@ function round2(n) {
  * @param {Object} [employeeMaster] employee_master.json（{employees: {emp_no: {target_type, ...}}}）
  * @returns {Array<Object>} 合計降順・順位付きのランキング
  */
-function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map(), employeeMaster = null) {
+function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map(), employeeMaster = null, winnerComments = new Map()) {
   const byEmployee = new Map();
 
   for (const rec of records) {
@@ -263,6 +263,7 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       不備理由: 不備 ? (reasons.get(emp.社員番号) || '') : '',
       対象外案件,
       aiEvaluation: aiRatings.get(emp.社員番号) || '',
+      受賞者コメント: winnerComments.get(emp.社員番号) || '',
       details: emp.details,
     });
   }

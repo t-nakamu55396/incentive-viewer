@@ -165,4 +165,63 @@ function loadAiEvaluations(filePath) {
   }
 }
 
-module.exports = { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations, isEmployeeId, COL_EMP_ID, COL_REASON };
+/**
+ * 集計.csv から 社員番号 → 対象フラグ のMapを構築する。
+ * 集計.csv の最後の列「支給対象区分」から「対象」「対象外」を判定する。
+ * v2.18.0 以降の新仕様：対象フラグを集計.csv から直接参照する。
+ * @param {string} filePath
+ * @returns {Map<string,string>} 社員番号 → 対象フラグ（"対象" | "対象外"）
+ */
+function loadTargetFlags(filePath) {
+  try {
+    const rows = loadCsvRows(filePath);
+    const map = new Map();
+    let headerRowIdx = -1;
+    let targetFlagColIdx = -1;
+
+    // ヘッダー行を検出（「順位」を含む行）
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (!Array.isArray(row)) continue;
+      if (row.some((c) => String(c == null ? '' : c).trim() === '順位')) {
+        headerRowIdx = i;
+        // 支給対象区分列のインデックスを検出（最後の列または「支給対象区分」という名称の列）
+        for (let j = 0; j < row.length; j++) {
+          const cellText = String(row[j] == null ? '' : row[j]).trim();
+          if (cellText === '支給対象区分') {
+            targetFlagColIdx = j;
+            break;
+          }
+        }
+        // 支給対象区分列が見つからない場合は最後の列を使用
+        if (targetFlagColIdx < 0 && row.length > 0) {
+          targetFlagColIdx = row.length - 1;
+        }
+        break;
+      }
+    }
+
+    // ヘッダー行が見つからない場合は空Mapを返す
+    if (headerRowIdx < 0 || targetFlagColIdx < 0) {
+      return new Map();
+    }
+
+    // ヘッダー行の次行以降を処理
+    const empIdColIdx = 3; // 社員番号は4列目（0-indexed で3）
+    for (let i = headerRowIdx + 1; i < rows.length; i++) {
+      const row = rows[i];
+      if (!Array.isArray(row)) continue;
+      const empId = String(row[empIdColIdx] == null ? '' : row[empIdColIdx]).trim();
+      if (!isEmployeeId(empId)) continue;
+      const targetFlag = String(row[targetFlagColIdx] == null ? '' : row[targetFlagColIdx]).trim();
+      map.set(empId, targetFlag);
+    }
+
+    return map;
+  } catch (e) {
+    console.warn(`loadTargetFlags エラー:`, e.message);
+    return new Map();
+  }
+}
+
+module.exports = { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations, loadTargetFlags, isEmployeeId, COL_EMP_ID, COL_REASON };

@@ -37,11 +37,11 @@ app.use(express.json({ limit: '25mb' }));
 // 静的ファイル配信 (public ディレクトリ)
 app.use(express.static(path.join(__dirname, 'public')));
 
+// 管理者API ルーターに認証ミドルウェアを適用（API ルーターの前に配置）
+app.use('/api/admin', requireAdminAuth);
+
 // インセンティブ ランキング API
 app.use('/api', apiRouter);
-
-// 管理者API ルーターに認証ミドルウェアを適用
-app.use('/api/admin', requireAdminAuth);
 
 // サンプルAPIエンドポイント
 app.get('/api/hello', (req, res) => {

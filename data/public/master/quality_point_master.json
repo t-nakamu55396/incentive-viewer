@@ -1,0 +1,41 @@
+{
+  "version": "1.0",
+  "section_name": "品質（対工期進捗率）",
+  "items": [
+    {
+      "id": "quality_tier_0",
+      "label": "120.00%以上",
+      "lowerBound": 120,
+      "point": 100,
+      "description": "120.00%以上"
+    },
+    {
+      "id": "quality_tier_1",
+      "label": "110.00%〜119.99%",
+      "lowerBound": 110,
+      "point": 80,
+      "description": "110.00%〜119.99%"
+    },
+    {
+      "id": "quality_tier_2",
+      "label": "104.00%〜109.99%",
+      "lowerBound": 104,
+      "point": 60,
+      "description": "104.00%〜109.99%"
+    },
+    {
+      "id": "quality_tier_3",
+      "label": "98.00%〜103.99%",
+      "lowerBound": 98,
+      "point": 40,
+      "description": "98.00%〜103.99%"
+    },
+    {
+      "id": "quality_tier_4",
+      "label": "97.99%未満",
+      "lowerBound": null,
+      "point": 0,
+      "description": "97.99%未満"
+    }
+  ]
+}

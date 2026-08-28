@@ -1,0 +1,15 @@
+
+> incentive-viewer@1.0.0 start
+> node server.js
+
+サーバー起動: http://localhost:3000 (待ち受け: 0.0.0.0:3000)
+同一ネットワーク内の他端末からは http://<このPCのIP>:3000 でアクセスできます
+[2026-08-27T08:02:49.702Z] employee_master.json は最新です（変更なし）
+[マスタ読込] JSON版を使用: C:\Users\00055396\Desktop\ClaudeCode\incentive-viewer\data\public\master
+[2026-08-27T08:02:49.889Z] public モードのデータを再読み込みしました（対象者: 167名）
+[2026-08-27T08:02:49.889Z] サーバー起動: 本番公開データ（public）を初期化しました
+[2026-08-27T08:02:49.899Z] employee_master.json は最新です（変更なし）
+[マスタ読込] JSON版を使用: C:\Users\00055396\Desktop\ClaudeCode\incentive-viewer\data\draft\master
+[2026-08-27T08:02:50.022Z] 集計.csv を自動生成しました: C:\Users\00055396\Desktop\ClaudeCode\incentive-viewer\data\draft\集計.csv
+[2026-08-27T08:02:50.022Z] draft モードのデータを再読み込みしました（対象者: 167名）
+[2026-08-27T08:02:50.022Z] サーバー起動: 下書きデータ（draft）を初期化しました

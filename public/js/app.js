@@ -659,6 +659,54 @@ function renderCriteria(quality, scale) {
   panel.innerHTML = q + s;
 }
 
+// ===== 表彰台コメント表示（テーマカラー適用） =====
+function renderPodiumComment(row, position = 1) {
+  const comment = row.受賞者コメント || row.winner_comment || '';
+
+  const styleDefinitions = {
+    1: {
+      rankStyle: 'background: linear-gradient(135deg, rgba(254, 243, 199, 0.85), rgba(255, 251, 235, 0.5)); border: 1px solid rgba(245, 158, 11, 0.5); border-left: 4px solid #f59e0b;',
+      labelColor: '#78350f',
+    },
+    2: {
+      rankStyle: 'background: linear-gradient(135deg, rgba(241, 245, 249, 0.9), rgba(248, 250, 252, 0.6)); border: 1px solid rgba(148, 163, 184, 0.5); border-left: 4px solid #64748b;',
+      labelColor: '#334155',
+    },
+    3: {
+      rankStyle: 'background: linear-gradient(135deg, rgba(255, 237, 213, 0.85), rgba(255, 247, 237, 0.5)); border: 1px solid rgba(249, 115, 22, 0.5); border-left: 4px solid #d97706;',
+      labelColor: '#7c2d12',
+    },
+  };
+
+  const styles = styleDefinitions[position] || styleDefinitions[1];
+
+  if (!comment || comment.trim() === '') {
+    return `
+      <div class="mt-4 rounded-xl p-3.5 shadow-sm relative text-left" style="${styles.rankStyle}">
+        <div class="flex items-center gap-1.5 mb-1.5">
+          <span style="font-size: 0.85rem;">💬</span>
+          <span class="text-[11px] font-bold tracking-wider uppercase" style="color: ${styles.labelColor};">VOICE / 受賞者コメント</span>
+        </div>
+        <p class="text-sm sm:text-base text-slate-400 leading-relaxed">
+          (コメントは登録されていません)
+        </p>
+      </div>`;
+  }
+
+  const safeComment = escapeHtml(comment).replace(/\r\n|\n/g, '<br>');
+
+  return `
+    <div class="mt-4 rounded-xl p-3.5 shadow-sm relative text-left" style="${styles.rankStyle}">
+      <div class="flex items-center gap-1.5 mb-1.5">
+        <span style="font-size: 0.85rem;">💬</span>
+        <span class="text-[11px] font-bold tracking-wider uppercase" style="color: ${styles.labelColor};">VOICE / 受賞者コメント</span>
+      </div>
+      <p class="text-base sm:text-lg text-slate-800 leading-relaxed whitespace-pre-line">
+        ${safeComment}
+      </p>
+    </div>`;
+}
+
 // ===== 表彰台 =====
 function renderPodium(top3) {
   const podium = document.getElementById('podium');
@@ -669,12 +717,12 @@ function renderPodium(top3) {
     const m = MEDALS[row.順位] || MEDALS[idx + 1];
     const isFirst = row.順位 === 1;
     const card = document.createElement('article');
-    // 1位は一回り大きく・中央で主役に（拡大は下端基準で、底辺を揃える）
+    // 1位は一回り大きく・中央で主役に
     card.className =
-      `glass-card relative origin-bottom overflow-hidden text-center animate-fade-in-up ${m.glow} ` +
+      `glass-card relative overflow-hidden text-center ${m.glow} ` +
       (isFirst
-        ? 'z-10 p-8 shadow-2xl shadow-gold/40 ring-2 ring-gold/60 sm:scale-110'
-        : 'p-6 opacity-95');
+        ? 'z-10 p-8 shadow-2xl shadow-gold/40 ring-2 ring-gold/60 scale-110'
+        : 'p-6 opacity-95 animate-fade-in-up');
     card.style.animationDelay = `${idx * 0.12}s`;
 
     const circle = isFirst ? 'h-16 w-16 text-2xl' : 'h-14 w-14 text-xl';
@@ -700,7 +748,9 @@ function renderPodium(top3) {
         ${miniStat('品質', row.品質)}
         ${miniStat('生産性', row.生産性)}
         ${miniStat('収益力', row.収益力)}
-      </div>`;
+      </div>
+      ${renderPodiumComment(row, row.順位)}
+    `; 
 
     // ツールチップを各指標に紐付け
     const tips = buildTips(row);
@@ -1836,17 +1886,13 @@ async function performSearch() {
     // 検索用：全社員データを使用（対象・対象外問わず）
     allEmployeesData = data.allEmployees || data.ranking || [];
 
-    // user_overrides.json も取得（ない場合は空オブジェクト）
-    try {
-      const overridesRes = await adminFetch('/api/admin/user-overrides');
-      if (overridesRes.ok) {
-        const overridesData = await overridesRes.json();
-        employeeOverrides = (overridesData && overridesData.employees) || {};
-      }
-    } catch (err) {
-      console.warn('user_overrides.json の取得に失敗（ファイルが存在しない可能性）:', err);
-      employeeOverrides = {};
-    }
+    // DEBUG: 00056887 のデータを確認
+    const emp00056887 = allEmployeesData.find(e => e['社員番号'] === '00056887');
+    console.log('[PERFORM-SEARCH] 取得したデータ: 00056887 不備フラグ:', emp00056887?.['不備']);
+
+    // v2.15.0 以降: user_overrides.json は使用しない（employee_master.json が唯一の真実の源）
+    employeeOverrides = {};
+    console.log('[PERFORM-SEARCH] v2.15.0 以降：employee_master.json のみを使用します');
   } catch (err) {
     console.error('下書きデータの取得に失敗:', err);
     resultsBody.innerHTML = '<tr><td colspan="7" class="px-4 py-4 text-center text-red-600">データ取得に失敗しました</td></tr>';
@@ -1856,6 +1902,7 @@ async function performSearch() {
 
   // フィルタリング
   let filtered = allEmployeesData;
+  console.log('[PERFORM-SEARCH] フィルタリング前の件数:', filtered.length);
 
   if (deptCd) {
     filtered = filtered.filter((emp) => emp['部署CD']?.toLowerCase().includes(deptCd.toLowerCase()));
@@ -1887,6 +1934,11 @@ async function performSearch() {
         const invalidReason = emp['不備理由'] || '';
         const hasModification = emp.hasModification ? '✏️' : '';
 
+        // デバッグ: 00056887 の場合にログ出力（描画前）
+        if (empId === '00056887') {
+          console.log('[SEARCH-DEBUG-BEFORE] 00056887 emp オブジェクト:', emp);
+        }
+
         // オーバーライド状態を確認（マスター分離方式）
         // 1. employeeOverrides（user_overrides.json）に明示的な設定がある → それを使用
         // 2. なければ、allEmployeesData の不備フラグを使用
@@ -1894,6 +1946,17 @@ async function performSearch() {
         let isTarget = !emp['不備']; // デフォルト：不備フラグから判定
         if (employeeOverrides && employeeOverrides[empId]) {
           isTarget = employeeOverrides[empId].isTarget !== false; // user_overrides が優先
+        }
+
+        // デバッグ: 00056887 の場合にログ出力
+        if (empId === '00056887') {
+          console.log('[SEARCH-DEBUG] 00056887:', {
+            isTarget,
+            不備: emp['不備'],
+            employeeOverridesId: employeeOverrides[empId],
+            allEmployeeOverrides: JSON.stringify(employeeOverrides),
+            計算式: `!${emp['不備']} = ${!emp['不備']}`
+          });
         }
 
         return `
@@ -1908,7 +1971,7 @@ async function performSearch() {
                   ? 'bg-green-50 text-green-700 border border-green-200'
                   : 'bg-red-50 text-red-700 border border-red-200'
               }">
-                ${isTarget ? '対象' : `対象外 (${escapeHtml(invalidReason || '不備')})`}
+                ${isTarget ? '対象' : '対象外'}
               </span>
             </td>
             <td class="px-4 py-3 text-center text-sm">${hasModification}</td>
@@ -1948,13 +2011,23 @@ async function saveEmployeeOverrides() {
 
   // 対象/対象外を判定
   const isTarget = targetYes ? targetYes.checked : false;
+  const targetType = isTarget ? '対象' : '対象外';
+
+  // 対象外理由を取得
+  const reasonEl = document.getElementById('modal-reason');
+  const outOfScopeReason = reasonEl ? reasonEl.value.trim() : '';
 
   // 上長加点を取得
-  const johoKaten = managerBonus ? parseFloat(managerBonus.value || 0) : 0;
+  const jochoKaten = managerBonus ? parseFloat(managerBonus.value || 0) : 0;
 
   // バリデーション
-  if (isNaN(johoKaten) || johoKaten < -30 || johoKaten > 30) {
+  if (isNaN(jochoKaten) || jochoKaten < -30 || jochoKaten > 30) {
     alert('上長加点は -30 ～ +30 の範囲で入力してください');
+    return;
+  }
+
+  if (!isTarget && !outOfScopeReason) {
+    alert('対象外を選択した場合、対象外理由を入力してください');
     return;
   }
 
@@ -1962,37 +2035,94 @@ async function saveEmployeeOverrides() {
   if (saveBtn) saveBtn.disabled = true;
 
   try {
-    // サーバーへ保存
-    const res = await adminFetch('/api/admin/save-employee-overrides', {
+    console.log('[SAVE-DEBUG] saveEditModal() 開始:', { employeeId, targetType, jochoKaten });
+
+    // Phase 3 改修: employee_master.json 駆動型 API に変更
+    // POST /api/admin/employee-master/update を呼び出し
+    console.log('[SAVE-DEBUG] API 呼び出し開始...');
+    const res = await adminFetch('/api/admin/employee-master/update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        employeeId,
-        isTarget,
-        johoKaten,
+        empNo: employeeId,
+        targetType: targetType,
+        outOfScopeReason: outOfScopeReason,
+        jochoKaten: jochoKaten,
       }),
     });
 
+    console.log('[SAVE-DEBUG] API レスポンス受信:', res.status);
     const data = await res.json();
+    console.log('[SAVE-DEBUG] API データ:', data);
 
     if (!res.ok || !data.ok) {
+      console.error('[SAVE-DEBUG] API エラー:', data.error);
       alert(`保存に失敗しました: ${data.error || '不明なエラー'}`);
       return;
     }
 
     // 成功メッセージ
-    alert(`💾 社員 ${employeeId} の情報を保存しました`);
+    console.log('[SAVE-DEBUG] 保存成功');
+    alert(`💾 社員 ${employeeId} の情報を保存しました\n（employee_master.json に反映）`);
 
     // モーダルを閉じる
     closeEditModal();
+    console.log('[SAVE-DEBUG] モーダルを閉じました');
 
-    // 検索結果・ランキングを自動リロード
-    await refreshDraftData();
+    // ランキング・部署集計・検索結果を全て再描画（API側で既に再集計済み）
+    try {
+      console.log('[SAVE-DEBUG] 再描画処理を開始...');
+      const updatedRes = await adminFetch('/api/admin/draft-data');
+      console.log('[SAVE-DEBUG] draft-data 取得:', updatedRes.status);
+
+      if (updatedRes.ok) {
+        const updatedData = await updatedRes.json();
+        console.log('[SAVE-DEBUG] 対象者数:', updatedData.allEmployees?.length);
+
+        // allEmployeesData を更新
+        allEmployeesData = updatedData.allEmployees || [];
+
+        // UI を全て再描画（現在のタブを取得して復帰）
+        const currentTab = document.querySelector('.index-tab.index-tab-active');
+        const currentTabName = currentTab ? currentTab.dataset.view : 'ranking';
+        console.log('[SAVE-DEBUG] 現在のタブ:', currentTabName);
+        console.log('[SAVE-DEBUG] render() 呼び出し...');
+
+        render(updatedData);
+        console.log('[SAVE-DEBUG] render() 完了');
+
+        // 元のタブに戻す
+        console.log('[SAVE-DEBUG] switchView() 呼び出し:', currentTabName);
+        switchView(currentTabName);
+        console.log('[SAVE-DEBUG] switchView() 完了');
+
+        // 管理タブであれば、検索結果を再表示
+        if (currentTabName === 'admin') {
+          console.log('[SAVE-DEBUG] 管理タブ内で検索結果を再表示...');
+          const currentSearch = {
+            deptCd: document.getElementById('search-dept-cd')?.value || '',
+            empId: document.getElementById('search-emp-id')?.value || '',
+            empName: document.getElementById('search-emp-name')?.value || '',
+          };
+          if (currentSearch.deptCd || currentSearch.empId || currentSearch.empName) {
+            console.log('[SAVE-DEBUG] performSearch() を実行');
+            await performSearch();
+          }
+        }
+        console.log('[SAVE-DEBUG] 再描画処理終了');
+      } else {
+        console.error('[SAVE-DEBUG] draft-data 取得失敗:', updatedRes.status);
+      }
+    } catch (err) {
+      console.error('[SAVE-DEBUG] 再描画エラー:', err);
+    }
   } catch (err) {
+    console.error('[SAVE-DEBUG] 外側のエラー:', err);
     alert(`保存に失敗しました: ${err.message}`);
     console.error('保存エラー:', err);
   } finally {
     if (saveBtn) saveBtn.disabled = false;
+    console.log('[SAVE-DEBUG] saveEditModal() 終了');
   }
 }
 
@@ -2025,14 +2155,10 @@ function openEditModal(employeeId) {
   const managerBonus = document.getElementById('modal-manager-bonus');
 
   if (targetYes && targetNo) {
-    // デフォルト：ランキング配列に含まれている = 対象
-    let isTarget = true;
-
-    // user_overrides.json に設定がある場合はそれを使用
-    if (employeeOverrides && employeeOverrides[emp['社員番号']]) {
-      const override = employeeOverrides[emp['社員番号']];
-      isTarget = override.isTarget !== false;
-    }
+    // Phase 3 改修：employee_master.json の不備フラグを参照
+    // allEmployeesData の 不備 フラグ: false = 対象、true = 対象外
+    const isNotTarget = emp['不備'] === true; // true = 対象外
+    const isTarget = !isNotTarget;
 
     if (isTarget) {
       targetYes.checked = true;
@@ -2043,6 +2169,23 @@ function openEditModal(employeeId) {
 
   if (managerBonus) {
     managerBonus.value = emp['上長加点'] || 0;
+  }
+
+  // 対象外理由を設定（Phase 3 改修）
+  const reasonEl = document.getElementById('modal-reason');
+  if (reasonEl) {
+    // 対象外社員の場合、不備理由を設定
+    if (emp['不備']) {
+      reasonEl.value = emp['不備理由'] || '';
+      console.log(`[DEBUG] 対象外理由をセット: ${emp['社員番号']} -> ${emp['不備理由']}`);
+      reasonEl.disabled = false; // 編集可能
+    } else {
+      reasonEl.value = '';
+      console.log(`[DEBUG] 対象者です: ${emp['社員番号']}`);
+      reasonEl.disabled = false; // 対象者から対象外へ変更可能
+    }
+  } else {
+    console.error('[ERROR] modal-reason フィールドが見つかりません');
   }
 
   // 工番明細を設定（仮データ）
@@ -2101,30 +2244,296 @@ function initEditModal() {
   }
 }
 
+/**
+ * マスタ管理パネルを描画する
+ */
+async function renderMastersPanel() {
+  const container = document.getElementById('masters-container');
+  if (!container) return;
+
+  try {
+    // マスタデータをAPIから取得
+    const res = await adminFetch('/api/admin/masters');
+    if (!res.ok) {
+      throw new Error(`マスタ取得エラー: ${res.status}`);
+    }
+
+    const masters = await res.json();
+
+    // タブメニュー HTML を生成
+    const tabsHtml = `
+      <div class="mb-6 border-b border-slate-200">
+        <div class="flex gap-1 flex-wrap">
+          <button class="master-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700" data-type="quality">
+            📊 品質マスタ
+          </button>
+          <button class="master-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700" data-type="scale">
+            💰 規模マスタ
+          </button>
+          <button class="master-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700" data-type="department">
+            🏢 部署マスタ
+          </button>
+          <button class="master-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700" data-type="award">
+            🏆 賞判定マスタ
+          </button>
+        </div>
+      </div>
+      <div id="master-tables-container"></div>
+    `;
+
+    container.innerHTML = tabsHtml;
+
+    // タブクリックハンドラー
+    const masterTabs = container.querySelectorAll('.master-tab');
+    masterTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const type = tab.dataset.type;
+        showMasterTable(type, masters);
+      });
+    });
+
+    // 初期表示: 品質マスタ
+    masterTabs[0].classList.add('text-slate-700', 'border-blue-500');
+    showMasterTable('quality', masters);
+  } catch (err) {
+    container.innerHTML = `<div class="text-red-600 text-sm">❌ マスタ読み込みエラー: ${err.message}</div>`;
+    console.error('renderMastersPanel:', err);
+  }
+}
+
+/**
+ * 指定されたマスタテーブルを表示
+ */
+function showMasterTable(type, masters) {
+  const container = document.getElementById('masters-container');
+  const tabsContainer = container.querySelector('.master-tab').parentElement;
+  const tabsDiv = tabsContainer.parentElement;
+  const tablesContainer = container.querySelector('#master-tables-container');
+
+  // タブの活性状態を更新
+  container.querySelectorAll('.master-tab').forEach(tab => {
+    tab.classList.remove('text-slate-700', 'border-blue-500');
+    tab.classList.add('text-slate-500', 'border-transparent');
+  });
+  container.querySelector(`.master-tab[data-type="${type}"]`).classList.add('text-slate-700', 'border-blue-500');
+
+  // テーブルを描画
+  let tableHtml = '';
+  const data = masters[type];
+  const items = data?.items || [];
+
+  if (type === 'quality') {
+    tableHtml = `
+      <section class="glass-card p-6">
+        <h3 class="text-base font-bold text-slate-900 mb-4">品質ポイントマスタ</h3>
+        <p class="text-xs text-slate-500 mb-4">対工期進捗率に応じたポイント設定</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="bg-blue-50">
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">進捗率範囲</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">下限値</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700">ポイント</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map((q, i) => `
+                <tr class="hover:bg-blue-50/50">
+                  <td class="border border-slate-300 px-3 py-2">${q.label}</td>
+                  <td class="border border-slate-300 px-3 py-2 text-center">${q.lowerBound === null ? '－' : q.lowerBound}</td>
+                  <td class="border border-slate-300 px-3 py-2 text-center font-semibold"><input type="number" class="w-16 px-2 py-1 border rounded text-center" value="${q.point}" data-item-id="${q.id}" data-field="point" /></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <button onclick="saveMasterData('quality')" class="mt-4 px-4 py-2 bg-blue-500 text-white rounded font-semibold hover:bg-blue-600">保存</button>
+      </section>
+    `;
+  } else if (type === 'scale') {
+    tableHtml = `
+      <section class="glass-card p-6">
+        <h3 class="text-base font-bold text-slate-900 mb-4">規模ポイントマスタ</h3>
+        <p class="text-xs text-slate-500 mb-4">収益金額に応じたポイント設定</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="bg-amber-50">
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">金額範囲</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">下限値</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700">ポイント</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map((s, i) => `
+                <tr class="hover:bg-amber-50/50">
+                  <td class="border border-slate-300 px-3 py-2">${s.label}</td>
+                  <td class="border border-slate-300 px-3 py-2 text-center">${s.lowerBound === null ? '－' : s.lowerBound.toLocaleString('ja-JP')}</td>
+                  <td class="border border-slate-300 px-3 py-2 text-center font-semibold"><input type="number" class="w-16 px-2 py-1 border rounded text-center" value="${s.point}" data-item-id="${s.id}" data-field="point" /></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <button onclick="saveMasterData('scale')" class="mt-4 px-4 py-2 bg-amber-500 text-white rounded font-semibold hover:bg-amber-600">保存</button>
+      </section>
+    `;
+  } else if (type === 'department') {
+    tableHtml = `
+      <section class="glass-card p-6">
+        <h3 class="text-base font-bold text-slate-900 mb-4">部署マスタ</h3>
+        <p class="text-xs text-slate-500 mb-4">部署コードと部署名の対応関係</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="bg-emerald-50">
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">部署CD</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">部署名</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700">表示順</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map((d, i) => `
+                <tr class="hover:bg-emerald-50/50">
+                  <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${d.deptCd}" data-item-id="${d.id}" data-field="deptCd" /></td>
+                  <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${d.deptName}" data-item-id="${d.id}" data-field="deptName" /></td>
+                  <td class="border border-slate-300 px-3 py-2 text-center"><input type="number" class="w-16 px-2 py-1 border rounded text-center" value="${d.displayOrder || 0}" data-item-id="${d.id}" data-field="displayOrder" /></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <button onclick="saveMasterData('department')" class="mt-4 px-4 py-2 bg-emerald-500 text-white rounded font-semibold hover:bg-emerald-600">保存</button>
+      </section>
+    `;
+  } else if (type === 'award') {
+    tableHtml = `
+      <section class="glass-card p-6">
+        <h3 class="text-base font-bold text-slate-900 mb-4">賞判定マスタ</h3>
+        <p class="text-xs text-slate-500 mb-4">順位に応じた賞判定設定</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="bg-purple-50">
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">順位上限</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">賞名</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">賞キー</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map((a, i) => `
+                <tr class="hover:bg-purple-50/50">
+                  <td class="border border-slate-300 px-3 py-2 text-center">${a.maxRank === null ? '以上' : a.maxRank}位</td>
+                  <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${a.awardName}" data-item-id="${a.id}" data-field="awardName" /></td>
+                  <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${a.awardKey}" data-item-id="${a.id}" data-field="awardKey" disabled /></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <button onclick="saveMasterData('award')" class="mt-4 px-4 py-2 bg-purple-500 text-white rounded font-semibold hover:bg-purple-600">保存</button>
+      </section>
+    `;
+  }
+
+  tablesContainer.innerHTML = tableHtml;
+}
+
+/**
+ * マスタデータを保存
+ */
+async function saveMasterData(type) {
+  try {
+    const container = document.getElementById('masters-container');
+    const inputs = container.querySelectorAll(`input[data-item-id][data-field]`);
+
+    // テーブルから編集データを抽出
+    const itemsMap = new Map();
+    inputs.forEach(input => {
+      const itemId = input.dataset.itemId;
+      const field = input.dataset.field;
+      if (!itemsMap.has(itemId)) {
+        itemsMap.set(itemId, { id: itemId });
+      }
+      itemsMap.get(itemId)[field] = input.type === 'number' ? parseInt(input.value) || 0 : input.value;
+    });
+
+    const items = Array.from(itemsMap.values());
+
+    // APIに送信
+    const res = await adminFetch(`/api/admin/masters/${type}`, {
+      method: 'POST',
+      body: JSON.stringify({ items }),
+    });
+
+    if (!res.ok) {
+      const { errors } = await res.json();
+      alert(`保存エラー:\n${errors.join('\n')}`);
+      return;
+    }
+
+    const result = await res.json();
+    alert('✅ マスタを保存しました\n下書きランキングも再集計されました');
+
+    // パネルを再描画
+    await renderMastersPanel();
+  } catch (err) {
+    alert(`❌ 保存に失敗しました: ${err.message}`);
+    console.error('saveMasterData:', err);
+  }
+}
+
 /** 管理画面内のサブナビゲーション（タブ切り替え）を初期化 */
 function initAdminSubNav() {
+  const tabMasters = document.getElementById('admin-tab-masters');
   const tabImport = document.getElementById('admin-tab-import');
   const tabEdit = document.getElementById('admin-tab-edit');
+  const viewMasters = document.getElementById('admin-view-masters');
   const viewImport = document.getElementById('admin-view-import');
   const viewEdit = document.getElementById('admin-view-edit');
 
-  if (!tabImport || !tabEdit || !viewImport || !viewEdit) return;
+  if (!tabMasters || !tabImport || !tabEdit || !viewMasters || !viewImport || !viewEdit) return;
 
+  // マスタ変更タブ
+  tabMasters.addEventListener('click', async () => {
+    tabMasters.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-emerald-500');
+    tabMasters.classList.remove('text-slate-500', 'border-transparent');
+    tabImport.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
+    tabImport.classList.add('text-slate-500', 'border-transparent');
+    tabEdit.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-blue-500');
+    tabEdit.classList.add('text-slate-500', 'border-transparent');
+    viewMasters.classList.remove('hidden');
+    viewImport.classList.add('hidden');
+    viewEdit.classList.add('hidden');
+    await renderMastersPanel();
+  });
+
+  // CSVデータ取込タブ
   tabImport.addEventListener('click', () => {
     tabImport.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
     tabImport.classList.remove('text-slate-500', 'border-transparent');
-    tabEdit.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
+    tabMasters.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-emerald-500');
+    tabMasters.classList.add('text-slate-500', 'border-transparent');
+    tabEdit.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-blue-500');
     tabEdit.classList.add('text-slate-500', 'border-transparent');
     viewImport.classList.remove('hidden');
+    viewMasters.classList.add('hidden');
     viewEdit.classList.add('hidden');
   });
 
+  // 登録情報修正タブ
   tabEdit.addEventListener('click', () => {
-    tabEdit.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
+    tabEdit.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-blue-500');
     tabEdit.classList.remove('text-slate-500', 'border-transparent');
+    tabMasters.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-emerald-500');
+    tabMasters.classList.add('text-slate-500', 'border-transparent');
     tabImport.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
     tabImport.classList.add('text-slate-500', 'border-transparent');
     viewEdit.classList.remove('hidden');
+    viewMasters.classList.add('hidden');
     viewImport.classList.add('hidden');
   });
+
+  // 初期状態: マスタ変更タブを表示
+  renderMastersPanel().catch(err => console.error('マスタパネル描画エラー:', err));
 }
