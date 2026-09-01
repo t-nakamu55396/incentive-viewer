@@ -25,24 +25,43 @@ function validateQualityMaster(items) {
   }
 
   // スキーマチェック
+  const boundSet = new Set();
   for (const [i, item] of items.entries()) {
     if (!item.id) {
       errors.push(`[品質][${i}] id が指定されていません`);
     }
-    if (typeof item.point !== 'number' || item.point < 0) {
-      errors.push(`[品質][${i}] point は0以上の数値である必要があります（got ${item.point}）`);
+    if (typeof item.point !== 'number' || !Number.isInteger(item.point)) {
+      errors.push(`[品質][${i}] point は整数である必要があります（got ${item.point}）`);
     }
-    if (typeof item.label !== 'string' || item.label.trim().length === 0) {
-      errors.push(`[品質][${i}] label は空でない文字列である必要があります`);
+    if (typeof item.point === 'number' && (item.point < 0 || item.point > 100)) {
+      errors.push(`[品質][${i}] point は 0～100 の範囲内である必要があります（got ${item.point}）`);
+    }
+    // 注: label は server 側で自動生成されるため、チェックスキップ
+
+    // 重複チェック: 同一下限値
+    if (item.lowerBound !== null && item.lowerBound !== undefined) {
+      if (boundSet.has(item.lowerBound)) {
+        errors.push(`[品質][${i}] lowerBound が重複しています: ${item.lowerBound}`);
+      }
+      boundSet.add(item.lowerBound);
     }
   }
 
-  // ビジネスルール: lowerBound が降順か
+  // ビジネスルール: lowerBound が降順か、ポイントが降順か
   const bounds = items.map(x => x.lowerBound).filter(x => x !== null && Number.isFinite(x));
   for (let i = 1; i < bounds.length; i++) {
     if (bounds[i] >= bounds[i - 1]) {
       errors.push(`[品質] lowerBound が降順でありません: ${bounds[i - 1]} → ${bounds[i]}`);
       break;
+    }
+  }
+
+  // ポイント逆転チェック: 下限値が大きいランクのポイント >= 下限値が小さいランクのポイント でないか
+  for (let i = 0; i < items.length - 1; i++) {
+    if (items[i].lowerBound !== null && items[i + 1].lowerBound !== null &&
+        items[i].point < items[i + 1].point) {
+      errors.push(`[品質] ポイント逆転: lowerBound ${items[i].lowerBound}% のポイント(${items[i].point}pt) は ` +
+        `lowerBound ${items[i + 1].lowerBound}% のポイント(${items[i + 1].point}pt) より大きい必要があります`);
     }
   }
 
@@ -68,15 +87,25 @@ function validateScaleMaster(items) {
   }
 
   // スキーマチェック
+  const boundSet = new Set();
   for (const [i, item] of items.entries()) {
     if (!item.id) {
       errors.push(`[規模][${i}] id が指定されていません`);
     }
-    if (typeof item.point !== 'number' || item.point < 0) {
-      errors.push(`[規模][${i}] point は0以上の数値である必要があります（got ${item.point}）`);
+    if (typeof item.point !== 'number' || !Number.isInteger(item.point)) {
+      errors.push(`[規模][${i}] point は整数である必要があります（got ${item.point}）`);
     }
-    if (typeof item.label !== 'string' || item.label.trim().length === 0) {
-      errors.push(`[規模][${i}] label は空でない文字列である必要があります`);
+    if (typeof item.point === 'number' && (item.point < 0 || item.point > 100)) {
+      errors.push(`[規模][${i}] point は 0～100 の範囲内である必要があります（got ${item.point}）`);
+    }
+    // 注: label は server 側で自動生成されるため、チェックスキップ
+
+    // 重複チェック: 同一下限値
+    if (item.lowerBound !== null && item.lowerBound !== undefined) {
+      if (boundSet.has(item.lowerBound)) {
+        errors.push(`[規模][${i}] lowerBound が重複しています: ${item.lowerBound}`);
+      }
+      boundSet.add(item.lowerBound);
     }
   }
 
@@ -86,6 +115,15 @@ function validateScaleMaster(items) {
     if (bounds[i] >= bounds[i - 1]) {
       errors.push(`[規模] lowerBound が降順でありません: ${bounds[i - 1]} → ${bounds[i]}`);
       break;
+    }
+  }
+
+  // ポイント逆転チェック: 下限値が大きいランクのポイント >= 下限値が小さいランクのポイント でないか
+  for (let i = 0; i < items.length - 1; i++) {
+    if (items[i].lowerBound !== null && items[i + 1].lowerBound !== null &&
+        items[i].point < items[i + 1].point) {
+      errors.push(`[規模] ポイント逆転: lowerBound ${items[i].lowerBound}円 のポイント(${items[i].point}pt) は ` +
+        `lowerBound ${items[i + 1].lowerBound}円 のポイント(${items[i + 1].point}pt) より大きい必要があります`);
     }
   }
 

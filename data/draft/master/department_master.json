@@ -6,64 +6,71 @@
       "id": "dept_GB20",
       "deptCd": "GB20",
       "deptName": "デジ開・プロ・プロ",
-      "displayOrder": 0,
+      "displayOrder": 1,
+      "remarks": "",
       "isActive": true,
-      "createdAt": "2026-08-27T01:23:38.894Z",
-      "updatedAt": "2026-08-27T01:23:38.894Z"
+      "createdAt": "2026-09-01T08:38:20.452Z",
+      "updatedAt": "2026-09-01T08:38:20.452Z"
     },
     {
       "id": "dept_HC10",
       "deptCd": "HC10",
       "deptName": "デジ開・グル・推進",
-      "displayOrder": 1,
+      "displayOrder": 2,
+      "remarks": "",
       "isActive": true,
-      "createdAt": "2026-08-27T01:23:38.894Z",
-      "updatedAt": "2026-08-27T01:23:38.894Z"
+      "createdAt": "2026-09-01T08:38:20.452Z",
+      "updatedAt": "2026-09-01T08:38:20.452Z"
     },
     {
       "id": "dept_HC60",
       "deptCd": "HC60",
       "deptName": "デジ開・グル・大阪",
-      "displayOrder": 2,
+      "displayOrder": 3,
+      "remarks": "",
       "isActive": true,
-      "createdAt": "2026-08-27T01:23:38.894Z",
-      "updatedAt": "2026-08-27T01:23:38.894Z"
+      "createdAt": "2026-09-01T08:38:20.452Z",
+      "updatedAt": "2026-09-01T08:38:20.452Z"
     },
     {
       "id": "dept_HC70",
       "deptCd": "HC70",
       "deptName": "デジ開・グル・デジ",
-      "displayOrder": 3,
+      "displayOrder": 4,
+      "remarks": "",
       "isActive": true,
-      "createdAt": "2026-08-27T01:23:38.894Z",
-      "updatedAt": "2026-08-27T01:23:38.894Z"
+      "createdAt": "2026-09-01T08:38:20.452Z",
+      "updatedAt": "2026-09-01T08:38:20.452Z"
     },
     {
       "id": "dept_KB10",
       "deptCd": "KB10",
       "deptName": "事業・シス・開発晴",
-      "displayOrder": 4,
+      "displayOrder": 5,
+      "remarks": "",
       "isActive": true,
-      "createdAt": "2026-08-27T01:23:38.894Z",
-      "updatedAt": "2026-08-27T01:23:38.894Z"
+      "createdAt": "2026-09-01T08:38:20.452Z",
+      "updatedAt": "2026-09-01T08:38:20.452Z"
     },
     {
       "id": "dept_KB20",
       "deptCd": "KB20",
       "deptName": "事業・シス・開発西",
-      "displayOrder": 5,
+      "displayOrder": 6,
+      "remarks": "",
       "isActive": true,
-      "createdAt": "2026-08-27T01:23:38.894Z",
-      "updatedAt": "2026-08-27T01:23:38.894Z"
+      "createdAt": "2026-09-01T08:38:20.452Z",
+      "updatedAt": "2026-09-01T08:38:20.452Z"
     },
     {
       "id": "dept_KB30",
       "deptCd": "KB30",
       "deptName": "事業・シス・開発小",
-      "displayOrder": 6,
+      "displayOrder": 7,
+      "remarks": "",
       "isActive": true,
-      "createdAt": "2026-08-27T01:23:38.894Z",
-      "updatedAt": "2026-08-27T01:23:38.894Z"
+      "createdAt": "2026-09-01T08:38:20.452Z",
+      "updatedAt": "2026-09-01T08:38:20.452Z"
     }
   ]
 }

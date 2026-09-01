@@ -2339,59 +2339,195 @@ function showMasterTable(type, masters) {
   const items = data?.items || [];
 
   if (type === 'quality') {
+    // 品質マスタのリアルタイム計算用データを用意
+    const sortedItems = [...items].sort((a, b) => {
+      if (a.point !== b.point) return b.point - a.point;
+      return (b.lowerBound ?? -Infinity) - (a.lowerBound ?? -Infinity);
+    });
+
+    // 自動ラベル計算関数
+    const calculateLabel = (idx, itemsArr) => {
+      const item = itemsArr[idx];
+      if (item.lowerBound === null || item.lowerBound === undefined || !Number.isFinite(item.lowerBound)) {
+        const prevBound = itemsArr[idx - 1]?.lowerBound;
+        if (prevBound !== null && Number.isFinite(prevBound)) {
+          return `${(prevBound - 0.01).toFixed(2)}%未満`;
+        }
+        return '0%以上';
+      } else {
+        const nextBound = itemsArr[idx + 1]?.lowerBound;
+        if (nextBound !== null && Number.isFinite(nextBound)) {
+          return `${item.lowerBound.toFixed(2)}%～${(nextBound - 0.01).toFixed(2)}%`;
+        }
+        return `${item.lowerBound.toFixed(2)}%以上`;
+      }
+    };
+
+    // 最下位ランク（lowerBound=null）の判定
+    const lowestBound = Math.min(...sortedItems.filter(x => x.lowerBound !== null && Number.isFinite(x.lowerBound)).map(x => x.lowerBound));
+    const minPointNote = Number.isFinite(lowestBound)
+      ? `※ ${(lowestBound - 0.01).toFixed(2)}% 以下は 0ポイント`
+      : '※ 最下位ランク以下は 0ポイント';
+
     tableHtml = `
       <section class="glass-card p-6">
         <h3 class="text-base font-bold text-slate-900 mb-4">品質ポイントマスタ</h3>
-        <p class="text-xs text-slate-500 mb-4">対工期進捗率に応じたポイント設定</p>
+        <p class="text-xs text-slate-500 mb-4">対工期進捗率に応じたポイント設定。下限値・ポイントを入力するとラベルが自動計算されます。</p>
         <div class="overflow-x-auto">
-          <table class="w-full text-sm border-collapse">
+          <table class="w-full text-sm border-collapse" id="quality-master-table">
             <thead>
               <tr class="bg-blue-50">
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">進捗率範囲</th>
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">下限値</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700">ポイント</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 30%">進捗率範囲（自動計算）</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 20%">下限値 (%)</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 15%">ポイント</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 15%">操作</th>
               </tr>
             </thead>
-            <tbody>
-              ${items.map((q, i) => `
-                <tr class="hover:bg-blue-50/50">
-                  <td class="border border-slate-300 px-3 py-2">${q.label}</td>
-                  <td class="border border-slate-300 px-3 py-2 text-center">${q.lowerBound === null ? '－' : q.lowerBound}</td>
-                  <td class="border border-slate-300 px-3 py-2 text-center font-semibold"><input type="number" class="w-16 px-2 py-1 border rounded text-center" value="${q.point}" data-item-id="${q.id}" data-field="point" /></td>
+            <tbody id="quality-tbody">
+              ${sortedItems.map((q, i) => `
+                <tr class="hover:bg-blue-50/50" data-item-id="${q.id}" data-quality-index="${i}">
+                  <td class="border border-slate-300 px-3 py-2 font-semibold text-blue-700" data-quality-label>${calculateLabel(i, sortedItems)}</td>
+                  <td class="border border-slate-300 px-3 py-2 text-center">
+                    <input type="number" step="0.01" class="w-20 px-2 py-1 border rounded text-center quality-lower-bound"
+                      value="${q.lowerBound === null ? '' : q.lowerBound}"
+                      data-item-id="${q.id}"
+                      data-field="lowerBound"
+                      placeholder="－"
+                      ${q.lowerBound === null ? 'disabled' : ''} />
+                  </td>
+                  <td class="border border-slate-300 px-3 py-2 text-center">
+                    <input type="number" class="w-16 px-2 py-1 border rounded text-center quality-point"
+                      value="${q.point}"
+                      data-item-id="${q.id}"
+                      data-field="point"
+                      min="0" max="100" />
+                  </td>
+                  <td class="border border-slate-300 px-3 py-2 text-center">
+                    <button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
+                      onclick="deleteQualityRow('${q.id}', 'quality')">削除</button>
+                  </td>
                 </tr>
               `).join('')}
+              <!-- 新規追加行 -->
+              <tr id="quality-new-row" class="bg-blue-50/30 hover:bg-blue-50/50 border-2 border-dashed border-blue-300">
+                <td class="border border-slate-300 px-3 py-2"></td>
+                <td class="border border-slate-300 px-3 py-2">
+                  <input type="number" step="0.01" class="w-20 px-2 py-1 border rounded text-center"
+                    placeholder="例: 120" id="new-quality-lower-bound" />
+                </td>
+                <td class="border border-slate-300 px-3 py-2">
+                  <input type="number" class="w-16 px-2 py-1 border rounded text-center"
+                    placeholder="例: 100" id="new-quality-point" min="0" max="100" />
+                </td>
+                <td class="border border-slate-300 px-3 py-2 text-center">
+                  <button class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200"
+                    onclick="addNewQualityRow('quality')">＋追加</button>
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
-        <button onclick="saveMasterData('quality')" class="mt-4 px-4 py-2 bg-blue-500 text-white rounded font-semibold hover:bg-blue-600">保存</button>
+        <p class="text-xs text-slate-600 mt-3">${minPointNote}</p>
+        <div class="mt-4 flex gap-2">
+          <button onclick="saveMasterData('quality')" class="px-4 py-2 bg-blue-500 text-white rounded font-semibold hover:bg-blue-600">保存</button>
+          <span id="quality-save-status" class="text-sm text-slate-500"></span>
+        </div>
       </section>
     `;
   } else if (type === 'scale') {
+    // 規模マスタのリアルタイム計算用データを用意
+    const sortedItems = [...items].sort((a, b) => {
+      if (a.point !== b.point) return b.point - a.point;
+      return (b.lowerBound ?? -Infinity) - (a.lowerBound ?? -Infinity);
+    });
+
+    // 自動ラベル計算関数
+    const calculateLabel = (idx, itemsArr) => {
+      const item = itemsArr[idx];
+      if (item.lowerBound === null || item.lowerBound === undefined || !Number.isFinite(item.lowerBound)) {
+        const prevBound = itemsArr[idx - 1]?.lowerBound;
+        if (prevBound !== null && Number.isFinite(prevBound)) {
+          return `${(prevBound - 1).toLocaleString('ja-JP')}円未満`;
+        }
+        return '0円以上';
+      } else {
+        const nextBound = itemsArr[idx + 1]?.lowerBound;
+        if (nextBound !== null && Number.isFinite(nextBound)) {
+          return `${item.lowerBound.toLocaleString('ja-JP')}円～${(nextBound - 1).toLocaleString('ja-JP')}円`;
+        }
+        return `${item.lowerBound.toLocaleString('ja-JP')}円以上`;
+      }
+    };
+
+    // 最下位ランク（lowerBound=null）の判定
+    const lowestBound = Math.min(...sortedItems.filter(x => x.lowerBound !== null && Number.isFinite(x.lowerBound)).map(x => x.lowerBound));
+    const minPointNote = Number.isFinite(lowestBound)
+      ? `※ ${(lowestBound - 1).toLocaleString('ja-JP')}円 以下は 0ポイント`
+      : '※ 最下位ランク以下は 0ポイント';
+
     tableHtml = `
       <section class="glass-card p-6">
         <h3 class="text-base font-bold text-slate-900 mb-4">規模ポイントマスタ</h3>
-        <p class="text-xs text-slate-500 mb-4">収益金額に応じたポイント設定</p>
+        <p class="text-xs text-slate-500 mb-4">収益金額に応じたポイント設定。下限値・ポイントを入力するとラベルが自動計算されます。</p>
         <div class="overflow-x-auto">
-          <table class="w-full text-sm border-collapse">
+          <table class="w-full text-sm border-collapse" id="scale-master-table">
             <thead>
               <tr class="bg-amber-50">
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">金額範囲</th>
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">下限値</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700">ポイント</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 30%">金額範囲（自動計算）</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 20%">下限値 (円)</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 15%">ポイント</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 15%">操作</th>
               </tr>
             </thead>
-            <tbody>
-              ${items.map((s, i) => `
-                <tr class="hover:bg-amber-50/50">
-                  <td class="border border-slate-300 px-3 py-2">${s.label}</td>
-                  <td class="border border-slate-300 px-3 py-2 text-center">${s.lowerBound === null ? '－' : s.lowerBound.toLocaleString('ja-JP')}</td>
-                  <td class="border border-slate-300 px-3 py-2 text-center font-semibold"><input type="number" class="w-16 px-2 py-1 border rounded text-center" value="${s.point}" data-item-id="${s.id}" data-field="point" /></td>
+            <tbody id="scale-tbody">
+              ${sortedItems.map((s, i) => `
+                <tr class="hover:bg-amber-50/50" data-item-id="${s.id}" data-scale-index="${i}">
+                  <td class="border border-slate-300 px-3 py-2 font-semibold text-amber-700" data-scale-label>${calculateLabel(i, sortedItems)}</td>
+                  <td class="border border-slate-300 px-3 py-2 text-center">
+                    <input type="number" class="w-24 px-2 py-1 border rounded text-center scale-lower-bound"
+                      value="${s.lowerBound === null ? '' : s.lowerBound}"
+                      data-item-id="${s.id}"
+                      data-field="lowerBound"
+                      placeholder="－"
+                      ${s.lowerBound === null ? 'disabled' : ''} />
+                  </td>
+                  <td class="border border-slate-300 px-3 py-2 text-center">
+                    <input type="number" class="w-16 px-2 py-1 border rounded text-center scale-point"
+                      value="${s.point}"
+                      data-item-id="${s.id}"
+                      data-field="point"
+                      min="0" max="100" />
+                  </td>
+                  <td class="border border-slate-300 px-3 py-2 text-center">
+                    <button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
+                      onclick="deleteScaleRow('${s.id}', 'scale')">削除</button>
+                  </td>
                 </tr>
               `).join('')}
+              <!-- 新規追加行 -->
+              <tr id="scale-new-row" class="bg-amber-50/30 hover:bg-amber-50/50 border-2 border-dashed border-amber-300">
+                <td class="border border-slate-300 px-3 py-2"></td>
+                <td class="border border-slate-300 px-3 py-2">
+                  <input type="number" class="w-24 px-2 py-1 border rounded text-center"
+                    placeholder="例: 20000000" id="new-scale-lower-bound" />
+                </td>
+                <td class="border border-slate-300 px-3 py-2">
+                  <input type="number" class="w-16 px-2 py-1 border rounded text-center"
+                    placeholder="例: 100" id="new-scale-point" min="0" max="100" />
+                </td>
+                <td class="border border-slate-300 px-3 py-2 text-center">
+                  <button class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200"
+                    onclick="addNewScaleRow('scale')">＋追加</button>
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
-        <button onclick="saveMasterData('scale')" class="mt-4 px-4 py-2 bg-amber-500 text-white rounded font-semibold hover:bg-amber-600">保存</button>
+        <p class="text-xs text-slate-600 mt-3">${minPointNote}</p>
+        <div class="mt-4 flex gap-2">
+          <button onclick="saveMasterData('scale')" class="px-4 py-2 bg-amber-500 text-white rounded font-semibold hover:bg-amber-600">保存</button>
+          <span id="scale-save-status" class="text-sm text-slate-500"></span>
+        </div>
       </section>
     `;
   } else if (type === 'department') {
@@ -2478,16 +2614,65 @@ function showMasterTable(type, masters) {
   }
 
   tablesContainer.innerHTML = tableHtml;
+
+  // 入力リスナーを設定
+  attachMasterInputListeners();
 }
 
 /**
- * マスタデータを保存
+ * マスタデータを保存（品質・規模・部署・賞判定）
  */
 async function saveMasterData(type) {
   try {
     let items = [];
 
-    if (type === 'department') {
+    if (type === 'quality') {
+      // 品質マスタ: テーブル行から直接データを抽出
+      const tbody = document.getElementById('quality-tbody');
+      const rows = tbody.querySelectorAll('tr[data-item-id]');
+
+      if (rows.length === 0) {
+        alert('⚠️ 品質ランクデータがありません');
+        return;
+      }
+
+      rows.forEach(row => {
+        const itemId = row.dataset.itemId;
+        const lowerBoundInp = row.querySelector('.quality-lower-bound');
+        const pointInp = row.querySelector('.quality-point');
+
+        items.push({
+          id: itemId,
+          lowerBound: lowerBoundInp.disabled ? null : (lowerBoundInp.value === '' ? null : parseFloat(lowerBoundInp.value)),
+          point: parseInt(pointInp.value) || 0,
+          label: '', // サーバーで自動生成
+          description: '', // サーバーで自動生成
+        });
+      });
+    } else if (type === 'scale') {
+      // 規模マスタ: テーブル行から直接データを抽出
+      const tbody = document.getElementById('scale-tbody');
+      const rows = tbody.querySelectorAll('tr[data-item-id]');
+
+      if (rows.length === 0) {
+        alert('⚠️ 規模ランクデータがありません');
+        return;
+      }
+
+      rows.forEach(row => {
+        const itemId = row.dataset.itemId;
+        const lowerBoundInp = row.querySelector('.scale-lower-bound');
+        const pointInp = row.querySelector('.scale-point');
+
+        items.push({
+          id: itemId,
+          lowerBound: lowerBoundInp.disabled ? null : (lowerBoundInp.value === '' ? null : parseInt(lowerBoundInp.value)),
+          point: parseInt(pointInp.value) || 0,
+          label: '', // サーバーで自動生成
+          description: '', // サーバーで自動生成
+        });
+      });
+    } else if (type === 'department') {
       // 部署マスタ: テーブル行から直接データを抽出（新規行を含む）
       const tbody = document.getElementById('dept-master-tbody');
       const rows = tbody.querySelectorAll('tr[data-item-id]:not(#dept-new-row)');
@@ -2524,8 +2709,8 @@ async function saveMasterData(type) {
         }
         deptCodes.add(item.deptCd);
       }
-    } else {
-      // その他のマスタ: 従来の方式で抽出
+    } else if (type === 'award') {
+      // 賞判定マスタ: 従来の方式で抽出
       const container = document.getElementById('masters-container');
       const inputs = container.querySelectorAll(`input[data-item-id][data-field]`);
 
@@ -2568,7 +2753,8 @@ async function saveMasterData(type) {
 
     const result = await res.json();
     console.log('Save result:', result);
-    alert('✅ マスタを保存しました\n下書きランキングも再集計されました');
+    const typeLabel = type === 'quality' ? '品質' : type === 'scale' ? '規模' : type === 'department' ? '部署' : '賞判定';
+    alert(`✅ ${typeLabel}マスタを保存しました\n下書きランキングも再集計されました`);
 
     // パネルを再描画
     await renderMastersPanel();
@@ -2828,4 +3014,218 @@ function initAdminSubNav() {
 
   // 初期状態: マスタ変更タブを表示
   renderMastersPanel().catch(err => console.error('マスタパネル描画エラー:', err));
+}
+
+/** 品質マスタのリアルタイム更新：入力値変更時にラベルを再計算・再描画 */
+function updateQualityLabels() {
+  const tbody = document.getElementById('quality-tbody');
+  if (!tbody) return;
+
+  const rows = Array.from(tbody.querySelectorAll('tr[data-item-id]'));
+  const items = rows.map(row => ({
+    id: row.dataset.itemId,
+    lowerBound: (() => {
+      const inp = row.querySelector('.quality-lower-bound');
+      return inp.value === '' || inp.value === null ? null : parseFloat(inp.value);
+    })(),
+    point: parseInt(row.querySelector('.quality-point').value) || 0,
+  }));
+
+  // ソート（降順）
+  const sorted = [...items].sort((a, b) => {
+    if (a.point !== b.point) return b.point - a.point;
+    return (b.lowerBound ?? -Infinity) - (a.lowerBound ?? -Infinity);
+  });
+
+  // 各行のラベルを更新
+  sorted.forEach((item, idx) => {
+    const row = tbody.querySelector(`tr[data-item-id="${item.id}"]`);
+    if (!row) return;
+
+    let label;
+    if (item.lowerBound === null || !Number.isFinite(item.lowerBound)) {
+      const prevBound = sorted[idx - 1]?.lowerBound;
+      if (prevBound !== null && Number.isFinite(prevBound)) {
+        label = `${(prevBound - 0.01).toFixed(2)}%未満`;
+      } else {
+        label = '0%以上';
+      }
+    } else {
+      const nextBound = sorted[idx + 1]?.lowerBound;
+      if (nextBound !== null && Number.isFinite(nextBound)) {
+        label = `${item.lowerBound.toFixed(2)}%～${(nextBound - 0.01).toFixed(2)}%`;
+      } else {
+        label = `${item.lowerBound.toFixed(2)}%以上`;
+      }
+    }
+
+    const labelCell = row.querySelector('[data-quality-label]');
+    if (labelCell) labelCell.textContent = label;
+  });
+}
+
+/** 規模マスタのリアルタイム更新：入力値変更時にラベルを再計算・再描画 */
+function updateScaleLabels() {
+  const tbody = document.getElementById('scale-tbody');
+  if (!tbody) return;
+
+  const rows = Array.from(tbody.querySelectorAll('tr[data-item-id]'));
+  const items = rows.map(row => ({
+    id: row.dataset.itemId,
+    lowerBound: (() => {
+      const inp = row.querySelector('.scale-lower-bound');
+      return inp.value === '' || inp.value === null ? null : parseInt(inp.value);
+    })(),
+    point: parseInt(row.querySelector('.scale-point').value) || 0,
+  }));
+
+  // ソート（降順）
+  const sorted = [...items].sort((a, b) => {
+    if (a.point !== b.point) return b.point - a.point;
+    return (b.lowerBound ?? -Infinity) - (a.lowerBound ?? -Infinity);
+  });
+
+  // 各行のラベルを更新
+  sorted.forEach((item, idx) => {
+    const row = tbody.querySelector(`tr[data-item-id="${item.id}"]`);
+    if (!row) return;
+
+    let label;
+    if (item.lowerBound === null || !Number.isFinite(item.lowerBound)) {
+      const prevBound = sorted[idx - 1]?.lowerBound;
+      if (prevBound !== null && Number.isFinite(prevBound)) {
+        label = `${(prevBound - 1).toLocaleString('ja-JP')}円未満`;
+      } else {
+        label = '0円以上';
+      }
+    } else {
+      const nextBound = sorted[idx + 1]?.lowerBound;
+      if (nextBound !== null && Number.isFinite(nextBound)) {
+        label = `${item.lowerBound.toLocaleString('ja-JP')}円～${(nextBound - 1).toLocaleString('ja-JP')}円`;
+      } else {
+        label = `${item.lowerBound.toLocaleString('ja-JP')}円以上`;
+      }
+    }
+
+    const labelCell = row.querySelector('[data-scale-label]');
+    if (labelCell) labelCell.textContent = label;
+  });
+}
+
+/** 品質マスタの行を削除 */
+function deleteQualityRow(itemId, type) {
+  const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
+  if (row) {
+    row.remove();
+    updateQualityLabels();
+  }
+}
+
+/** 規模マスタの行を削除 */
+function deleteScaleRow(itemId, type) {
+  const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
+  if (row) {
+    row.remove();
+    updateScaleLabels();
+  }
+}
+
+/** 品質マスタに新規行を追加 */
+function addNewQualityRow(type) {
+  const lowerBoundInp = document.getElementById('new-quality-lower-bound');
+  const pointInp = document.getElementById('new-quality-point');
+
+  if (!lowerBoundInp.value || !pointInp.value) {
+    alert('下限値とポイントを入力してください');
+    return;
+  }
+
+  const tbody = document.getElementById('quality-tbody');
+  const newRow = document.createElement('tr');
+  const newId = `quality_tier_${Date.now()}`;
+
+  newRow.className = 'hover:bg-blue-50/50';
+  newRow.dataset.itemId = newId;
+  newRow.innerHTML = `
+    <td class="border border-slate-300 px-3 py-2 font-semibold text-blue-700" data-quality-label></td>
+    <td class="border border-slate-300 px-3 py-2 text-center">
+      <input type="number" step="0.01" class="w-20 px-2 py-1 border rounded text-center quality-lower-bound"
+        value="${lowerBoundInp.value}" data-item-id="${newId}" data-field="lowerBound" />
+    </td>
+    <td class="border border-slate-300 px-3 py-2 text-center">
+      <input type="number" class="w-16 px-2 py-1 border rounded text-center quality-point"
+        value="${pointInp.value}" data-item-id="${newId}" data-field="point" min="0" max="100" />
+    </td>
+    <td class="border border-slate-300 px-3 py-2 text-center">
+      <button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
+        onclick="deleteQualityRow('${newId}', 'quality')">削除</button>
+    </td>
+  `;
+
+  // 新規行の前に挿入
+  const newRow_el = document.getElementById('quality-new-row');
+  tbody.insertBefore(newRow, newRow_el);
+
+  lowerBoundInp.value = '';
+  pointInp.value = '';
+
+  updateQualityLabels();
+}
+
+/** 規模マスタに新規行を追加 */
+function addNewScaleRow(type) {
+  const lowerBoundInp = document.getElementById('new-scale-lower-bound');
+  const pointInp = document.getElementById('new-scale-point');
+
+  if (!lowerBoundInp.value || !pointInp.value) {
+    alert('下限値とポイントを入力してください');
+    return;
+  }
+
+  const tbody = document.getElementById('scale-tbody');
+  const newRow = document.createElement('tr');
+  const newId = `scale_tier_${Date.now()}`;
+
+  newRow.className = 'hover:bg-amber-50/50';
+  newRow.dataset.itemId = newId;
+  newRow.innerHTML = `
+    <td class="border border-slate-300 px-3 py-2 font-semibold text-amber-700" data-scale-label></td>
+    <td class="border border-slate-300 px-3 py-2 text-center">
+      <input type="number" class="w-24 px-2 py-1 border rounded text-center scale-lower-bound"
+        value="${lowerBoundInp.value}" data-item-id="${newId}" data-field="lowerBound" />
+    </td>
+    <td class="border border-slate-300 px-3 py-2 text-center">
+      <input type="number" class="w-16 px-2 py-1 border rounded text-center scale-point"
+        value="${pointInp.value}" data-item-id="${newId}" data-field="point" min="0" max="100" />
+    </td>
+    <td class="border border-slate-300 px-3 py-2 text-center">
+      <button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
+        onclick="deleteScaleRow('${newId}', 'scale')">削除</button>
+    </td>
+  `;
+
+  const newRow_el = document.getElementById('scale-new-row');
+  tbody.insertBefore(newRow, newRow_el);
+
+  lowerBoundInp.value = '';
+  pointInp.value = '';
+
+  updateScaleLabels();
+}
+
+/** マスタ編集画面を表示した後、入力イベントリスナーを設定 */
+function attachMasterInputListeners() {
+  // 品質マスタの入力リスナー
+  const qualityTable = document.getElementById('quality-master-table');
+  if (qualityTable) {
+    qualityTable.addEventListener('change', () => updateQualityLabels());
+    qualityTable.addEventListener('input', () => updateQualityLabels());
+  }
+
+  // 規模マスタの入力リスナー
+  const scaleTable = document.getElementById('scale-master-table');
+  if (scaleTable) {
+    scaleTable.addEventListener('change', () => updateScaleLabels());
+    scaleTable.addEventListener('input', () => updateScaleLabels());
+  }
 }

@@ -1,5 +1,6 @@
 {
-  "generatedAt": "2026-08-28T10:18:02.316Z",
+  "generatedAt": "2026-09-01T07:09:15.168Z",
+  "updatedAt": "2026-09-01T07:19:33.871Z",
   "sourceVersion": {},
   "employees": {
     "99999999": {
@@ -1033,15 +1034,6 @@
       "emp_name": "佐藤　豪",
       "dept_cd": "KB10",
       "skill_position": "アソシエイト",
-      "target_type": "対象",
-      "out_of_scope_reason": "",
-      "jocho_katen": 0
-    },
-    "00056253": {
-      "emp_no": "00056253",
-      "emp_name": "永野　皓人",
-      "dept_cd": "KB10",
-      "skill_position": "ベーシック",
       "target_type": "対象",
       "out_of_scope_reason": "",
       "jocho_katen": 0

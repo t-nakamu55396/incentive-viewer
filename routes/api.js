@@ -713,28 +713,88 @@ router.post('/admin/masters/:type', (req, res) => {
     // JSON構造を再構築
     let masterjson;
     if (type === 'quality') {
+      // 自動ソート: ポイント（または下限値）の降順に並び替え
+      const sortedItems = [...items].sort((a, b) => {
+        if (a.point !== b.point) return b.point - a.point;
+        return (b.lowerBound || -Infinity) - (a.lowerBound || -Infinity);
+      });
+
+      // 自動ラベル生成
+      const itemsWithLabels = sortedItems.map((q, idx) => {
+        let label;
+        if (q.lowerBound === null || q.lowerBound === undefined || !Number.isFinite(q.lowerBound)) {
+          // 最下位ランク
+          const prevBound = sortedItems[idx - 1]?.lowerBound;
+          if (prevBound !== null && Number.isFinite(prevBound)) {
+            label = `${(prevBound - 0.01).toFixed(2)}%未満`;
+          } else {
+            label = '0%以上';
+          }
+        } else {
+          const nextBound = sortedItems[idx + 1]?.lowerBound;
+          if (nextBound !== null && Number.isFinite(nextBound)) {
+            label = `${q.lowerBound.toFixed(2)}%～${(nextBound - 0.01).toFixed(2)}%`;
+          } else {
+            label = `${q.lowerBound.toFixed(2)}%以上`;
+          }
+        }
+        return {
+          id: q.id,
+          label,
+          lowerBound: q.lowerBound === -Infinity ? null : q.lowerBound,
+          point: q.point,
+          description: label,
+          createdAt: q.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      });
+
       masterjson = {
         version: '1.0',
         section_name: '品質（対工期進捗率）',
-        items: items.map(q => ({
-          id: q.id,
-          label: q.label,
-          lowerBound: q.lowerBound === -Infinity ? null : q.lowerBound,
-          point: q.point,
-          description: q.label,
-        })),
+        items: itemsWithLabels,
       };
     } else if (type === 'scale') {
+      // 自動ソート: ポイント（または下限値）の降順に並び替え
+      const sortedItems = [...items].sort((a, b) => {
+        if (a.point !== b.point) return b.point - a.point;
+        return (b.lowerBound || -Infinity) - (a.lowerBound || -Infinity);
+      });
+
+      // 自動ラベル生成
+      const itemsWithLabels = sortedItems.map((s, idx) => {
+        let label;
+        if (s.lowerBound === null || s.lowerBound === undefined || !Number.isFinite(s.lowerBound)) {
+          // 最下位ランク
+          const prevBound = sortedItems[idx - 1]?.lowerBound;
+          if (prevBound !== null && Number.isFinite(prevBound)) {
+            label = `${(prevBound - 1).toLocaleString('ja-JP')}円未満`;
+          } else {
+            label = '0円以上';
+          }
+        } else {
+          const nextBound = sortedItems[idx + 1]?.lowerBound;
+          if (nextBound !== null && Number.isFinite(nextBound)) {
+            label = `${s.lowerBound.toLocaleString('ja-JP')}円～${(nextBound - 1).toLocaleString('ja-JP')}円`;
+          } else {
+            label = `${s.lowerBound.toLocaleString('ja-JP')}円以上`;
+          }
+        }
+        return {
+          id: s.id,
+          label,
+          lowerBound: s.lowerBound === -Infinity ? null : s.lowerBound,
+          point: s.point,
+          description: label,
+          createdAt: s.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      });
+
       masterjson = {
         version: '1.0',
         section_name: '規模（収益金額）',
-        items: items.map(s => ({
-          id: s.id,
-          label: s.label,
-          lowerBound: s.lowerBound === -Infinity ? null : s.lowerBound,
-          point: s.point,
-          description: s.label,
-        })),
+        items: itemsWithLabels,
       };
     } else if (type === 'department') {
       masterjson = {
