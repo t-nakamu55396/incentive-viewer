@@ -93,16 +93,25 @@ function validateScaleMaster(items) {
 }
 
 /**
- * 部署マスタのバリデーション
- * @param {Array} items
+ * 部署マスタのバリデーション（機能強化版）
+ * @param {Array} items - 新しい部署マスタ項目配列
+ * @param {Object} opts - オプション
+ *   - oldItems: 既存の部署マスタ項目配列（コード変更検出用）
+ *   - employeeMasterPath: 社員マスタJSONのパス（削除制限チェック用）
+ *   - extractDataPath: 抽出データ.csvのパス（削除制限チェック用）
  * @returns {{ok: boolean, errors: Array, warnings: Array}}
  */
-function validateDepartmentMaster(items) {
+function validateDepartmentMaster(items, opts = {}) {
   const errors = [];
   const warnings = [];
+  const { oldItems = [], employeeMasterPath, extractDataPath } = opts;
 
+  // items が配列でない場合のエラーハンドリング
   if (!Array.isArray(items)) {
-    return { ok: false, errors: ['items がArray型ではありません'], warnings };
+    const itemsType = items === null ? 'null' : typeof items;
+    const errorMsg = `items がArray型ではありません（受け取った型: ${itemsType}, 値: ${JSON.stringify(items).substring(0, 100)}）`;
+    console.error(`[validateDepartmentMaster] ${errorMsg}`);
+    return { ok: false, errors: [errorMsg], warnings };
   }
 
   if (items.length === 0) {
@@ -111,6 +120,12 @@ function validateDepartmentMaster(items) {
   }
 
   const deptCds = new Set();
+  const oldDeptCdsMap = new Map();
+
+  // 既存部署のマップを作成（ID → 部署コード）
+  oldItems.forEach(item => {
+    oldDeptCdsMap.set(item.id, item.deptCd);
+  });
 
   for (const [i, item] of items.entries()) {
     // スキーマ
@@ -131,9 +146,60 @@ function validateDepartmentMaster(items) {
     }
     deptCds.add(item.deptCd);
 
+    // コード変更不可チェック（既存データのコード変更を防止）
+    if (oldDeptCdsMap.has(item.id) && oldDeptCdsMap.get(item.id) !== item.deptCd) {
+      errors.push(`[部署][${i}] 部署コードは変更できません: ${oldDeptCdsMap.get(item.id)} → ${item.deptCd}`);
+    }
+
     // 形式チェック（推奨: "GB20"のような形式）
     if (!/^[A-Z]{2}\d{2}$/.test(item.deptCd)) {
       warnings.push(`[部署][${i}] deptCd が標準形式（例: GB20）でありません: ${item.deptCd}`);
+    }
+  }
+
+  // 削除制限チェック（使用中の部署は削除不可）
+  if (opts.checkDeletion) {
+    const deletedIds = oldItems
+      .filter(oldItem => !items.some(newItem => newItem.id === oldItem.id))
+      .map(oldItem => oldItem.deptCd);
+
+    if (deletedIds.length > 0 && employeeMasterPath && extractDataPath) {
+      const fs = require('fs');
+      let usedDeptCds = new Set();
+
+      // employee_master.json から使用中の部署コードを収集
+      if (fs.existsSync(employeeMasterPath)) {
+        try {
+          const employeeMaster = JSON.parse(fs.readFileSync(employeeMasterPath, 'utf8'));
+          if (employeeMaster.employees) {
+            Object.values(employeeMaster.employees).forEach(emp => {
+              if (emp.dept_cd) usedDeptCds.add(emp.dept_cd);
+            });
+          }
+        } catch (err) {
+          console.warn(`employee_master.json の読み込みに失敗: ${err.message}`);
+        }
+      }
+
+      // 抽出データ.csv から使用中の部署コードを収集
+      if (fs.existsSync(extractDataPath)) {
+        try {
+          const { loadCsvObjects } = require('./csvLoader');
+          const { records } = loadCsvObjects(extractDataPath);
+          records.forEach(record => {
+            if (record['部署CD']) usedDeptCds.add(record['部署CD']);
+          });
+        } catch (err) {
+          console.warn(`抽出データ.csv の読み込みに失敗: ${err.message}`);
+        }
+      }
+
+      // 削除対象が使用中の場合はエラー
+      deletedIds.forEach(deptCd => {
+        if (usedDeptCds.has(deptCd)) {
+          errors.push(`部署コード ${deptCd} は社員マスタまたは実績データで使用中のため削除できません`);
+        }
+      });
     }
   }
 

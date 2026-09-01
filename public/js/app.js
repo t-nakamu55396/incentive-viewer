@@ -89,6 +89,7 @@ function initAdminMode() {
 /**
  * 管理者API呼び出し用 fetch wrapper
  * 自動的に x-admin-token ヘッダーを付与
+ * POSTリクエストの場合は Content-Type: application/json を自動設定
  */
 async function adminFetch(url, options = {}) {
   const token = sessionStorage.getItem('adminToken');
@@ -97,6 +98,11 @@ async function adminFetch(url, options = {}) {
   // 管理者トークンをヘッダーに付与
   if (token) {
     headers['x-admin-token'] = token;
+  }
+
+  // POST/PUT リクエストの場合は Content-Type を自動設定（明示的に設定されていない場合）
+  if ((options.method === 'POST' || options.method === 'PUT') && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
   }
 
   return fetch(url, { ...options, headers });
@@ -2392,28 +2398,53 @@ function showMasterTable(type, masters) {
     tableHtml = `
       <section class="glass-card p-6">
         <h3 class="text-base font-bold text-slate-900 mb-4">部署マスタ</h3>
-        <p class="text-xs text-slate-500 mb-4">部署コードと部署名の対応関係</p>
+        <p class="text-xs text-slate-500 mb-4">部署コードと部署名の対応関係。部署コードは変更できません。▲▼ボタンで表示順を調整できます。</p>
         <div class="overflow-x-auto">
           <table class="w-full text-sm border-collapse">
             <thead>
               <tr class="bg-emerald-50">
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">部署CD</th>
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">部署名</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700">表示順</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 12%">順序</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 18%">部署CD</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 35%">部署名</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 15%">備考</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 20%">操作</th>
               </tr>
             </thead>
-            <tbody>
-              ${items.map((d, i) => `
-                <tr class="hover:bg-emerald-50/50">
-                  <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${d.deptCd}" data-item-id="${d.id}" data-field="deptCd" /></td>
-                  <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${d.deptName}" data-item-id="${d.id}" data-field="deptName" /></td>
-                  <td class="border border-slate-300 px-3 py-2 text-center"><input type="number" class="w-16 px-2 py-1 border rounded text-center" value="${d.displayOrder || 0}" data-item-id="${d.id}" data-field="displayOrder" /></td>
-                </tr>
-              `).join('')}
+            <tbody id="dept-master-tbody">
+              ${items.map((d, i) => {
+                const isFirst = i === 0;
+                const isLast = i === items.length - 1;
+                return `
+                  <tr class="hover:bg-emerald-50/50" data-item-id="${d.id}" data-dept-code="${d.deptCd}">
+                    <td class="border border-slate-300 px-3 py-2 text-center">
+                      <div class="flex gap-1 justify-center">
+                        <button class="px-1 py-0 text-xs font-bold ${isFirst ? 'text-slate-300 cursor-not-allowed' : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'} rounded" onclick="moveDepartmentUp('${d.id}', 'department')" ${isFirst ? 'disabled' : ''}>▲</button>
+                        <span class="text-center font-semibold text-slate-700 w-6">${i + 1}</span>
+                        <button class="px-1 py-0 text-xs font-bold ${isLast ? 'text-slate-300 cursor-not-allowed' : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'} rounded" onclick="moveDepartmentDown('${d.id}', 'department')" ${isLast ? 'disabled' : ''}>▼</button>
+                      </div>
+                    </td>
+                    <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded bg-slate-100 text-slate-600" value="${d.deptCd}" data-item-id="${d.id}" data-field="deptCd" readonly disabled /></td>
+                    <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${d.deptName}" data-item-id="${d.id}" data-field="deptName" /></td>
+                    <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${d.remarks || ''}" data-item-id="${d.id}" data-field="remarks" /></td>
+                    <td class="border border-slate-300 px-3 py-2 text-center"><button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200" onclick="deleteDepartmentRow('${d.id}', 'department')">削除</button></td>
+                  </tr>
+                `;
+              }).join('')}
+              <!-- 新規追加行 -->
+              <tr id="dept-new-row" class="bg-emerald-50/30 hover:bg-emerald-50/50 border-2 border-dashed border-emerald-300">
+                <td class="border border-slate-300 px-3 py-2 text-center"></td>
+                <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" placeholder="例: GB99" id="new-dept-code" /></td>
+                <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" placeholder="例: デジ開・新部署" id="new-dept-name" /></td>
+                <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" placeholder="備考" id="new-dept-remarks" /></td>
+                <td class="border border-slate-300 px-3 py-2 text-center"><button class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200" onclick="addNewDepartmentRow('department')">＋追加</button></td>
+              </tr>
             </tbody>
           </table>
         </div>
-        <button onclick="saveMasterData('department')" class="mt-4 px-4 py-2 bg-emerald-500 text-white rounded font-semibold hover:bg-emerald-600">保存</button>
+        <div class="mt-4 flex gap-2">
+          <button onclick="saveMasterData('department')" class="px-4 py-2 bg-emerald-500 text-white rounded font-semibold hover:bg-emerald-600">💾 保存</button>
+          <button onclick="renderMastersPanel()" class="px-4 py-2 bg-slate-300 text-slate-700 rounded font-semibold hover:bg-slate-400">↻ リセット</button>
+        </div>
       </section>
     `;
   } else if (type === 'award') {
@@ -2454,43 +2485,294 @@ function showMasterTable(type, masters) {
  */
 async function saveMasterData(type) {
   try {
-    const container = document.getElementById('masters-container');
-    const inputs = container.querySelectorAll(`input[data-item-id][data-field]`);
+    let items = [];
 
-    // テーブルから編集データを抽出
-    const itemsMap = new Map();
-    inputs.forEach(input => {
-      const itemId = input.dataset.itemId;
-      const field = input.dataset.field;
-      if (!itemsMap.has(itemId)) {
-        itemsMap.set(itemId, { id: itemId });
+    if (type === 'department') {
+      // 部署マスタ: テーブル行から直接データを抽出（新規行を含む）
+      const tbody = document.getElementById('dept-master-tbody');
+      const rows = tbody.querySelectorAll('tr[data-item-id]:not(#dept-new-row)');
+
+      if (rows.length === 0) {
+        alert('⚠️ 部署データがありません');
+        return;
       }
-      itemsMap.get(itemId)[field] = input.type === 'number' ? parseInt(input.value) || 0 : input.value;
-    });
 
-    const items = Array.from(itemsMap.values());
+      // 現在の並び順に基づいて display_order を割り当てながらデータを抽出
+      rows.forEach((row, index) => {
+        const itemId = row.dataset.itemId;
+        const deptCdInput = row.querySelector(`input[data-field="deptCd"]`);
+        const deptNameInput = row.querySelector(`input[data-field="deptName"]`);
+        const remarksInput = row.querySelector(`input[data-field="remarks"]`);
+
+        if (deptCdInput && deptNameInput) {
+          items.push({
+            id: itemId,
+            deptCd: deptCdInput.value.trim(),
+            deptName: deptNameInput.value.trim(),
+            displayOrder: index + 1, // 現在の行番号を display_order として割り当て
+            remarks: remarksInput ? remarksInput.value.trim() : '',
+          });
+        }
+      });
+
+      // 重複チェック
+      const deptCodes = new Set();
+      for (const item of items) {
+        if (deptCodes.has(item.deptCd)) {
+          alert(`❌ エラー: 部署コード '${item.deptCd}' が重複しています`);
+          return;
+        }
+        deptCodes.add(item.deptCd);
+      }
+    } else {
+      // その他のマスタ: 従来の方式で抽出
+      const container = document.getElementById('masters-container');
+      const inputs = container.querySelectorAll(`input[data-item-id][data-field]`);
+
+      if (inputs.length === 0) {
+        alert('⚠️ 編集対象がありません');
+        return;
+      }
+
+      const itemsMap = new Map();
+      inputs.forEach(input => {
+        const itemId = input.dataset.itemId;
+        const field = input.dataset.field;
+        if (!itemsMap.has(itemId)) {
+          itemsMap.set(itemId, { id: itemId });
+        }
+        itemsMap.get(itemId)[field] = input.type === 'number' ? parseInt(input.value) || 0 : input.value;
+      });
+
+      items = Array.from(itemsMap.values());
+    }
 
     // APIに送信
+    console.log(`[${type}] マスタ保存リクエスト送信`);
+    console.log(`  - アイテム数: ${items.length}`);
+    console.log(`  - 最初のアイテム: `, items[0]);
+    console.log(`  - 完全なペイロード: `, { items });
+
     const res = await adminFetch(`/api/admin/masters/${type}`, {
       method: 'POST',
       body: JSON.stringify({ items }),
     });
 
     if (!res.ok) {
-      const { errors } = await res.json();
-      alert(`保存エラー:\n${errors.join('\n')}`);
+      const json = await res.json();
+      const errors = json.errors || [json.error] || ['不明なエラーが発生しました'];
+      console.error('Save error response:', json);
+      alert(`❌ 保存エラー:\n${errors.join('\n')}`);
       return;
     }
 
     const result = await res.json();
+    console.log('Save result:', result);
     alert('✅ マスタを保存しました\n下書きランキングも再集計されました');
 
     // パネルを再描画
     await renderMastersPanel();
   } catch (err) {
+    console.error('saveMasterData error:', err);
     alert(`❌ 保存に失敗しました: ${err.message}`);
-    console.error('saveMasterData:', err);
   }
+}
+
+/**
+ * 部署マスタに新規行を追加
+ */
+function addNewDepartmentRow(type) {
+  const deptCode = document.getElementById('new-dept-code');
+  const deptName = document.getElementById('new-dept-name');
+  const deptRemarks = document.getElementById('new-dept-remarks');
+
+  const code = deptCode.value.trim();
+  const name = deptName.value.trim();
+  const remarks = deptRemarks.value.trim();
+
+  // バリデーション
+  if (!code) {
+    alert('部署コードを入力してください');
+    deptCode.focus();
+    return;
+  }
+  if (!name) {
+    alert('部署名を入力してください');
+    deptName.focus();
+    return;
+  }
+
+  // 部署コードの形式チェック
+  if (!/^[A-Z]{2}\d{2}$/.test(code)) {
+    const confirmed = confirm('⚠️ 部署コードが標準形式（例: GB20）ではありません。\n追加を続けますか？');
+    if (!confirmed) return;
+  }
+
+  // 【即時チェック】テーブル内で同じ部署コードが既に存在するかを確認
+  const tbody = document.getElementById('dept-master-tbody');
+  const existingRows = tbody.querySelectorAll('tr[data-item-id]');
+  for (const row of existingRows) {
+    const rowId = row.dataset.itemId;
+    if (rowId === 'dept-new-row') continue;
+
+    const existingCodeInput = row.querySelector(`input[data-field="deptCd"]`);
+    if (existingCodeInput && existingCodeInput.value.trim() === code) {
+      alert(`❌ エラー: 部署コード '${code}' は既に追加されています`);
+      deptCode.focus();
+      return;
+    }
+  }
+
+  // テーブルに新行を追加（新規行フォームの直前に挿入）
+  const newId = `dept_${code}`;
+  const rowCount = tbody.querySelectorAll('tr[data-item-id]:not(#dept-new-row)').length;
+  const newRow = document.createElement('tr');
+  newRow.className = 'hover:bg-emerald-50/50';
+  newRow.dataset.itemId = newId;
+  newRow.dataset.deptCode = code;
+
+  // 行号とボタンの HTML を生成
+  const isLast = true; // 新規行は常に最後
+  const buttonHtml = `
+    <div class="flex gap-1 justify-center">
+      <button class="px-1 py-0 text-xs font-bold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 rounded" onclick="moveDepartmentUp('${newId}', 'department')">▲</button>
+      <span class="text-center font-semibold text-slate-700 w-6">${rowCount + 1}</span>
+      <button class="px-1 py-0 text-xs font-bold text-slate-300 cursor-not-allowed rounded" disabled>▼</button>
+    </div>
+  `;
+
+  newRow.innerHTML = `
+    <td class="border border-slate-300 px-3 py-2 text-center">${buttonHtml}</td>
+    <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded bg-slate-100 text-slate-600" value="${code}" data-item-id="${newId}" data-field="deptCd" readonly disabled /></td>
+    <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${name}" data-item-id="${newId}" data-field="deptName" /></td>
+    <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${remarks}" data-item-id="${newId}" data-field="remarks" /></td>
+    <td class="border border-slate-300 px-3 py-2 text-center"><button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200" onclick="deleteDepartmentRow('${newId}', 'department')">削除</button></td>
+  `;
+
+  // 新規行の前に追加
+  const newRowInput = document.getElementById('dept-new-row');
+  tbody.insertBefore(newRow, newRowInput);
+
+  console.log(`✅ 部署を追加しました: ${code} (${name})`);
+
+  // フォームをリセット
+  deptCode.value = '';
+  deptName.value = '';
+  deptRemarks.value = '';
+  deptCode.focus();
+}
+
+/**
+ * 部署マスタの行を削除（画面から即座に削除）
+ */
+async function deleteDepartmentRow(itemId, type) {
+  const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
+  if (!row) {
+    console.error(`削除対象の行が見つかりません: ${itemId}`);
+    return;
+  }
+
+  const deptCodeInput = row.querySelector(`input[data-field="deptCd"]`);
+  const deptNameInput = row.querySelector(`input[data-field="deptName"]`);
+  const deptCode = deptCodeInput ? deptCodeInput.value : 'N/A';
+  const deptName = deptNameInput ? deptNameInput.value : 'N/A';
+
+  const confirmed = confirm(
+    `⚠️ 以下の部署を削除してもよろしいですか？\n\n` +
+    `部署CD: ${deptCode}\n` +
+    `部署名: ${deptName}\n\n` +
+    `※ 社員マスタや実績データで使用中の場合、保存時にエラーになります`
+  );
+  if (!confirmed) return;
+
+  row.remove();
+  refreshDepartmentOrder();
+  console.log(`✅ 部署行を削除しました: ${itemId} (${deptCode})`);
+}
+
+/**
+ * 部署マスタの行を上へ移動
+ */
+function moveDepartmentUp(itemId, type) {
+  const tbody = document.getElementById('dept-master-tbody');
+  const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
+  if (!row) return;
+
+  const prevRow = row.previousElementSibling;
+  if (prevRow && prevRow.id !== 'dept-new-row') {
+    tbody.insertBefore(row, prevRow);
+    refreshDepartmentOrder();
+    console.log(`✅ 部署を上へ移動しました: ${itemId}`);
+  }
+}
+
+/**
+ * 部署マスタの行を下へ移動
+ */
+function moveDepartmentDown(itemId, type) {
+  const tbody = document.getElementById('dept-master-tbody');
+  const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
+  if (!row) return;
+
+  const nextRow = row.nextElementSibling;
+  if (nextRow && nextRow.id !== 'dept-new-row') {
+    const nextNextRow = nextRow.nextElementSibling;
+    if (nextNextRow) {
+      tbody.insertBefore(row, nextNextRow);
+    } else {
+      tbody.appendChild(row);
+    }
+    refreshDepartmentOrder();
+    console.log(`✅ 部署を下へ移動しました: ${itemId}`);
+  }
+}
+
+/**
+ * 部署マスタの並び順を更新（行番号とボタン状態を再計算）
+ */
+function refreshDepartmentOrder() {
+  const tbody = document.getElementById('dept-master-tbody');
+  const rows = tbody.querySelectorAll('tr[data-item-id]:not(#dept-new-row)');
+
+  rows.forEach((row, index) => {
+    const isFirst = index === 0;
+    const isLast = index === rows.length - 1;
+
+    // 順序セルを更新
+    const orderCell = row.querySelector('td:first-child');
+    const upBtn = orderCell.querySelector('button:nth-child(1)');
+    const orderSpan = orderCell.querySelector('span');
+    const downBtn = orderCell.querySelector('button:nth-child(3)');
+
+    if (orderSpan) {
+      orderSpan.textContent = index + 1;
+    }
+
+    // ボタンの状態を更新
+    if (upBtn) {
+      if (isFirst) {
+        upBtn.disabled = true;
+        upBtn.classList.add('text-slate-300', 'cursor-not-allowed');
+        upBtn.classList.remove('bg-emerald-100', 'text-emerald-700', 'hover:bg-emerald-200');
+      } else {
+        upBtn.disabled = false;
+        upBtn.classList.remove('text-slate-300', 'cursor-not-allowed');
+        upBtn.classList.add('bg-emerald-100', 'text-emerald-700', 'hover:bg-emerald-200');
+      }
+    }
+
+    if (downBtn) {
+      if (isLast) {
+        downBtn.disabled = true;
+        downBtn.classList.add('text-slate-300', 'cursor-not-allowed');
+        downBtn.classList.remove('bg-emerald-100', 'text-emerald-700', 'hover:bg-emerald-200');
+      } else {
+        downBtn.disabled = false;
+        downBtn.classList.remove('text-slate-300', 'cursor-not-allowed');
+        downBtn.classList.add('bg-emerald-100', 'text-emerald-700', 'hover:bg-emerald-200');
+      }
+    }
+  });
 }
 
 /** 管理画面内のサブナビゲーション（タブ切り替え）を初期化 */

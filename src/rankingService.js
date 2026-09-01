@@ -556,7 +556,7 @@ function publishDraft() {
     throw new Error('下書きデータが生成されていません');
   }
 
-  // 1) ファイルシステム: draft/ → public/ へ全 CSV + employee_master.json をコピー
+  // 1) ファイルシステム: draft/ → public/ へ全 CSV + JSON ファイルをコピー
   ensureDirectoryExists(PUBLIC_DATA_DIR);
   const draftPaths = getCsvPaths('draft');
   const publicPaths = getCsvPaths('public');
@@ -581,9 +581,29 @@ function publishDraft() {
     fs.copyFileSync(draftMasterJson, publicMasterJson);
   }
 
+  // マスタJSONファイル群（draft/master/ → public/master/）をコピー
+  const draftMasterDir = path.join(DRAFT_DATA_DIR, 'master');
+  const publicMasterDir = path.join(PUBLIC_DATA_DIR, 'master');
+  if (fs.existsSync(draftMasterDir)) {
+    ensureDirectoryExists(publicMasterDir);
+    const masterFiles = [
+      'department_master.json',
+      'quality_point_master.json',
+      'scale_point_master.json',
+      'award_master.json',
+    ];
+    for (const masterFile of masterFiles) {
+      const draftMasterPath = path.join(draftMasterDir, masterFile);
+      const publicMasterPath = path.join(publicMasterDir, masterFile);
+      if (fs.existsSync(draftMasterPath)) {
+        fs.copyFileSync(draftMasterPath, publicMasterPath);
+      }
+    }
+  }
+
   // 2) メモリ: draft → public へのディープコピー（独立性を保証）
   cachePublic = JSON.parse(JSON.stringify(cacheDraft));
-  console.log(`[${new Date().toISOString()}] 本番公開実行: 下書きデータ（CSV + employee_master.json + キャッシュ）が public へ反映されました`);
+  console.log(`[${new Date().toISOString()}] 本番公開実行: 下書きデータ（CSV + JSON マスタ + キャッシュ）が public へ反映されました`);
   return cachePublic;
 }
 

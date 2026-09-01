@@ -647,14 +647,23 @@ router.post('/admin/masters/:type', (req, res) => {
   setNoCacheHeaders(res);
   try {
     const { type } = req.params;
-    const { items } = req.body;
+    let { items } = req.body;
     const fs = require('fs');
     const { validateQualityMaster, validateScaleMaster, validateDepartmentMaster, validateAwardMaster } = require('../src/data/masterValidation');
+
+    console.log(`[POST /api/admin/masters/${type}] リクエストボディ:`, req.body);
+    console.log(`[POST /api/admin/masters/${type}] items の型:`, typeof items, 'Array:', Array.isArray(items));
 
     // バリデーション: タイプチェック
     const validTypes = ['quality', 'scale', 'department', 'award'];
     if (!validTypes.includes(type)) {
       return res.status(400).json({ ok: false, error: `無効なマスタタイプです: ${type}` });
+    }
+
+    // items が undefined/null の場合は空配列にデフォルト
+    if (!Array.isArray(items)) {
+      console.warn(`[POST /api/admin/masters/${type}] items が配列ではありません。デフォルト値を使用します。`);
+      items = [];
     }
 
     // バリデーション: ビジネスルール
@@ -664,12 +673,34 @@ router.post('/admin/masters/:type', (req, res) => {
     } else if (type === 'scale') {
       validationResult = validateScaleMaster(items);
     } else if (type === 'department') {
-      validationResult = validateDepartmentMaster(items);
+      // 部署マスタは拡張バリデーション: 既存データとの比較、削除制限チェック
+      const masterDir = path.join(DRAFT_DATA_DIR, 'master');
+      const deptMasterPath = path.join(masterDir, 'department_master.json');
+
+      console.log(`[部署マスタ保存] deptMasterPath: ${deptMasterPath}`);
+      console.log(`[部署マスタ保存] ファイル存在: ${fs.existsSync(deptMasterPath)}`);
+
+      const oldDepartment = fs.existsSync(deptMasterPath)
+        ? JSON.parse(fs.readFileSync(deptMasterPath, 'utf8'))
+        : { items: [] };
+
+      console.log(`[部署マスタ保存] 既存部署数: ${oldDepartment.items ? oldDepartment.items.length : 0}`);
+      console.log(`[部署マスタ保存] 新規部署数: ${items.length}`);
+
+      validationResult = validateDepartmentMaster(items, {
+        oldItems: oldDepartment.items || [],
+        employeeMasterPath: path.join(DRAFT_DATA_DIR, 'employee_master.json'),
+        extractDataPath: path.join(DRAFT_DATA_DIR, '抽出データ.csv'),
+        checkDeletion: true,
+      });
     } else if (type === 'award') {
       validationResult = validateAwardMaster(items);
     }
 
+    console.log(`[${type}] バリデーション結果: ok=${validationResult.ok}, errors=${validationResult.errors.length}`);
+
     if (!validationResult.ok) {
+      console.error(`[${type}] バリデーション失敗:`, validationResult.errors);
       return res.status(422).json({ ok: false, errors: validationResult.errors, warnings: validationResult.warnings });
     }
 
@@ -714,6 +745,7 @@ router.post('/admin/masters/:type', (req, res) => {
           deptCd: d.deptCd,
           deptName: d.deptName,
           displayOrder: d.displayOrder || 0,
+          remarks: d.remarks || '',
           isActive: d.isActive !== false,
           createdAt: d.createdAt || new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -734,10 +766,15 @@ router.post('/admin/masters/:type', (req, res) => {
     }
 
     // ファイル保存
-    const filename = `${type}_point_master.json`;
+    // department型は department_master.json、その他は ${type}_point_master.json
+    const filename = type === 'department' ? 'department_master.json' : `${type}_point_master.json`;
     const filepath = path.join(masterDir, filename);
+
+    console.log(`[${type}] ファイル保存先: ${filepath}`);
+    console.log(`[${type}] 保存するJSON: ${JSON.stringify(masterjson).substring(0, 200)}...`);
+
     fs.writeFileSync(filepath, JSON.stringify(masterjson, null, 2), 'utf8');
-    console.log(`マスタ更新: ${filepath}`);
+    console.log(`✅ マスタ更新成功: ${filepath}`);
 
     // 下書きキャッシュを再読み込み
     try {
