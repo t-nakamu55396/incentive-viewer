@@ -1873,6 +1873,7 @@ async function performSearch() {
   const deptCd = document.getElementById('search-dept-cd')?.value.trim() || '';
   const empId = document.getElementById('search-emp-id')?.value.trim() || '';
   const empName = document.getElementById('search-emp-name')?.value.trim() || '';
+  const targetType = document.getElementById('search-target-type')?.value || ''; // v2.20.0: 対象区分フィルタ
   const resultsContainer = document.getElementById('search-results-container');
   const resultsBody = document.getElementById('search-results-body');
 
@@ -1895,7 +1896,7 @@ async function performSearch() {
     console.log('[PERFORM-SEARCH] v2.15.0 以降：employee_master.json のみを使用します');
   } catch (err) {
     console.error('下書きデータの取得に失敗:', err);
-    resultsBody.innerHTML = '<tr><td colspan="7" class="px-4 py-4 text-center text-red-600">データ取得に失敗しました</td></tr>';
+    resultsBody.innerHTML = '<tr><td colspan="6" class="px-4 py-4 text-center text-red-600">データ取得に失敗しました</td></tr>';
     resultsContainer.classList.remove('hidden');
     return;
   }
@@ -1912,6 +1913,15 @@ async function performSearch() {
   }
   if (empName) {
     filtered = filtered.filter((emp) => emp['社員名']?.includes(empName));
+  }
+  // v2.20.0: 対象区分フィルタリング
+  if (targetType) {
+    filtered = filtered.filter((emp) => {
+      const isTarget = !emp['不備']; // 不備=false なら対象
+      if (targetType === '1') return isTarget; // 対象のみ
+      if (targetType === '0') return !isTarget; // 対象外のみ
+      return true;
+    });
   }
 
   // 社員番号でソート（昇順、数値として処理）
@@ -1974,7 +1984,6 @@ async function performSearch() {
                 ${isTarget ? '対象' : '対象外'}
               </span>
             </td>
-            <td class="px-4 py-3 text-center text-sm">${hasModification}</td>
             <td class="px-4 py-3 text-center text-sm">
               <button type="button" class="inline-flex items-center gap-1 rounded px-3 py-1 text-xs font-bold text-slate-800 bg-slate-200 hover:bg-slate-300 transition"
                 onclick="openEditModal('${empId}')">
@@ -2103,8 +2112,9 @@ async function saveEmployeeOverrides() {
             deptCd: document.getElementById('search-dept-cd')?.value || '',
             empId: document.getElementById('search-emp-id')?.value || '',
             empName: document.getElementById('search-emp-name')?.value || '',
+            targetType: document.getElementById('search-target-type')?.value || '',
           };
-          if (currentSearch.deptCd || currentSearch.empId || currentSearch.empName) {
+          if (currentSearch.deptCd || currentSearch.empId || currentSearch.empName || currentSearch.targetType) {
             console.log('[SAVE-DEBUG] performSearch() を実行');
             await performSearch();
           }

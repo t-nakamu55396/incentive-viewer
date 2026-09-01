@@ -13,6 +13,8 @@ const {
 const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
 const { updateEmployeeMasterFromCsv } = require('../src/data/employeeMasterBuilder');
 
+const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder');
+
 const router = express.Router();
 
 /** キャッシュ無効化ヘッダーを設定する。 */
@@ -220,7 +222,7 @@ router.post('/admin/upload', (req, res) => {
       // 社員マスタ.csv の特別処理: employee_master.json に統合
       try {
         const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
-        const { updateCount, deleteCount } = updateEmployeeMasterFromCsv(tmpPath, masterJsonPath);
+        const { updateCount, deleteCount, errors: csvErrors } = updateEmployeeMasterFromCsv(tmpPath, masterJsonPath);
 
         // 一時ファイルを削除（CSV ファイル自体は保存しない）
         fs.unlinkSync(tmpPath);
@@ -229,12 +231,22 @@ router.post('/admin/upload', (req, res) => {
         recalculateDraft();
         data = getDraftRanking();
 
+        // 差異レポートを生成
+        const diffReport = generateMasterDiffReport(DRAFT_DATA_DIR);
+        let warnings = result.warnings || [];
+        if (diffReport.ok && diffReport.diffReportPath) {
+          warnings.push(
+            `差異レポート: ${path.basename(diffReport.diffReportPath)} を生成しました ` +
+            `(未登録: ${diffReport.unregisteredCount}件, 部署不一致: ${diffReport.deptMismatchCount}件)`
+          );
+        }
+
         return res.json({
           ok: true,
           kind,
           label: target.label,
           filename: filename || null,
-          warnings: result.warnings || [],
+          warnings,
           message: `社員マスタを更新しました（更新: ${updateCount}件、削除: ${deleteCount}件）`,
           totalEmployees: data.totalEmployees,
           generatedAt: data.generatedAt,
@@ -476,25 +488,33 @@ router.get('/admin/employee-master', (req, res) => {
  * - jocho_katen: 上長加点（-30～+30）を設定
  *
  * 処理フロー:
- * 1. リクエストボディから社員情報を取得
- * 2. employee_master.json に直接書き込み
- * 3. recalculateDraft() で即座に再集計
- * 4. ランキング、allEmployees に反映
+ * 1. リクエストボディから社員情報と updatedAt を取得
+ * 2. 楽観的ロック: サーバー側の updatedAt とクライアント側を比較
+ * 3. 競合なければ employee_master.json に直接書き込み
+ * 4. recalculateDraft() で即座に再集計
+ * 5. ランキング、allEmployees に反映
  *
- * リクエスト: { empNo: string, targetType: "対象"|"対象外", outOfScopeReason?: string, jochoKaten?: number }
- * 応答（成功）: { ok: true, message: "更新しました" }
- * 応答（エラー）: { ok: false, error: "エラーメッセージ" }（HTTP 400/500）
+ * リクエスト: {
+ *   empNo: string,
+ *   targetType: "対象"|"対象外",
+ *   outOfScopeReason?: string,
+ *   jochoKaten?: number,
+ *   updatedAt?: string (ISO 8601 形式、楽観的ロック用)
+ * }
+ * 応答（成功）: { ok: true, message: "更新しました", updatedAt: "..." }
+ * 応答（エラー）: { ok: false, error: "エラーメッセージ" }（HTTP 400/409/500）
  *
  * 重要な特性:
  * - CSV は保全（変更されない）
  * - employee_master.json のみが更新される
  * - 更新後、自動的に再集計が実行される
  * - draft のみ更新（public は管理者が明示的に「公開」するまで変わらない）
+ * - 楽観的ロック: 複数の管理者が同時に更新した場合、競合を検出して HTTP 409 を返す
  */
 router.post('/admin/employee-master/update', (req, res) => {
   setNoCacheHeaders(res);
   try {
-    const { empNo, targetType, outOfScopeReason, jochoKaten } = req.body;
+    const { empNo, targetType, outOfScopeReason, jochoKaten, updatedAt: clientUpdatedAt } = req.body;
 
     // バリデーション
     if (!empNo) {
@@ -512,6 +532,16 @@ router.post('/admin/employee-master/update', (req, res) => {
     const masterPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
     const master = loadEmployeeMaster(masterPath);
 
+    // 楽観的ロック: クライアント側の updatedAt とサーバー側を比較
+    if (clientUpdatedAt && master.updatedAt && master.updatedAt !== clientUpdatedAt) {
+      console.warn(`[楽観的ロック] 競合検出: クライアント側 updatedAt (${clientUpdatedAt}) != サーバー側 (${master.updatedAt})`);
+      return res.status(409).json({
+        ok: false,
+        error: '他の管理者が社員マスタを更新しました。最新の画面を読み直してください。',
+        serverUpdatedAt: master.updatedAt,
+      });
+    }
+
     // 社員が存在するか確認
     if (!master.employees || !master.employees[empNo]) {
       return res.status(404).json({ ok: false, error: `社員番号 ${empNo} が見つかりません` });
@@ -527,8 +557,25 @@ router.post('/admin/employee-master/update', (req, res) => {
       emp.jocho_katen = jochoKaten;
     }
 
-    // ファイルに保存
-    fs.writeFileSync(masterPath, JSON.stringify(master, null, 2), 'utf-8');
+    // employee_master のタイムスタンプを更新
+    master.updatedAt = new Date().toISOString();
+
+    // 一時ファイルに書き込み（原子性を確保）
+    const tempPath = `${masterPath}.tmp`;
+    try {
+      fs.writeFileSync(tempPath, JSON.stringify(master, null, 2), 'utf-8');
+      // 原子的に置換
+      if (fs.existsSync(masterPath)) {
+        fs.unlinkSync(masterPath);
+      }
+      fs.renameSync(tempPath, masterPath);
+    } catch (err) {
+      if (fs.existsSync(tempPath)) {
+        fs.unlinkSync(tempPath);
+      }
+      throw new Error(`employee_master.json の保存に失敗: ${err.message}`);
+    }
+
     console.log(`社員 ${empNo}（${emp.emp_name}）を更新: ${beforeTargetType} → ${targetType}`);
 
     // 再集計処理
@@ -543,6 +590,7 @@ router.post('/admin/employee-master/update', (req, res) => {
     res.json({
       ok: true,
       message: `社員 ${empNo}（${emp.emp_name}）を更新しました`,
+      updatedAt: master.updatedAt,
       updated: {
         empNo,
         empName: emp.emp_name,

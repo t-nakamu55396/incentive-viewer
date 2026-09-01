@@ -224,19 +224,27 @@ function loadEmployeeMaster(filePath) {
 /**
  * 社員マスタ.csv から employee_master.json を更新する（管理者がCSVをアップロードした場合）
  *
- * CSVフォーマット:
- * - 区分: 1=更新/追加, 2=削除, 空白=スキップ
- * - 社員番号: 従業員ID（必須）
- * - 社員名: 従業員名
- * - スキルポジション: 職位
- * - 部署CD: 部署コード
- * - 対象: 1=対象, 0=対象外
- * - 対象外理由: 対象外の場合の理由
- * - 上長加点: マネージャー追加ポイント（オプション）
+ * CSVフォーマット（固定8列）:
+ * [0] 区分: 1=更新/追加, 2=削除, 空白=スキップ
+ * [1] 社員番号: 従業員ID（必須）
+ * [2] 社員名: 従業員名（必須）
+ * [3] 部署CD: 部署コード（必須）
+ * [4] スキルポジション: 職位（必須）
+ * [5] 対象: 1=対象, 0=対象外（必須）
+ * [6] 対象外理由: 対象外の場合の理由（対象=1の場合は自動クリア）
+ * [7] 上長加点: マネージャー追加ポイント（オプション、空欄は既存値維持または0）
+ *
+ * バリデーション:
+ * - 各行の要素数が8未満の場合はエラー
+ * - 必須項目（区分, 社員番号, 社員名, 部署CD, スキルポジション, 対象）が空欄の場合はエラー
+ * - 対象=0（対象外）で対象外理由が空欄の場合は警告ログを出して "(理由未設定)" を自動設定
+ *
+ * 更新ロジック:
+ * - 区分=1の場合、既存社員でCSV側で空欄になっている項目は既存値を維持（据え置き）
  *
  * @param {string} csvPath - 社員マスタ.csv のパス
  * @param {string} masterJsonPath - employee_master.json のパス
- * @returns {{updateCount: number, deleteCount: number}}
+ * @returns {{updateCount: number, deleteCount: number, errors: string[]}}
  */
 function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
   if (!fs.existsSync(csvPath)) {
@@ -246,6 +254,7 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
   // 既存の employee_master.json を読み込む、または新規作成
   let master = {
     generatedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
     sourceVersion: {},
     employees: {},
   };
@@ -263,67 +272,257 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
   const { records } = loadCsvObjects(csvPath);
   let updateCount = 0;
   let deleteCount = 0;
+  const errors = [];
 
-  for (const record of records) {
-    const kind = String(record.区分 || '').trim();
-    const empNo = String(record.社員番号 || '').trim();
-    const empName = String(record.社員名 || '').trim();
-    const skillPos = String(record.スキルポジション || '').trim();
-    const deptCd = String(record.部署CD || '').trim();
-    const target = String(record.対象 || '').trim();
-    const reason = String(record.対象外理由 || '').trim();
-    const jochoKaten = parseInt(record.上長加点 || '0', 10) || 0;
+  for (let rowIndex = 0; rowIndex < records.length; rowIndex++) {
+    const record = records[rowIndex];
+
+    // 8列目まで存在を確認（厳密な検査）
+    const recordValues = Object.values(record);
+    if (recordValues.length < 8) {
+      const msg = `行 ${rowIndex + 1}: カラム数が不足しています（${recordValues.length}列、要8列以上）`;
+      errors.push(msg);
+      console.warn(msg);
+      continue;
+    }
+
+    // 列インデックスで取得（カラム名の順序に依存しない）
+    const columns = Object.values(record);
+    const kind = String(columns[0] || '').trim();
+    const empNo = String(columns[1] || '').trim();
+    const empName = String(columns[2] || '').trim();
+    const deptCd = String(columns[3] || '').trim();
+    const skillPos = String(columns[4] || '').trim();
+    const target = String(columns[5] || '').trim();
+    const reason = String(columns[6] || '').trim();
+    const jochoKatenStr = String(columns[7] || '').trim();
 
     // 区分が空欄またはその他の値はスキップ
     if (kind !== '1' && kind !== '2') {
       continue;
     }
 
-    // 社員番号が空欄はスキップ
-    if (!empNo) {
-      console.warn(`社員番号が空欄のため、スキップします（区分: ${kind}）`);
-      continue;
+    // 必須項目のバリデーション（区分=1の場合）
+    if (kind === '1') {
+      const missingFields = [];
+      if (!empNo) missingFields.push('社員番号');
+      if (!empName) missingFields.push('社員名');
+      if (!deptCd) missingFields.push('部署CD');
+      if (!skillPos) missingFields.push('スキルポジション');
+      if (!target) missingFields.push('対象');
+
+      if (missingFields.length > 0) {
+        const msg = `行 ${rowIndex + 1}: 必須項目が空欄です（${missingFields.join(', ')}）- スキップします`;
+        errors.push(msg);
+        console.warn(msg);
+        continue;
+      }
     }
 
     if (kind === '1') {
       // 更新/追加処理
       const targetType = target === '1' ? '対象' : '対象外';
-      const outOfScopeReason = target === '1' ? '' : reason;
 
+      // 既存社員か確認
+      const isExisting = master.employees.hasOwnProperty(empNo);
+      const existingEmployee = isExisting ? master.employees[empNo] : null;
+
+      // 対象外の場合、理由が空欄なら警告と自動設定
+      let outOfScopeReason = '';
+      if (target === '0') {
+        if (!reason) {
+          console.warn(`[社員マスタ更新] ${empNo}: 対象外で理由が空欄のため、デフォルト "(理由未設定)" を設定します`);
+          outOfScopeReason = '(理由未設定)';
+        } else {
+          outOfScopeReason = reason;
+        }
+      }
+
+      // 上長加点を数値変換（空欄の場合は既存値または0）
+      let jochoKaten = 0;
+      if (jochoKatenStr) {
+        const parsed = parseInt(jochoKatenStr, 10);
+        jochoKaten = Number.isNaN(parsed) ? 0 : parsed;
+      } else if (isExisting && existingEmployee.jocho_katen !== undefined) {
+        jochoKaten = existingEmployee.jocho_katen;
+      }
+
+      // マージ処理（既存値を維持する項目がある場合）
       master.employees[empNo] = {
         emp_no: empNo,
-        emp_name: empName,
-        dept_cd: deptCd,
-        skill_position: skillPos,
+        emp_name: empName || (existingEmployee?.emp_name || ''),
+        dept_cd: deptCd || (existingEmployee?.dept_cd || ''),
+        skill_position: skillPos || (existingEmployee?.skill_position || ''),
         target_type: targetType,
         out_of_scope_reason: outOfScopeReason,
         jocho_katen: jochoKaten,
       };
 
       updateCount++;
-      console.log(`[社員マスタ更新] ${empNo}（${empName}）: ${targetType}`);
+      console.log(`[社員マスタ更新] ${empNo}: ${targetType}`);
     } else if (kind === '2') {
       // 削除処理
       if (master.employees[empNo]) {
         delete master.employees[empNo];
         deleteCount++;
-        console.log(`[社員マスタ削除] ${empNo}（${empName}）`);
+        console.log(`[社員マスタ削除] ${empNo}`);
       }
     }
   }
 
-  // employee_master.json を保存
+  // 一時ファイルに書き込み（原子性を確保）
+  const masterDir = path.dirname(masterJsonPath);
+  if (!fs.existsSync(masterDir)) {
+    fs.mkdirSync(masterDir, { recursive: true });
+  }
+
+  const tempPath = `${masterJsonPath}.tmp`;
   master.generatedAt = new Date().toISOString();
-  fs.writeFileSync(masterJsonPath, JSON.stringify(master, null, 2), 'utf-8');
+  master.updatedAt = new Date().toISOString();
+
+  try {
+    fs.writeFileSync(tempPath, JSON.stringify(master, null, 2), 'utf-8');
+    // 原子的に置換
+    if (fs.existsSync(masterJsonPath)) {
+      fs.unlinkSync(masterJsonPath);
+    }
+    fs.renameSync(tempPath, masterJsonPath);
+  } catch (err) {
+    if (fs.existsSync(tempPath)) {
+      fs.unlinkSync(tempPath);
+    }
+    throw new Error(`employee_master.json の保存に失敗: ${err.message}`);
+  }
 
   console.log(`[社員マスタ更新完了] 更新: ${updateCount}件、削除: ${deleteCount}件`);
-  return { updateCount, deleteCount };
+  if (errors.length > 0) {
+    console.warn(`[社員マスタ更新] バリデーションエラー: ${errors.length}件`);
+  }
+
+  return { updateCount, deleteCount, errors };
+}
+
+/**
+ * 社員マスタと抽出データの不整合レポート（差異ファイル）を生成する
+ *
+ * チェック項目:
+ * 1. 抽出データ.csv に存在するが、社員マスタに未登録のため計算除外された社員（未登録社員）
+ * 2. 抽出データ.csv と 社員マスタで 部署CD が不一致の社員
+ *
+ * 出力先: data/draft/reports/master_diff_YYYYMMDD_HHMMSS.csv
+ *
+ * @param {string} draftDir - data/draft のパス
+ * @returns {{ok: boolean, diffReportPath: string|null, unregisteredCount: number, deptMismatchCount: number}}
+ */
+function generateMasterDiffReport(draftDir) {
+  const extractDataCsvPath = path.join(draftDir, '抽出データ.csv');
+  const masterJsonPath = path.join(draftDir, 'employee_master.json');
+  const reportsDir = path.join(draftDir, 'reports');
+
+  // ディレクトリが無ければ作成
+  if (!fs.existsSync(reportsDir)) {
+    fs.mkdirSync(reportsDir, { recursive: true });
+  }
+
+  try {
+    // 抽出データ.csv から社員情報を抽出
+    if (!fs.existsSync(extractDataCsvPath)) {
+      console.log(`[差異レポート] 抽出データ.csv が見つかりません: ${extractDataCsvPath}`);
+      return { ok: false, diffReportPath: null, unregisteredCount: 0, deptMismatchCount: 0 };
+    }
+
+    const { records: extractRecords } = loadCsvObjects(extractDataCsvPath);
+    const employeeMaster = loadEmployeeMaster(masterJsonPath);
+    const masterEmployees = employeeMaster.employees || {};
+
+    const diffItems = [];
+    let unregisteredCount = 0;
+    let deptMismatchCount = 0;
+
+    // 抽出データの各社員をチェック
+    const seenEmpNos = new Set();
+    for (const record of extractRecords) {
+      const empNo = String(record['社員番号'] || '').trim();
+      const deptCd = String(record['部署コード'] || '').trim();
+      const empName = String(record['社員名'] || '').trim();
+
+      if (!empNo || seenEmpNos.has(empNo)) continue;
+      seenEmpNos.add(empNo);
+
+      // チェック1: マスタに未登録
+      if (!masterEmployees[empNo]) {
+        unregisteredCount++;
+        diffItems.push({
+          種別: '未登録',
+          社員番号: empNo,
+          社員名: empName,
+          部署CD: deptCd,
+          マスタ部署CD: '',
+          不一致内容: 'マスタに未登録',
+        });
+        continue;
+      }
+
+      // チェック2: 部署CDが不一致
+      const masterEmp = masterEmployees[empNo];
+      if (masterEmp.dept_cd !== deptCd) {
+        deptMismatchCount++;
+        diffItems.push({
+          種別: '部署不一致',
+          社員番号: empNo,
+          社員名: empName,
+          部署CD: deptCd,
+          マスタ部署CD: masterEmp.dept_cd,
+          不一致内容: `抽出データ: ${deptCd} vs マスタ: ${masterEmp.dept_cd}`,
+        });
+      }
+    }
+
+    // 差異がない場合は空のレポートを生成（ファイルは作成しない）
+    if (diffItems.length === 0) {
+      console.log('[差異レポート] 不整合なし（レポートファイルは生成しません）');
+      return { ok: true, diffReportPath: null, unregisteredCount: 0, deptMismatchCount: 0 };
+    }
+
+    // CSV形式でレポートを生成
+    const timestamp = new Date().toISOString().replace(/[^\d]/g, '').substring(0, 14);
+    const reportPath = path.join(reportsDir, `master_diff_${timestamp}.csv`);
+
+    const headers = ['種別', '社員番号', '社員名', '部署CD', 'マスタ部署CD', '不一致内容'];
+    const csvLines = [
+      headers.map(h => `"${h}"`).join(','),
+      ...diffItems.map(item =>
+        [
+          item.種別,
+          item.社員番号,
+          item.社員名,
+          item.部署CD,
+          item.マスタ部署CD,
+          item.不一致内容,
+        ].map(v => `"${v}"`).join(',')
+      ),
+    ];
+
+    fs.writeFileSync(reportPath, csvLines.join('\n'), 'utf-8');
+    console.log(`[差異レポート] 生成完了: ${reportPath} (未登録: ${unregisteredCount}件, 部署不一致: ${deptMismatchCount}件)`);
+
+    return {
+      ok: true,
+      diffReportPath: reportPath,
+      unregisteredCount,
+      deptMismatchCount,
+    };
+  } catch (err) {
+    console.warn(`[差異レポート] 生成に失敗: ${err.message}`);
+    return { ok: false, diffReportPath: null, unregisteredCount: 0, deptMismatchCount: 0 };
+  }
 }
 
 module.exports = {
   buildEmployeeMaster,
   loadEmployeeMaster,
   updateEmployeeMasterFromCsv,
+  generateMasterDiffReport,
   computeFileHash,
   sourceHasChanged,
 };

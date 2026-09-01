@@ -91,7 +91,7 @@ function applyUserOverrides(ranking, employeeMaster = null, targetFlags = new Ma
   let result = ranking.filter((emp) => {
     const empNo = emp['社員番号'];
 
-    // 優先度: employee_master > targetFlags
+    // 優先度: employee_master > targetFlags > 削除判定
     if (employeeMasterMap.has(empNo)) {
       const masterEmp = employeeMasterMap.get(empNo);
       if (masterEmp.target_type === '対象外') {
@@ -101,17 +101,10 @@ function applyUserOverrides(ranking, employeeMaster = null, targetFlags = new Ma
       return true; // employee_master で対象なら含める
     }
 
-    // employee_master に記載なし。targetFlags を参照（レガシー互換性）
-    if (targetFlags && targetFlags.has(empNo)) {
-      const targetFlag = targetFlags.get(empNo);
-      if (targetFlag === '対象外') {
-        console.log(`[applyUserOverrides] 対象外を除外（targetFlags）: ${empNo}（${emp['社員名']}）`);
-        return false;
-      }
-    }
-
-    // 両方に記載なし → ランキングに含める
-    return true;
+    // v2.18.2: employee_master.json に存在しない（削除された）社員を除外
+    // employee_master.json が真実のソースなので、ここに記載なし = 削除対象
+    console.log(`[applyUserOverrides] 削除済み社員を除外: ${empNo}（${emp['社員名']}）`);
+    return false;
   });
 
   // 対象外除外後、順位を連番で再採番
@@ -309,14 +302,24 @@ function reload(mode = 'draft') {
     }
   }
 
-  // employee_master.json を生成（初回のみ、他のCSV更新では上書きしない）
+  // 【v2.19.0】employee_master.json の生成・更新ロジック
+  // 初回起動時のみ buildEmployeeMaster() を実行。一度ファイルが物理的に存在したら、
+  // その後は他のCSV（抽出データ.csv、集計.csv等）をアップロード・再集計しても
+  // employee_master.json を絶対に上書き・変更しない。
+  // 社員マスタの修正は「社員マスタ.csv」アップロード（routes/api.js の employee-master 処理）でのみ行う。
   const masterJsonPath = path.join(dir, 'employee_master.json');
-  if (!fs.existsSync(masterJsonPath) && fs.existsSync(dataCsvPath) && fs.existsSync(shuukeiCsvPath)) {
-    try {
-      buildEmployeeMaster(dataCsvPath, shuukeiCsvPath, masterCsvPath, masterJsonPath);
-    } catch (err) {
-      console.warn(`[${mode}] employee_master.json の生成に失敗（スキップします）:`, err.message);
+  if (!fs.existsSync(masterJsonPath)) {
+    if (fs.existsSync(dataCsvPath) && fs.existsSync(shuukeiCsvPath)) {
+      try {
+        buildEmployeeMaster(dataCsvPath, shuukeiCsvPath, masterCsvPath, masterJsonPath);
+        console.log(`[${new Date().toISOString()}] [${mode}] 初回起動: employee_master.json を生成しました`);
+      } catch (err) {
+        console.warn(`[${mode}] employee_master.json の生成に失敗（スキップします）:`, err.message);
+      }
     }
+  } else {
+    // employee_master.json が既に存在する場合は、再生成を行わない
+    console.log(`[${new Date().toISOString()}] [${mode}] employee_master.json は既に存在するため、上書きしません（手修正は社員マスタ.csvアップロード機能を使用してください）`);
   }
 
   const { records } = loadCsvObjects(dataCsvPath);
@@ -424,6 +427,9 @@ function reload(mode = 'draft') {
   }
 
   // employee_master.json から全社員の部署情報を取得（対象外社員対応）
+  // v2.19.1: 削除済み社員の完全非表示化
+  // allEmployees は employee_master.json に登録されている社員のみをベースに構築
+  // 社員マスタから削除された社員は検索結果から完全に除外される
   const employeeMasterMap = new Map();
   if (employeeMaster && employeeMaster.employees) {
     for (const [empNo, emp] of Object.entries(employeeMaster.employees)) {
@@ -431,39 +437,26 @@ function reload(mode = 'draft') {
     }
   }
 
-  const seenEmployees = new Set();
-  const allEmployees = records
-    .filter(r => {
-      // 重複排除：同じ社員番号は1回だけ
-      if (seenEmployees.has(r['社員番号'])) return false;
-      seenEmployees.add(r['社員番号']);
-      return true;
-    })
-    .map(r => {
-      const empId = r['社員番号'];
-      const rankingRow = rankingByEmpId.get(empId);
-      const isInRankingAll = !!rankingRow; // applyUserOverrides 前の ランキング状態
+  // 抽出データ.csv から社員情報を取得するためのマップを構築
+  const extractDataMap = new Map();
+  for (const record of records) {
+    const empId = String(record['社員番号'] || '').trim();
+    if (empId && !extractDataMap.has(empId)) {
+      extractDataMap.set(empId, record);
+    }
+  }
 
-      // isTarget の判定（優先順位: employee_master > targetFlags（集計.csv） > user_overrides）
-      // v2.18.1 以降：employee_master.json を最優先
-      let isTarget = isInRankingAll; // デフォルト
-      if (employeeMasterMap.has(empId)) {
-        // employee_master を優先適用（v2.18.1）
-        const masterEmp = employeeMasterMap.get(empId);
-        isTarget = masterEmp.target_type === '対象';
-      } else if (targetFlags.has(empId)) {
-        // 集計.csv の対象フラグを参照（employee_master に記載なし）
-        const targetFlag = targetFlags.get(empId);
-        isTarget = targetFlag === '対象';
-      } else {
-        // 両方に記載なし：user_overrides を参照（レガシー対応）
-        const override = userOverrides.employees[empId];
-        if (override !== undefined) {
-          isTarget = override.isTarget !== false;
-        }
-      }
+  // v2.19.1: allEmployees を employee_master.json をベースに構築
+  // employee_master.json に存在しない社員は検索結果から完全に除外
+  const allEmployees = Array.from(employeeMasterMap.entries())
+    .map(([empNo, masterEmp]) => {
+      const rankingRow = rankingByEmpId.get(empNo);
+      const extractRecord = extractDataMap.get(empNo);
 
-      // 部署情報取得（優先順位: ranking > employee_master > records）
+      // isTarget の判定: employee_master.json の target_type で判定
+      const isTarget = masterEmp.target_type === '対象';
+
+      // 部署情報取得（優先順位: ranking > employee_master）
       let deptCd = '';
       let deptName = '';
 
@@ -471,34 +464,22 @@ function reload(mode = 'draft') {
         // 対象者：ranking から取得
         deptCd = rankingRow['部署CD'];
         deptName = rankingRow['部署名'];
-      } else if (employeeMasterMap.has(empId)) {
+      } else {
         // 対象外社員：employee_master から取得
-        const masterEmp = employeeMasterMap.get(empId);
         deptCd = masterEmp.dept_cd || '';
         deptName = masters.departments?.get(masterEmp.dept_cd) || '';
-      } else {
-        // フォールバック：records から取得
-        deptCd = r['部署CD'] || '';
-        deptName = masters.departments?.get(r['部署CD']) || '';
       }
 
-      // 対象外理由取得（優先順位: employee_master > 集計.csv）
-      let deficiencyReason = '';
-      if (!isTarget && employeeMasterMap.has(empId)) {
-        // 対象外社員：employee_master から out_of_scope_reason を取得
-        deficiencyReason = employeeMasterMap.get(empId).out_of_scope_reason || '';
-      } else {
-        // 対象者または対象外社員の不備理由（集計.csv 由来）
-        deficiencyReason = reasons.get(empId) || '';
-      }
+      // 対象外理由取得：employee_master から取得
+      const deficiencyReason = !isTarget ? masterEmp.out_of_scope_reason || '' : '';
 
       return {
-        '社員番号': empId,
-        '社員名': r['社員名'],
+        '社員番号': empNo,
+        '社員名': masterEmp.emp_name,
         '部署CD': deptCd,
         '部署名': deptName,
-        'スキルポジション': rankingRow ? rankingRow['スキルポジション'] : (r['スキルポジション'] || ''),
-        '上長加点': rankingRow ? rankingRow['上長加点'] : (r['上長加点'] || 0),
+        'スキルポジション': rankingRow ? rankingRow['スキルポジション'] : (masterEmp.skill_position || ''),
+        '上長加点': rankingRow ? rankingRow['上長加点'] : (masterEmp.jocho_katen || 0),
         '不備': !isTarget, // isTarget = false = 対象外
         '不備理由': deficiencyReason,
       };
