@@ -293,14 +293,17 @@ function validateAwardMaster(items) {
   }
 
   // 昇順チェック（重要: recalculateRanks() で maxRank 昇順が前提）
-  const sortedMaxRanks = Array.from(maxRanks)
-    .filter(x => x !== Infinity)
-    .sort((a, b) => a - b);
-  for (let i = 1; i < sortedMaxRanks.length; i++) {
-    if (sortedMaxRanks[i] <= sortedMaxRanks[i - 1]) {
-      errors.push(`[賞判定] maxRank が昇順でありません`);
+  // 元の items 配列の順序に沿って maxRank を検査
+  let prevFiniteMaxRank = -Infinity;
+  for (const [i, item] of items.entries()) {
+    const normalizedMaxRank = item.maxRank === null ? Infinity : item.maxRank;
+    if (normalizedMaxRank === Infinity) continue; // 最下位は順序チェック対象外
+
+    if (normalizedMaxRank <= prevFiniteMaxRank) {
+      errors.push(`[賞判定] maxRank が昇順でありません（${items[i-1]?.awardName || 'N/A'} の ${prevFiniteMaxRank} の後に ${item.awardName} の ${normalizedMaxRank} があります）`);
       break;
     }
+    prevFiniteMaxRank = normalizedMaxRank;
   }
 
   // Infinity が存在するか（最下位区分）

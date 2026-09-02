@@ -2595,28 +2595,49 @@ function showMasterTable(type, masters) {
     tableHtml = `
       <section class="glass-card p-6">
         <h3 class="text-base font-bold text-slate-900 mb-4">賞判定マスタ</h3>
-        <p class="text-xs text-slate-500 mb-4">順位に応じた賞判定設定</p>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm border-collapse">
+        <p class="text-xs text-slate-500 mb-4">各賞を「何位まで」対象とするかを設定します。（例: トップ賞=1 ➔ 1位のみ / 金賞=3 ➔ 2位〜3位 / 銀賞=10 ➔ 4位〜10位）</p>
+        <div class="overflow-x-auto" style="display: inline-block; width: auto;">
+          <table class="text-sm border-collapse" id="award-master-table" style="width: auto;">
             <thead>
               <tr class="bg-purple-50">
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">順位上限</th>
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">賞名</th>
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">賞キー</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: auto; min-width: 100px;">賞識別キー</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: auto; min-width: 140px;">賞名</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 120px;">対象順位</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="award-tbody">
               ${items.map((a, i) => `
-                <tr class="hover:bg-purple-50/50">
-                  <td class="border border-slate-300 px-3 py-2 text-center">${a.maxRank === null ? '以上' : a.maxRank}位</td>
-                  <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${a.awardName}" data-item-id="${a.id}" data-field="awardName" /></td>
-                  <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" value="${a.awardKey}" data-item-id="${a.id}" data-field="awardKey" disabled /></td>
+                <tr class="hover:bg-purple-50/50" data-item-id="${a.id}" data-award-index="${i}">
+                  <td class="border border-slate-300 px-3 py-2">
+                    <input type="text" class="w-full px-2 py-1 border rounded bg-slate-100 text-slate-600 award-key"
+                      value="${a.awardKey}"
+                      data-item-id="${a.id}"
+                      data-field="awardKey"
+                      readonly disabled />
+                  </td>
+                  <td class="border border-slate-300 px-3 py-2">
+                    <input type="text" class="w-full px-2 py-1 border rounded award-name"
+                      value="${a.awardName}"
+                      data-item-id="${a.id}"
+                      data-field="awardName" />
+                  </td>
+                  <td class="border border-slate-300 px-3 py-2 text-center">
+                    <input type="number" class="w-20 px-2 py-1 border rounded text-center award-max-rank"
+                      value="${a.maxRank === null ? '' : a.maxRank}"
+                      data-item-id="${a.id}"
+                      data-field="maxRank"
+                      min="1"
+                      ${a.maxRank === null ? 'disabled' : ''} />
+                  </td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
         </div>
-        <button onclick="saveMasterData('award')" class="mt-4 px-4 py-2 bg-purple-500 text-white rounded font-semibold hover:bg-purple-600">保存</button>
+        <div class="mt-4 flex gap-2">
+          <button onclick="saveMasterData('award')" class="px-4 py-2 text-white font-bold rounded shadow transition" style="background-color: #a855f7 !important; color: #ffffff !important;">💾 保存</button>
+          <span id="award-save-status" class="text-sm text-slate-500"></span>
+        </div>
       </section>
     `;
   }
@@ -2738,26 +2759,52 @@ async function saveMasterData(type) {
         deptCodes.add(item.deptCd);
       }
     } else if (type === 'award') {
-      // 賞判定マスタ: 従来の方式で抽出
-      const container = document.getElementById('masters-container');
-      const inputs = container.querySelectorAll(`input[data-item-id][data-field]`);
+      // 賞判定マスタ: テーブル行から直接データを抽出
+      const tbody = document.getElementById('award-tbody');
+      const rows = tbody.querySelectorAll('tr[data-item-id]');
 
-      if (inputs.length === 0) {
-        alert('⚠️ 編集対象がありません');
+      if (rows.length === 0) {
+        alert('⚠️ 賞判定データがありません');
         return;
       }
 
-      const itemsMap = new Map();
-      inputs.forEach(input => {
-        const itemId = input.dataset.itemId;
-        const field = input.dataset.field;
-        if (!itemsMap.has(itemId)) {
-          itemsMap.set(itemId, { id: itemId });
+      const maxRanks = [];
+      rows.forEach(row => {
+        const itemId = row.dataset.itemId;
+        const awardNameInp = row.querySelector('.award-name');
+        const maxRankInp = row.querySelector('.award-max-rank');
+        const awardKeyInp = row.querySelector('.award-key');
+
+        const maxRankValue = maxRankInp.disabled ? null : parseInt(maxRankInp.value) || null;
+
+        items.push({
+          id: itemId,
+          awardName: awardNameInp.value.trim(),
+          maxRank: maxRankValue === null ? null : maxRankValue,
+          awardKey: awardKeyInp.value.trim(),
+        });
+
+        if (maxRankValue !== null) {
+          maxRanks.push(maxRankValue);
         }
-        itemsMap.get(itemId)[field] = input.type === 'number' ? parseInt(input.value) || 0 : input.value;
       });
 
-      items = Array.from(itemsMap.values());
+      // 【バリデーション1】maxRank が 1 以上の整数であることを確認
+      for (const item of items) {
+        if (item.maxRank !== null && (!Number.isInteger(item.maxRank) || item.maxRank < 1)) {
+          alert(`❌ エラー: 対象順位は1以上の整数である必要があります（${item.awardName}）`);
+          return;
+        }
+      }
+
+      // 【バリデーション2】maxRank が昇順であることを確認（順位の逆転チェック）
+      const finiteMaxRanks = maxRanks.filter(x => Number.isFinite(x)).sort((a, b) => a - b);
+      for (let i = 1; i < finiteMaxRanks.length; i++) {
+        if (finiteMaxRanks[i] <= finiteMaxRanks[i - 1]) {
+          alert(`❌ エラー: 対象順位が昇順でありません。順位を整理してください。\n例: 1 → 3 → 10 → 115 → 無制限`);
+          return;
+        }
+      }
     }
 
     // APIに送信

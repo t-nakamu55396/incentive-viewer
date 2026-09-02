@@ -722,18 +722,20 @@ router.post('/admin/masters/:type', (req, res) => {
       // 自動ラベル生成
       const itemsWithLabels = sortedItems.map((q, idx) => {
         let label;
-        if (q.lowerBound === null || q.lowerBound === undefined || !Number.isFinite(q.lowerBound)) {
-          // 最下位ランク
+        if (idx === 0) {
+          // 1番上：上限なし
+          label = `${q.lowerBound.toFixed(2)}%以上`;
+        } else if (q.lowerBound === null || q.lowerBound === undefined || !Number.isFinite(q.lowerBound) || q.lowerBound === -Infinity) {
+          // 1番下（下限なし）：最下位未満
           const prevBound = sortedItems[idx - 1]?.lowerBound;
-          if (prevBound !== null && Number.isFinite(prevBound)) {
-            label = `${(prevBound - 0.01).toFixed(2)}%未満`;
-          } else {
-            label = '0%以上';
-          }
+          label = (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity)
+            ? `${(prevBound - 0.01).toFixed(2)}%未満`
+            : '0%以上';
         } else {
-          const nextBound = sortedItems[idx + 1]?.lowerBound;
-          if (nextBound !== null && Number.isFinite(nextBound)) {
-            label = `${q.lowerBound.toFixed(2)}%～${(nextBound - 0.01).toFixed(2)}%`;
+          // 2番目以降：1つ上の行（idx - 1）の下限値 - 0.01 を上限とする
+          const prevBound = sortedItems[idx - 1]?.lowerBound;
+          if (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity) {
+            label = `${q.lowerBound.toFixed(2)}%～${(prevBound - 0.01).toFixed(2)}%`;
           } else {
             label = `${q.lowerBound.toFixed(2)}%以上`;
           }
@@ -764,18 +766,20 @@ router.post('/admin/masters/:type', (req, res) => {
       // 自動ラベル生成
       const itemsWithLabels = sortedItems.map((s, idx) => {
         let label;
-        if (s.lowerBound === null || s.lowerBound === undefined || !Number.isFinite(s.lowerBound)) {
-          // 最下位ランク
+        if (idx === 0) {
+          // 1番上：上限なし
+          label = `${s.lowerBound.toLocaleString('ja-JP')}円以上`;
+        } else if (s.lowerBound === null || s.lowerBound === undefined || !Number.isFinite(s.lowerBound) || s.lowerBound === -Infinity) {
+          // 1番下（下限なし）：最下位未満
           const prevBound = sortedItems[idx - 1]?.lowerBound;
-          if (prevBound !== null && Number.isFinite(prevBound)) {
-            label = `${(prevBound - 1).toLocaleString('ja-JP')}円未満`;
-          } else {
-            label = '0円以上';
-          }
+          label = (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity)
+            ? `${(prevBound - 1).toLocaleString('ja-JP')}円未満`
+            : '0円以上';
         } else {
-          const nextBound = sortedItems[idx + 1]?.lowerBound;
-          if (nextBound !== null && Number.isFinite(nextBound)) {
-            label = `${s.lowerBound.toLocaleString('ja-JP')}円～${(nextBound - 1).toLocaleString('ja-JP')}円`;
+          // 2番目以降：1つ上の行（idx - 1）の下限値 - 1 を上限とする
+          const prevBound = sortedItems[idx - 1]?.lowerBound;
+          if (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity) {
+            label = `${s.lowerBound.toLocaleString('ja-JP')}円～${(prevBound - 1).toLocaleString('ja-JP')}円`;
           } else {
             label = `${s.lowerBound.toLocaleString('ja-JP')}円以上`;
           }
@@ -812,22 +816,42 @@ router.post('/admin/masters/:type', (req, res) => {
         })),
       };
     } else if (type === 'award') {
+      // 昇順ソート（award_key順：top < gold < silver < bronze < expect < none）
+      const awardKeyOrder = ['top', 'gold', 'silver', 'bronze', 'expect', 'none'];
+      const sortedItems = [...items].sort((a, b) => {
+        const keyA = a.awardKey || '';
+        const keyB = b.awardKey || '';
+        const indexA = awardKeyOrder.indexOf(keyA);
+        const indexB = awardKeyOrder.indexOf(keyB);
+        return (indexA >= 0 ? indexA : 999) - (indexB >= 0 ? indexB : 999);
+      });
+
       masterjson = {
         version: '1.0',
         section_name: '賞判定',
-        items: items.map(a => ({
+        updatedAt: new Date().toISOString(),
+        items: sortedItems.map(a => ({
           id: a.id,
-          maxRank: a.maxRank === Infinity ? null : a.maxRank,
+          maxRank: a.maxRank === Infinity || a.maxRank === null ? null : a.maxRank,
           awardName: a.awardName,
           awardKey: a.awardKey,
-          description: a.description || `${a.awardName}（順位上限: ${a.maxRank === Infinity ? '以上' : a.maxRank}）`,
+          description: a.description || `${a.awardName}（順位上限: ${a.maxRank === Infinity || a.maxRank === null ? '以上' : a.maxRank}）`,
+          createdAt: a.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
         })),
       };
     }
 
     // ファイル保存
-    // department型は department_master.json、その他は ${type}_point_master.json
-    const filename = type === 'department' ? 'department_master.json' : `${type}_point_master.json`;
+    // department型は department_master.json、award型は award_master.json、その他は ${type}_point_master.json
+    let filename;
+    if (type === 'department') {
+      filename = 'department_master.json';
+    } else if (type === 'award') {
+      filename = 'award_master.json';
+    } else {
+      filename = `${type}_point_master.json`;
+    }
     const filepath = path.join(masterDir, filename);
 
     console.log(`[${type}] ファイル保存先: ${filepath}`);
