@@ -4,48 +4,48 @@
   "items": [
     {
       "id": "quality_tier_0",
-      "label": "120.00%～107.99%",
+      "label": "120.00%～109.99%",
       "lowerBound": 120,
       "point": 100,
-      "description": "120.00%～107.99%",
-      "createdAt": "2026-09-02T00:41:48.205Z",
-      "updatedAt": "2026-09-02T00:41:48.205Z"
+      "description": "120.00%～109.99%",
+      "createdAt": "2026-09-02T00:48:28.757Z",
+      "updatedAt": "2026-09-02T00:48:28.757Z"
     },
     {
       "id": "quality_tier_1",
-      "label": "108.00%～103.99%",
-      "lowerBound": 108,
+      "label": "110.00%～103.99%",
+      "lowerBound": 110,
       "point": 80,
-      "description": "108.00%～103.99%",
-      "createdAt": "2026-09-02T00:41:48.205Z",
-      "updatedAt": "2026-09-02T00:41:48.205Z"
+      "description": "110.00%～103.99%",
+      "createdAt": "2026-09-02T00:48:28.757Z",
+      "updatedAt": "2026-09-02T00:48:28.757Z"
     },
     {
       "id": "quality_tier_2",
-      "label": "104.00%～89.99%",
+      "label": "104.00%～97.99%",
       "lowerBound": 104,
       "point": 60,
-      "description": "104.00%～89.99%",
-      "createdAt": "2026-09-02T00:41:48.205Z",
-      "updatedAt": "2026-09-02T00:41:48.205Z"
+      "description": "104.00%～97.99%",
+      "createdAt": "2026-09-02T00:48:28.757Z",
+      "updatedAt": "2026-09-02T00:48:28.757Z"
     },
     {
       "id": "quality_tier_3",
-      "label": "90.00%以上",
-      "lowerBound": 90,
+      "label": "98.00%以上",
+      "lowerBound": 98,
       "point": 40,
-      "description": "90.00%以上",
-      "createdAt": "2026-09-02T00:41:48.205Z",
-      "updatedAt": "2026-09-02T00:41:48.205Z"
+      "description": "98.00%以上",
+      "createdAt": "2026-09-02T00:48:28.757Z",
+      "updatedAt": "2026-09-02T00:48:28.757Z"
     },
     {
       "id": "quality_tier_4",
-      "label": "89.99%未満",
+      "label": "97.99%未満",
       "lowerBound": null,
       "point": 0,
-      "description": "89.99%未満",
-      "createdAt": "2026-09-02T00:41:48.205Z",
-      "updatedAt": "2026-09-02T00:41:48.205Z"
+      "description": "97.99%未満",
+      "createdAt": "2026-09-02T00:48:28.757Z",
+      "updatedAt": "2026-09-02T00:48:28.757Z"
     }
   ]
 }
