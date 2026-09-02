@@ -3016,19 +3016,15 @@ function initAdminSubNav() {
   renderMastersPanel().catch(err => console.error('マスタパネル描画エラー:', err));
 }
 
-/** 品質マスタのリアルタイム更新：入力値変更時にラベルを再計算・再描画＆DOM並び替え */
-function updateQualityLabels() {
+/** 品質マスタ：ラベルテキストのみ更新（input イベント時、フォーカス保持） */
+function updateQualityLabelsTextOnly() {
   const tbody = document.getElementById('quality-tbody');
   if (!tbody) return;
 
-  // 保護：質問フォーム行を保存
-  const newRowForm = document.getElementById('quality-new-row');
-
-  // Step 1: 全行データを収集（#quality-new-row を除外）
   const rows = Array.from(tbody.querySelectorAll('tr[data-item-id]:not(#quality-new-row)'));
   const items = rows.map(row => ({
     id: row.dataset.itemId,
-    row: row, // 元の <tr> 要素を参照で保持
+    row: row,
     lowerBound: (() => {
       const inp = row.querySelector('.quality-lower-bound');
       return inp.value === '' || inp.value === null ? null : parseFloat(inp.value);
@@ -3036,25 +3032,80 @@ function updateQualityLabels() {
     point: parseInt(row.querySelector('.quality-point').value) || 0,
   }));
 
-  // Step 2: ソート（ポイント降順、同一時は下限値降順）
-  // 最下位ランク（lowerBound=null）は常に最後
+  // ソート（lowerBound 降順、同一時は point 降順）
   const itemsWithoutNull = items.filter(x => x.lowerBound !== null);
   const itemsWithNull = items.filter(x => x.lowerBound === null);
 
   itemsWithoutNull.sort((a, b) => {
-    if (a.point !== b.point) return b.point - a.point;
-    return (b.lowerBound ?? -Infinity) - (a.lowerBound ?? -Infinity);
+    // lowerBound 降順（大きい順）
+    if (b.lowerBound !== a.lowerBound) return b.lowerBound - a.lowerBound;
+    // point 降順（大きい順）
+    return b.point - a.point;
   });
 
   const sorted = [...itemsWithoutNull, ...itemsWithNull];
 
-  // Step 3: DOM を並び替え（insertBefore で順序を制御）
+  // ラベルテキストのみ更新（DOM 構造変更なし）
+  sorted.forEach((item, idx) => {
+    let label;
+    if (item.lowerBound === null || !Number.isFinite(item.lowerBound)) {
+      const prevBound = sorted[idx - 1]?.lowerBound;
+      if (prevBound !== null && Number.isFinite(prevBound)) {
+        label = `${(prevBound - 0.01).toFixed(2)}%未満`;
+      } else {
+        label = '0%以上';
+      }
+    } else {
+      const nextBound = sorted[idx + 1]?.lowerBound;
+      if (nextBound !== null && Number.isFinite(nextBound)) {
+        label = `${item.lowerBound.toFixed(2)}%～${(nextBound - 0.01).toFixed(2)}%`;
+      } else {
+        label = `${item.lowerBound.toFixed(2)}%以上`;
+      }
+    }
+
+    const labelCell = item.row.querySelector('[data-quality-label]');
+    if (labelCell) labelCell.textContent = label;
+  });
+}
+
+/** 品質マスタ：ソート＆DOM 並び替え（change/blur イベント時、フォーカス外時） */
+function updateQualityLabelsWithSort() {
+  const tbody = document.getElementById('quality-tbody');
+  if (!tbody) return;
+
+  const newRowForm = document.getElementById('quality-new-row');
+  const rows = Array.from(tbody.querySelectorAll('tr[data-item-id]:not(#quality-new-row)'));
+  const items = rows.map(row => ({
+    id: row.dataset.itemId,
+    row: row,
+    lowerBound: (() => {
+      const inp = row.querySelector('.quality-lower-bound');
+      return inp.value === '' || inp.value === null ? null : parseFloat(inp.value);
+    })(),
+    point: parseInt(row.querySelector('.quality-point').value) || 0,
+  }));
+
+  // ソート（lowerBound 降順、同一時は point 降順）
+  const itemsWithoutNull = items.filter(x => x.lowerBound !== null);
+  const itemsWithNull = items.filter(x => x.lowerBound === null);
+
+  itemsWithoutNull.sort((a, b) => {
+    // lowerBound 降順（大きい順）
+    if (b.lowerBound !== a.lowerBound) return b.lowerBound - a.lowerBound;
+    // point 降順（大きい順）
+    return b.point - a.point;
+  });
+
+  const sorted = [...itemsWithoutNull, ...itemsWithNull];
+
+  // DOM を並び替え
   sorted.forEach((item, idx) => {
     const insertBeforeEl = sorted[idx + 1]?.row || newRowForm;
     tbody.insertBefore(item.row, insertBeforeEl);
   });
 
-  // Step 4: 各行のラベルを更新
+  // ラベルを更新
   sorted.forEach((item, idx) => {
     let label;
     if (item.lowerBound === null || !Number.isFinite(item.lowerBound)) {
@@ -3077,25 +3128,26 @@ function updateQualityLabels() {
     if (labelCell) labelCell.textContent = label;
   });
 
-  // Step 5: 質問フォーム行が最後に配置されていることを確認
+  // 質問フォーム行が最後に固定
   if (newRowForm && newRowForm.parentNode === tbody) {
     tbody.appendChild(newRowForm);
   }
 }
 
-/** 規模マスタのリアルタイム更新：入力値変更時にラベルを再計算・再描画＆DOM並び替え */
-function updateScaleLabels() {
+/** 品質マスタ：後方互換性のための統合関数 */
+function updateQualityLabels() {
+  updateQualityLabelsWithSort();
+}
+
+/** 規模マスタ：ラベルテキストのみ更新（input イベント時、フォーカス保持） */
+function updateScaleLabelsTextOnly() {
   const tbody = document.getElementById('scale-tbody');
   if (!tbody) return;
 
-  // 保護：質問フォーム行を保存
-  const newRowForm = document.getElementById('scale-new-row');
-
-  // Step 1: 全行データを収集（#scale-new-row を除外）
   const rows = Array.from(tbody.querySelectorAll('tr[data-item-id]:not(#scale-new-row)'));
   const items = rows.map(row => ({
     id: row.dataset.itemId,
-    row: row, // 元の <tr> 要素を参照で保持
+    row: row,
     lowerBound: (() => {
       const inp = row.querySelector('.scale-lower-bound');
       return inp.value === '' || inp.value === null ? null : parseInt(inp.value);
@@ -3103,25 +3155,80 @@ function updateScaleLabels() {
     point: parseInt(row.querySelector('.scale-point').value) || 0,
   }));
 
-  // Step 2: ソート（ポイント降順、同一時は下限値降順）
-  // 最下位ランク（lowerBound=null）は常に最後
+  // ソート（lowerBound 降順、同一時は point 降順）
   const itemsWithoutNull = items.filter(x => x.lowerBound !== null);
   const itemsWithNull = items.filter(x => x.lowerBound === null);
 
   itemsWithoutNull.sort((a, b) => {
-    if (a.point !== b.point) return b.point - a.point;
-    return (b.lowerBound ?? -Infinity) - (a.lowerBound ?? -Infinity);
+    // lowerBound 降順（大きい順）
+    if (b.lowerBound !== a.lowerBound) return b.lowerBound - a.lowerBound;
+    // point 降順（大きい順）
+    return b.point - a.point;
   });
 
   const sorted = [...itemsWithoutNull, ...itemsWithNull];
 
-  // Step 3: DOM を並び替え（insertBefore で順序を制御）
+  // ラベルテキストのみ更新（DOM 構造変更なし）
+  sorted.forEach((item, idx) => {
+    let label;
+    if (item.lowerBound === null || !Number.isFinite(item.lowerBound)) {
+      const prevBound = sorted[idx - 1]?.lowerBound;
+      if (prevBound !== null && Number.isFinite(prevBound)) {
+        label = `${(prevBound - 1).toLocaleString('ja-JP')}円未満`;
+      } else {
+        label = '0円以上';
+      }
+    } else {
+      const nextBound = sorted[idx + 1]?.lowerBound;
+      if (nextBound !== null && Number.isFinite(nextBound)) {
+        label = `${item.lowerBound.toLocaleString('ja-JP')}円～${(nextBound - 1).toLocaleString('ja-JP')}円`;
+      } else {
+        label = `${item.lowerBound.toLocaleString('ja-JP')}円以上`;
+      }
+    }
+
+    const labelCell = item.row.querySelector('[data-scale-label]');
+    if (labelCell) labelCell.textContent = label;
+  });
+}
+
+/** 規模マスタ：ソート＆DOM 並び替え（change/blur イベント時、フォーカス外時） */
+function updateScaleLabelsWithSort() {
+  const tbody = document.getElementById('scale-tbody');
+  if (!tbody) return;
+
+  const newRowForm = document.getElementById('scale-new-row');
+  const rows = Array.from(tbody.querySelectorAll('tr[data-item-id]:not(#scale-new-row)'));
+  const items = rows.map(row => ({
+    id: row.dataset.itemId,
+    row: row,
+    lowerBound: (() => {
+      const inp = row.querySelector('.scale-lower-bound');
+      return inp.value === '' || inp.value === null ? null : parseInt(inp.value);
+    })(),
+    point: parseInt(row.querySelector('.scale-point').value) || 0,
+  }));
+
+  // ソート（lowerBound 降順、同一時は point 降順）
+  const itemsWithoutNull = items.filter(x => x.lowerBound !== null);
+  const itemsWithNull = items.filter(x => x.lowerBound === null);
+
+  itemsWithoutNull.sort((a, b) => {
+    // lowerBound 降順（大きい順）
+    if (b.lowerBound !== a.lowerBound) return b.lowerBound - a.lowerBound;
+    // point 降順（大きい順）
+    return b.point - a.point;
+  });
+
+  const sorted = [...itemsWithoutNull, ...itemsWithNull];
+
+  // DOM を並び替え
   sorted.forEach((item, idx) => {
     const insertBeforeEl = sorted[idx + 1]?.row || newRowForm;
     tbody.insertBefore(item.row, insertBeforeEl);
   });
 
-  // Step 4: 各行のラベルを更新
+  // ラベルを更新
   sorted.forEach((item, idx) => {
     let label;
     if (item.lowerBound === null || !Number.isFinite(item.lowerBound)) {
@@ -3144,10 +3251,15 @@ function updateScaleLabels() {
     if (labelCell) labelCell.textContent = label;
   });
 
-  // Step 5: 質問フォーム行が最後に配置されていることを確認
+  // 質問フォーム行が最後に固定
   if (newRowForm && newRowForm.parentNode === tbody) {
     tbody.appendChild(newRowForm);
   }
+}
+
+/** 規模マスタ：後方互換性のための統合関数 */
+function updateScaleLabels() {
+  updateScaleLabelsWithSort();
 }
 
 /** 品質マスタの行を削除 */
@@ -3269,14 +3381,44 @@ function attachMasterInputListeners() {
   // 品質マスタの入力リスナー
   const qualityTable = document.getElementById('quality-master-table');
   if (qualityTable) {
-    qualityTable.addEventListener('change', () => updateQualityLabels());
-    qualityTable.addEventListener('input', () => updateQualityLabels());
+    // input イベント：ラベルテキストのみ更新（フォーカス保持）
+    qualityTable.addEventListener('input', (e) => {
+      if (e.target.matches('input[type="number"]')) {
+        updateQualityLabelsTextOnly();
+      }
+    });
+    // change/blur イベント：ソート＆DOM 並び替え（フォーカス外時）
+    qualityTable.addEventListener('change', (e) => {
+      if (e.target.matches('input[type="number"]')) {
+        updateQualityLabelsWithSort();
+      }
+    });
+    qualityTable.addEventListener('blur', (e) => {
+      if (e.target.matches('input[type="number"]')) {
+        updateQualityLabelsWithSort();
+      }
+    }, true); // キャプチャフェーズで実行
   }
 
   // 規模マスタの入力リスナー
   const scaleTable = document.getElementById('scale-master-table');
   if (scaleTable) {
-    scaleTable.addEventListener('change', () => updateScaleLabels());
-    scaleTable.addEventListener('input', () => updateScaleLabels());
+    // input イベント：ラベルテキストのみ更新（フォーカス保持）
+    scaleTable.addEventListener('input', (e) => {
+      if (e.target.matches('input[type="number"]')) {
+        updateScaleLabelsTextOnly();
+      }
+    });
+    // change/blur イベント：ソート＆DOM 並び替え（フォーカス外時）
+    scaleTable.addEventListener('change', (e) => {
+      if (e.target.matches('input[type="number"]')) {
+        updateScaleLabelsWithSort();
+      }
+    });
+    scaleTable.addEventListener('blur', (e) => {
+      if (e.target.matches('input[type="number"]')) {
+        updateScaleLabelsWithSort();
+      }
+    }, true); // キャプチャフェーズで実行
   }
 }
