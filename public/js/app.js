@@ -2643,11 +2643,17 @@ async function saveMasterData(type) {
 
         items.push({
           id: itemId,
-          lowerBound: lowerBoundInp.disabled ? null : (lowerBoundInp.value === '' ? null : parseFloat(lowerBoundInp.value)),
+          lowerBound: lowerBoundInp.disabled ? -Infinity : (lowerBoundInp.value === '' ? -Infinity : parseFloat(lowerBoundInp.value)),
           point: parseInt(pointInp.value) || 0,
           label: '', // サーバーで自動生成
           description: '', // サーバーで自動生成
         });
+      });
+
+      // 保存時の強制ソート：lowerBound 降順（数値比較）→ point 降順
+      items.sort((a, b) => {
+        if (b.lowerBound !== a.lowerBound) return b.lowerBound - a.lowerBound;
+        return b.point - a.point;
       });
     } else if (type === 'scale') {
       // 規模マスタ: テーブル行から直接データを抽出
@@ -2666,11 +2672,17 @@ async function saveMasterData(type) {
 
         items.push({
           id: itemId,
-          lowerBound: lowerBoundInp.disabled ? null : (lowerBoundInp.value === '' ? null : parseInt(lowerBoundInp.value)),
+          lowerBound: lowerBoundInp.disabled ? -Infinity : (lowerBoundInp.value === '' ? -Infinity : parseInt(lowerBoundInp.value)),
           point: parseInt(pointInp.value) || 0,
           label: '', // サーバーで自動生成
           description: '', // サーバーで自動生成
         });
+      });
+
+      // 保存時の強制ソート：lowerBound 降順（数値比較）→ point 降順
+      items.sort((a, b) => {
+        if (b.lowerBound !== a.lowerBound) return b.lowerBound - a.lowerBound;
+        return b.point - a.point;
       });
     } else if (type === 'department') {
       // 部署マスタ: テーブル行から直接データを抽出（新規行を含む）
@@ -3016,6 +3028,21 @@ function initAdminSubNav() {
   renderMastersPanel().catch(err => console.error('マスタパネル描画エラー:', err));
 }
 
+/** ヘルパー：入力欄から数値を取得（確実に数値型にキャスト） */
+function getNumericValue(input, isFloat = false) {
+  if (!input || input.value === '' || input.value === null) return -Infinity;
+  const parsed = isFloat ? parseFloat(input.value) : parseInt(input.value);
+  return isNaN(parsed) ? -Infinity : parsed;
+}
+
+/** ソート比較関数（lowerBound 降順 → point 降順） */
+function compareQualityItems(a, b) {
+  // lowerBound 降順（大きい順、-Infinity は最後）
+  if (a.lowerBound !== b.lowerBound) return b.lowerBound - a.lowerBound;
+  // point 降順（大きい順）
+  return b.point - a.point;
+}
+
 /** 品質マスタ：ラベルテキストのみ更新（input イベント時、フォーカス保持） */
 function updateQualityLabelsTextOnly() {
   const tbody = document.getElementById('quality-tbody');
@@ -3025,25 +3052,13 @@ function updateQualityLabelsTextOnly() {
   const items = rows.map(row => ({
     id: row.dataset.itemId,
     row: row,
-    lowerBound: (() => {
-      const inp = row.querySelector('.quality-lower-bound');
-      return inp.value === '' || inp.value === null ? null : parseFloat(inp.value);
-    })(),
-    point: parseInt(row.querySelector('.quality-point').value) || 0,
+    lowerBound: getNumericValue(row.querySelector('.quality-lower-bound'), true),
+    point: getNumericValue(row.querySelector('.quality-point'), false),
   }));
 
   // ソート（lowerBound 降順、同一時は point 降順）
-  const itemsWithoutNull = items.filter(x => x.lowerBound !== null);
-  const itemsWithNull = items.filter(x => x.lowerBound === null);
-
-  itemsWithoutNull.sort((a, b) => {
-    // lowerBound 降順（大きい順）
-    if (b.lowerBound !== a.lowerBound) return b.lowerBound - a.lowerBound;
-    // point 降順（大きい順）
-    return b.point - a.point;
-  });
-
-  const sorted = [...itemsWithoutNull, ...itemsWithNull];
+  // -Infinity（最下位ランク）は常に最後に配置
+  const sorted = [...items].sort(compareQualityItems);
 
   // ラベルテキストのみ更新（DOM 構造変更なし）
   sorted.forEach((item, idx) => {
@@ -3079,25 +3094,13 @@ function updateQualityLabelsWithSort() {
   const items = rows.map(row => ({
     id: row.dataset.itemId,
     row: row,
-    lowerBound: (() => {
-      const inp = row.querySelector('.quality-lower-bound');
-      return inp.value === '' || inp.value === null ? null : parseFloat(inp.value);
-    })(),
-    point: parseInt(row.querySelector('.quality-point').value) || 0,
+    lowerBound: getNumericValue(row.querySelector('.quality-lower-bound'), true),
+    point: getNumericValue(row.querySelector('.quality-point'), false),
   }));
 
   // ソート（lowerBound 降順、同一時は point 降順）
-  const itemsWithoutNull = items.filter(x => x.lowerBound !== null);
-  const itemsWithNull = items.filter(x => x.lowerBound === null);
-
-  itemsWithoutNull.sort((a, b) => {
-    // lowerBound 降順（大きい順）
-    if (b.lowerBound !== a.lowerBound) return b.lowerBound - a.lowerBound;
-    // point 降順（大きい順）
-    return b.point - a.point;
-  });
-
-  const sorted = [...itemsWithoutNull, ...itemsWithNull];
+  // -Infinity（最下位ランク）は常に最後に配置
+  const sorted = [...items].sort(compareQualityItems);
 
   // DOM を並び替え
   sorted.forEach((item, idx) => {
@@ -3139,6 +3142,14 @@ function updateQualityLabels() {
   updateQualityLabelsWithSort();
 }
 
+/** ソート比較関数（規模マスタ用、lowerBound 降順 → point 降順） */
+function compareScaleItems(a, b) {
+  // lowerBound 降順（大きい順、-Infinity は最後）
+  if (a.lowerBound !== b.lowerBound) return b.lowerBound - a.lowerBound;
+  // point 降順（大きい順）
+  return b.point - a.point;
+}
+
 /** 規模マスタ：ラベルテキストのみ更新（input イベント時、フォーカス保持） */
 function updateScaleLabelsTextOnly() {
   const tbody = document.getElementById('scale-tbody');
@@ -3148,25 +3159,13 @@ function updateScaleLabelsTextOnly() {
   const items = rows.map(row => ({
     id: row.dataset.itemId,
     row: row,
-    lowerBound: (() => {
-      const inp = row.querySelector('.scale-lower-bound');
-      return inp.value === '' || inp.value === null ? null : parseInt(inp.value);
-    })(),
-    point: parseInt(row.querySelector('.scale-point').value) || 0,
+    lowerBound: getNumericValue(row.querySelector('.scale-lower-bound'), false),
+    point: getNumericValue(row.querySelector('.scale-point'), false),
   }));
 
   // ソート（lowerBound 降順、同一時は point 降順）
-  const itemsWithoutNull = items.filter(x => x.lowerBound !== null);
-  const itemsWithNull = items.filter(x => x.lowerBound === null);
-
-  itemsWithoutNull.sort((a, b) => {
-    // lowerBound 降順（大きい順）
-    if (b.lowerBound !== a.lowerBound) return b.lowerBound - a.lowerBound;
-    // point 降順（大きい順）
-    return b.point - a.point;
-  });
-
-  const sorted = [...itemsWithoutNull, ...itemsWithNull];
+  // -Infinity（最下位ランク）は常に最後に配置
+  const sorted = [...items].sort(compareScaleItems);
 
   // ラベルテキストのみ更新（DOM 構造変更なし）
   sorted.forEach((item, idx) => {
@@ -3202,25 +3201,13 @@ function updateScaleLabelsWithSort() {
   const items = rows.map(row => ({
     id: row.dataset.itemId,
     row: row,
-    lowerBound: (() => {
-      const inp = row.querySelector('.scale-lower-bound');
-      return inp.value === '' || inp.value === null ? null : parseInt(inp.value);
-    })(),
-    point: parseInt(row.querySelector('.scale-point').value) || 0,
+    lowerBound: getNumericValue(row.querySelector('.scale-lower-bound'), false),
+    point: getNumericValue(row.querySelector('.scale-point'), false),
   }));
 
   // ソート（lowerBound 降順、同一時は point 降順）
-  const itemsWithoutNull = items.filter(x => x.lowerBound !== null);
-  const itemsWithNull = items.filter(x => x.lowerBound === null);
-
-  itemsWithoutNull.sort((a, b) => {
-    // lowerBound 降順（大きい順）
-    if (b.lowerBound !== a.lowerBound) return b.lowerBound - a.lowerBound;
-    // point 降順（大きい順）
-    return b.point - a.point;
-  });
-
-  const sorted = [...itemsWithoutNull, ...itemsWithNull];
+  // -Infinity（最下位ランク）は常に最後に配置
+  const sorted = [...items].sort(compareScaleItems);
 
   // DOM を並び替え
   sorted.forEach((item, idx) => {
