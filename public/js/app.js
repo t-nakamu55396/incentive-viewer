@@ -2262,8 +2262,9 @@ function initEditModal() {
 
 /**
  * マスタ管理パネルを描画する
+ * @param {string} activeType マスタ種別（'quality'|'scale'|'department'|'award'）
  */
-async function renderMastersPanel() {
+async function renderMastersPanel(activeType = 'quality') {
   const container = document.getElementById('masters-container');
   if (!container) return;
 
@@ -2308,9 +2309,8 @@ async function renderMastersPanel() {
       });
     });
 
-    // 初期表示: 品質マスタ
-    masterTabs[0].classList.add('text-slate-700', 'border-blue-500');
-    showMasterTable('quality', masters);
+    // 指定された activeType をアクティブにして表示
+    showMasterTable(activeType, masters);
   } catch (err) {
     container.innerHTML = `<div class="text-red-600 text-sm">❌ マスタ読み込みエラー: ${err.message}</div>`;
     console.error('renderMastersPanel:', err);
@@ -2348,16 +2348,20 @@ function showMasterTable(type, masters) {
     // 自動ラベル計算関数
     const calculateLabel = (idx, itemsArr) => {
       const item = itemsArr[idx];
-      if (item.lowerBound === null || item.lowerBound === undefined || !Number.isFinite(item.lowerBound)) {
+      if (idx === 0) {
+        // 1番上：上限なし
+        return `${item.lowerBound.toFixed(2)}%以上`;
+      } else if (item.lowerBound === null || item.lowerBound === undefined || !Number.isFinite(item.lowerBound) || item.lowerBound === -Infinity) {
+        // 1番下（下限なし）：最下位未満
         const prevBound = itemsArr[idx - 1]?.lowerBound;
-        if (prevBound !== null && Number.isFinite(prevBound)) {
-          return `${(prevBound - 0.01).toFixed(2)}%未満`;
-        }
-        return '0%以上';
+        return (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity)
+          ? `${(prevBound - 0.01).toFixed(2)}%未満`
+          : '0%以上';
       } else {
-        const nextBound = itemsArr[idx + 1]?.lowerBound;
-        if (nextBound !== null && Number.isFinite(nextBound)) {
-          return `${item.lowerBound.toFixed(2)}%～${(nextBound - 0.01).toFixed(2)}%`;
+        // 2番目以降：1つ上の行（idx - 1）の下限値 - 0.01 を上限とする
+        const prevBound = itemsArr[idx - 1]?.lowerBound;
+        if (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity) {
+          return `${item.lowerBound.toFixed(2)}%～${(prevBound - 0.01).toFixed(2)}%`;
         }
         return `${item.lowerBound.toFixed(2)}%以上`;
       }
@@ -2373,14 +2377,14 @@ function showMasterTable(type, masters) {
       <section class="glass-card p-6">
         <h3 class="text-base font-bold text-slate-900 mb-4">品質ポイントマスタ</h3>
         <p class="text-xs text-slate-500 mb-4">対工期進捗率に応じたポイント設定。下限値・ポイントを入力するとラベルが自動計算されます。</p>
-        <div class="overflow-x-auto" style="min-width: 0;">
-          <table class="text-sm border-collapse" id="quality-master-table" style="width: 100%; min-width: 800px;">
+        <div class="overflow-x-auto" style="display: inline-block; width: auto;">
+          <table class="text-sm border-collapse" id="quality-master-table" style="width: auto;">
             <thead>
               <tr class="bg-blue-50">
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 40%;">進捗率範囲（自動計算）</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 20%;">下限値 (%)</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 18%;">ポイント</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 22%;">操作</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: auto; min-width: 200px;">進捗率範囲（自動計算）</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 100px;">下限値 (%)</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 80px;">ポイント</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 90px;">操作</th>
               </tr>
             </thead>
             <tbody id="quality-tbody">
@@ -2444,16 +2448,20 @@ function showMasterTable(type, masters) {
     // 自動ラベル計算関数
     const calculateLabel = (idx, itemsArr) => {
       const item = itemsArr[idx];
-      if (item.lowerBound === null || item.lowerBound === undefined || !Number.isFinite(item.lowerBound)) {
+      if (idx === 0) {
+        // 1番上：上限なし
+        return `${item.lowerBound.toLocaleString('ja-JP')}円以上`;
+      } else if (item.lowerBound === null || item.lowerBound === undefined || !Number.isFinite(item.lowerBound) || item.lowerBound === -Infinity) {
+        // 1番下（下限なし）：最下位未満
         const prevBound = itemsArr[idx - 1]?.lowerBound;
-        if (prevBound !== null && Number.isFinite(prevBound)) {
-          return `${(prevBound - 1).toLocaleString('ja-JP')}円未満`;
-        }
-        return '0円以上';
+        return (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity)
+          ? `${(prevBound - 1).toLocaleString('ja-JP')}円未満`
+          : '0円以上';
       } else {
-        const nextBound = itemsArr[idx + 1]?.lowerBound;
-        if (nextBound !== null && Number.isFinite(nextBound)) {
-          return `${item.lowerBound.toLocaleString('ja-JP')}円～${(nextBound - 1).toLocaleString('ja-JP')}円`;
+        // 2番目以降：1つ上の行（idx - 1）の下限値 - 1 を上限とする
+        const prevBound = itemsArr[idx - 1]?.lowerBound;
+        if (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity) {
+          return `${item.lowerBound.toLocaleString('ja-JP')}円～${(prevBound - 1).toLocaleString('ja-JP')}円`;
         }
         return `${item.lowerBound.toLocaleString('ja-JP')}円以上`;
       }
@@ -2469,14 +2477,14 @@ function showMasterTable(type, masters) {
       <section class="glass-card p-6">
         <h3 class="text-base font-bold text-slate-900 mb-4">規模ポイントマスタ</h3>
         <p class="text-xs text-slate-500 mb-4">収益金額に応じたポイント設定。下限値・ポイントを入力するとラベルが自動計算されます。</p>
-        <div class="overflow-x-auto" style="min-width: 0;">
-          <table class="text-sm border-collapse" id="scale-master-table" style="width: 100%; min-width: 800px;">
+        <div class="overflow-x-auto" style="display: inline-block; width: auto;">
+          <table class="text-sm border-collapse" id="scale-master-table" style="width: auto;">
             <thead>
               <tr class="bg-amber-50">
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 40%;">金額範囲（自動計算）</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 20%;">下限値 (円)</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 18%;">ポイント</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 22%;">操作</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: auto; min-width: 200px;">金額範囲（自動計算）</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 120px;">下限値 (円)</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 80px;">ポイント</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 90px;">操作</th>
               </tr>
             </thead>
             <tbody id="scale-tbody">
@@ -2484,8 +2492,8 @@ function showMasterTable(type, masters) {
                 <tr class="hover:bg-amber-50/50" data-item-id="${s.id}" data-scale-index="${i}">
                   <td class="border border-slate-300 px-3 py-2 font-semibold text-amber-700" data-scale-label>${calculateLabel(i, sortedItems)}</td>
                   <td class="border border-slate-300 px-3 py-2 text-center">
-                    <input type="number" class="w-24 px-2 py-1 border rounded text-center scale-lower-bound"
-                      value="${s.lowerBound === null ? '' : s.lowerBound}"
+                    <input type="text" inputmode="numeric" class="w-24 px-2 py-1 border rounded text-center scale-lower-bound"
+                      value="${s.lowerBound === null ? '－' : (Number.isFinite(s.lowerBound) && s.lowerBound !== -Infinity ? s.lowerBound.toLocaleString('ja-JP') : '')}"
                       data-item-id="${s.id}"
                       data-field="lowerBound"
                       placeholder="－"
@@ -2508,7 +2516,7 @@ function showMasterTable(type, masters) {
               <tr id="scale-new-row" class="bg-amber-50/30 hover:bg-amber-50/50 border-2 border-dashed border-amber-300">
                 <td class="border border-slate-300 px-3 py-2"></td>
                 <td class="border border-slate-300 px-3 py-2 text-center">
-                  <input type="number" class="w-24 px-2 py-1 border rounded text-center"
+                  <input type="text" inputmode="numeric" class="w-24 px-2 py-1 border rounded text-center"
                     placeholder="例: 20000000" id="new-scale-lower-bound" />
                 </td>
                 <td class="border border-slate-300 px-3 py-2 text-center">
@@ -2641,10 +2649,14 @@ async function saveMasterData(type) {
         const lowerBoundInp = row.querySelector('.quality-lower-bound');
         const pointInp = row.querySelector('.quality-point');
 
+        // getNumericValue を使用して統一的に数値を取得（品質は小数値）
+        const lowerBound = lowerBoundInp.disabled ? -Infinity : getNumericValue(lowerBoundInp, true);
+        const point = parseInt(pointInp.value) || 0;
+
         items.push({
           id: itemId,
-          lowerBound: lowerBoundInp.disabled ? -Infinity : (lowerBoundInp.value === '' ? -Infinity : parseFloat(lowerBoundInp.value)),
-          point: parseInt(pointInp.value) || 0,
+          lowerBound: lowerBound,
+          point: point,
           label: '', // サーバーで自動生成
           description: '', // サーバーで自動生成
         });
@@ -2670,10 +2682,14 @@ async function saveMasterData(type) {
         const lowerBoundInp = row.querySelector('.scale-lower-bound');
         const pointInp = row.querySelector('.scale-point');
 
+        // getNumericValue を使用して統一的に数値を取得
+        const lowerBound = lowerBoundInp.disabled ? -Infinity : getNumericValue(lowerBoundInp, false);
+        const point = parseInt(pointInp.value) || 0;
+
         items.push({
           id: itemId,
-          lowerBound: lowerBoundInp.disabled ? -Infinity : (lowerBoundInp.value === '' ? -Infinity : parseInt(lowerBoundInp.value)),
-          point: parseInt(pointInp.value) || 0,
+          lowerBound: lowerBound,
+          point: point,
           label: '', // サーバーで自動生成
           description: '', // サーバーで自動生成
         });
@@ -2768,8 +2784,8 @@ async function saveMasterData(type) {
     const typeLabel = type === 'quality' ? '品質' : type === 'scale' ? '規模' : type === 'department' ? '部署' : '賞判定';
     alert(`✅ ${typeLabel}マスタを保存しました\n下書きランキングも再集計されました`);
 
-    // パネルを再描画
-    await renderMastersPanel();
+    // パネルを再描画（保存したタブをアクティブなまま維持）
+    await renderMastersPanel(type);
   } catch (err) {
     console.error('saveMasterData error:', err);
     alert(`❌ 保存に失敗しました: ${err.message}`);
@@ -3031,7 +3047,11 @@ function initAdminSubNav() {
 /** ヘルパー：入力欄から数値を取得（確実に数値型にキャスト） */
 function getNumericValue(input, isFloat = false) {
   if (!input || input.value === '' || input.value === null) return -Infinity;
-  const parsed = isFloat ? parseFloat(input.value) : parseInt(input.value);
+  // 文字列として明示的にキャスト＆カンマ除去＆トリム
+  const cleanVal = String(input.value).replace(/,/g, '').trim();
+  // ハイフン（－）や空文字列・負記号は最下位ランク（-Infinity）として扱う
+  if (cleanVal === '' || cleanVal === '－' || cleanVal === '-') return -Infinity;
+  const parsed = isFloat ? parseFloat(cleanVal) : parseInt(cleanVal, 10);
   return isNaN(parsed) ? -Infinity : parsed;
 }
 
@@ -3063,17 +3083,20 @@ function updateQualityLabelsTextOnly() {
   // ラベルテキストのみ更新（DOM 構造変更なし）
   sorted.forEach((item, idx) => {
     let label;
-    if (item.lowerBound === null || !Number.isFinite(item.lowerBound)) {
+    if (idx === 0) {
+      // 1番上：上限なし
+      label = `${item.lowerBound.toFixed(2)}%以上`;
+    } else if (item.lowerBound === null || !Number.isFinite(item.lowerBound) || item.lowerBound === -Infinity) {
+      // 1番下（下限なし）：最下位未満
       const prevBound = sorted[idx - 1]?.lowerBound;
-      if (prevBound !== null && Number.isFinite(prevBound)) {
-        label = `${(prevBound - 0.01).toFixed(2)}%未満`;
-      } else {
-        label = '0%以上';
-      }
+      label = (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity)
+        ? `${(prevBound - 0.01).toFixed(2)}%未満`
+        : '0%以上';
     } else {
-      const nextBound = sorted[idx + 1]?.lowerBound;
-      if (nextBound !== null && Number.isFinite(nextBound)) {
-        label = `${item.lowerBound.toFixed(2)}%～${(nextBound - 0.01).toFixed(2)}%`;
+      // 2番目以降：1つ上の行（idx - 1）の下限値 - 0.01 を上限とする
+      const prevBound = sorted[idx - 1]?.lowerBound;
+      if (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity) {
+        label = `${item.lowerBound.toFixed(2)}%～${(prevBound - 0.01).toFixed(2)}%`;
       } else {
         label = `${item.lowerBound.toFixed(2)}%以上`;
       }
@@ -3102,26 +3125,28 @@ function updateQualityLabelsWithSort() {
   // -Infinity（最下位ランク）は常に最後に配置
   const sorted = [...items].sort(compareQualityItems);
 
-  // DOM を並び替え
-  sorted.forEach((item, idx) => {
-    const insertBeforeEl = sorted[idx + 1]?.row || newRowForm;
-    tbody.insertBefore(item.row, insertBeforeEl);
+  // DOM を並び替え（ソート順通りに追加フォーム行の手前へ順番に並べ替えて挿入）
+  sorted.forEach((item) => {
+    tbody.insertBefore(item.row, newRowForm);
   });
 
   // ラベルを更新
   sorted.forEach((item, idx) => {
     let label;
-    if (item.lowerBound === null || !Number.isFinite(item.lowerBound)) {
+    if (idx === 0) {
+      // 1番上：上限なし
+      label = `${item.lowerBound.toFixed(2)}%以上`;
+    } else if (item.lowerBound === null || !Number.isFinite(item.lowerBound) || item.lowerBound === -Infinity) {
+      // 1番下（下限なし）：最下位未満
       const prevBound = sorted[idx - 1]?.lowerBound;
-      if (prevBound !== null && Number.isFinite(prevBound)) {
-        label = `${(prevBound - 0.01).toFixed(2)}%未満`;
-      } else {
-        label = '0%以上';
-      }
+      label = (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity)
+        ? `${(prevBound - 0.01).toFixed(2)}%未満`
+        : '0%以上';
     } else {
-      const nextBound = sorted[idx + 1]?.lowerBound;
-      if (nextBound !== null && Number.isFinite(nextBound)) {
-        label = `${item.lowerBound.toFixed(2)}%～${(nextBound - 0.01).toFixed(2)}%`;
+      // 2番目以降：1つ上の行（idx - 1）の下限値 - 0.01 を上限とする
+      const prevBound = sorted[idx - 1]?.lowerBound;
+      if (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity) {
+        label = `${item.lowerBound.toFixed(2)}%～${(prevBound - 0.01).toFixed(2)}%`;
       } else {
         label = `${item.lowerBound.toFixed(2)}%以上`;
       }
@@ -3170,17 +3195,20 @@ function updateScaleLabelsTextOnly() {
   // ラベルテキストのみ更新（DOM 構造変更なし）
   sorted.forEach((item, idx) => {
     let label;
-    if (item.lowerBound === null || !Number.isFinite(item.lowerBound)) {
+    if (idx === 0) {
+      // 1番上：上限なし
+      label = `${item.lowerBound.toLocaleString('ja-JP')}円以上`;
+    } else if (item.lowerBound === null || !Number.isFinite(item.lowerBound) || item.lowerBound === -Infinity) {
+      // 1番下（下限なし）：最下位未満
       const prevBound = sorted[idx - 1]?.lowerBound;
-      if (prevBound !== null && Number.isFinite(prevBound)) {
-        label = `${(prevBound - 1).toLocaleString('ja-JP')}円未満`;
-      } else {
-        label = '0円以上';
-      }
+      label = (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity)
+        ? `${(prevBound - 1).toLocaleString('ja-JP')}円未満`
+        : '0円以上';
     } else {
-      const nextBound = sorted[idx + 1]?.lowerBound;
-      if (nextBound !== null && Number.isFinite(nextBound)) {
-        label = `${item.lowerBound.toLocaleString('ja-JP')}円～${(nextBound - 1).toLocaleString('ja-JP')}円`;
+      // 2番目以降：1つ上の行（idx - 1）の下限値 - 1 を上限とする
+      const prevBound = sorted[idx - 1]?.lowerBound;
+      if (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity) {
+        label = `${item.lowerBound.toLocaleString('ja-JP')}円～${(prevBound - 1).toLocaleString('ja-JP')}円`;
       } else {
         label = `${item.lowerBound.toLocaleString('ja-JP')}円以上`;
       }
@@ -3209,26 +3237,28 @@ function updateScaleLabelsWithSort() {
   // -Infinity（最下位ランク）は常に最後に配置
   const sorted = [...items].sort(compareScaleItems);
 
-  // DOM を並び替え
-  sorted.forEach((item, idx) => {
-    const insertBeforeEl = sorted[idx + 1]?.row || newRowForm;
-    tbody.insertBefore(item.row, insertBeforeEl);
+  // DOM を並び替え（ソート順通りに追加フォーム行の手前へ順番に並べ替えて挿入）
+  sorted.forEach((item) => {
+    tbody.insertBefore(item.row, newRowForm);
   });
 
   // ラベルを更新
   sorted.forEach((item, idx) => {
     let label;
-    if (item.lowerBound === null || !Number.isFinite(item.lowerBound)) {
+    if (idx === 0) {
+      // 1番上：上限なし
+      label = `${item.lowerBound.toLocaleString('ja-JP')}円以上`;
+    } else if (item.lowerBound === null || !Number.isFinite(item.lowerBound) || item.lowerBound === -Infinity) {
+      // 1番下（下限なし）：最下位未満
       const prevBound = sorted[idx - 1]?.lowerBound;
-      if (prevBound !== null && Number.isFinite(prevBound)) {
-        label = `${(prevBound - 1).toLocaleString('ja-JP')}円未満`;
-      } else {
-        label = '0円以上';
-      }
+      label = (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity)
+        ? `${(prevBound - 1).toLocaleString('ja-JP')}円未満`
+        : '0円以上';
     } else {
-      const nextBound = sorted[idx + 1]?.lowerBound;
-      if (nextBound !== null && Number.isFinite(nextBound)) {
-        label = `${item.lowerBound.toLocaleString('ja-JP')}円～${(nextBound - 1).toLocaleString('ja-JP')}円`;
+      // 2番目以降：1つ上の行（idx - 1）の下限値 - 1 を上限とする
+      const prevBound = sorted[idx - 1]?.lowerBound;
+      if (prevBound !== null && Number.isFinite(prevBound) && prevBound !== -Infinity) {
+        label = `${item.lowerBound.toLocaleString('ja-JP')}円～${(prevBound - 1).toLocaleString('ja-JP')}円`;
       } else {
         label = `${item.lowerBound.toLocaleString('ja-JP')}円以上`;
       }
@@ -3329,7 +3359,7 @@ function addNewScaleRow(type) {
   const newRowForm = document.getElementById('scale-new-row');
 
   // Step 1: バリデーション＆新 <tr> 要素を作成
-  const lowerBoundVal = parseInt(lowerBoundInp.value);
+  const lowerBoundVal = parseInt(lowerBoundInp.value.replace(/,/g, ''));
   const pointVal = parseInt(pointInp.value);
   const newId = `scale_tier_${Date.now()}`;
 
@@ -3339,8 +3369,8 @@ function addNewScaleRow(type) {
   newRow.innerHTML = `
     <td class="border border-slate-300 px-3 py-2 font-semibold text-amber-700" data-scale-label></td>
     <td class="border border-slate-300 px-3 py-2 text-center">
-      <input type="number" class="w-24 px-2 py-1 border rounded text-center scale-lower-bound"
-        value="${lowerBoundVal}" data-item-id="${newId}" data-field="lowerBound" />
+      <input type="text" inputmode="numeric" class="w-24 px-2 py-1 border rounded text-center scale-lower-bound"
+        value="${lowerBoundVal.toLocaleString('ja-JP')}" data-item-id="${newId}" data-field="lowerBound" />
     </td>
     <td class="border border-slate-300 px-3 py-2 text-center">
       <input type="number" class="w-16 px-2 py-1 border rounded text-center scale-point"
@@ -3392,20 +3422,78 @@ function attachMasterInputListeners() {
   if (scaleTable) {
     // input イベント：ラベルテキストのみ更新（フォーカス保持）
     scaleTable.addEventListener('input', (e) => {
-      if (e.target.matches('input[type="number"]')) {
+      if (e.target.matches('input')) {  // type="text" と type="number" 両方に対応
         updateScaleLabelsTextOnly();
       }
     });
     // change/blur イベント：ソート＆DOM 並び替え（フォーカス外時）
     scaleTable.addEventListener('change', (e) => {
-      if (e.target.matches('input[type="number"]')) {
+      if (e.target.matches('input')) {  // type="text" と type="number" 両方に対応
         updateScaleLabelsWithSort();
       }
     });
     scaleTable.addEventListener('blur', (e) => {
-      if (e.target.matches('input[type="number"]')) {
+      if (e.target.matches('input')) {  // type="text" と type="number" 両方に対応
         updateScaleLabelsWithSort();
       }
     }, true); // キャプチャフェーズで実行
+
+    // 規模マスタの下限値（円）入力欄のカンマ区切り処理
+    scaleTable.addEventListener('focus', (e) => {
+      if (e.target.matches('.scale-lower-bound')) {
+        // フォーカス時：カンマを除去した状態で編集可能にする（値は保持）
+        const currentVal = String(e.target.value).replace(/,/g, '').trim();
+        // 最下位ランク（disabled行）は何もしない
+        if (!e.target.disabled && currentVal && currentVal !== '－' && currentVal !== '-') {
+          e.target.value = currentVal;
+        }
+      }
+    }, true); // キャプチャフェーズで実行
+
+    scaleTable.addEventListener('blur', (e) => {
+      if (e.target.matches('.scale-lower-bound')) {
+        // フォーカス外時：カンマ区切りを適用（表示用）
+        // 最下位ランク（disabled行）は何もしない
+        if (e.target.disabled) return;
+
+        const currentVal = String(e.target.value).replace(/,/g, '').trim();
+        // 空または無効な値は何もしない
+        if (!currentVal || currentVal === '－' || currentVal === '-') {
+          e.target.value = '';
+          return;
+        }
+
+        const numericVal = getNumericValue(e.target, false);
+        if (Number.isFinite(numericVal) && numericVal !== -Infinity && numericVal >= 0) {
+          e.target.value = numericVal.toLocaleString('ja-JP');
+        }
+      }
+    }, true); // キャプチャフェーズで実行
+  }
+
+  // 新規行追加フォームのカンマ区切り処理
+  const newScaleLowerBoundInput = document.getElementById('new-scale-lower-bound');
+  if (newScaleLowerBoundInput) {
+    // フォーカス時：カンマを除去した状態で編集可能にする
+    newScaleLowerBoundInput.addEventListener('focus', (e) => {
+      const currentVal = String(e.target.value).replace(/,/g, '').trim();
+      if (currentVal && currentVal !== '－' && currentVal !== '-') {
+        e.target.value = currentVal;
+      }
+    });
+
+    // ブラー時：カンマ区切りを適用
+    newScaleLowerBoundInput.addEventListener('blur', (e) => {
+      const currentVal = String(e.target.value).replace(/,/g, '').trim();
+      if (!currentVal || currentVal === '－' || currentVal === '-') {
+        e.target.value = '';
+        return;
+      }
+
+      const numericVal = getNumericValue(e.target, false);
+      if (Number.isFinite(numericVal) && numericVal !== -Infinity && numericVal >= 0) {
+        e.target.value = numericVal.toLocaleString('ja-JP');
+      }
+    });
   }
 }
