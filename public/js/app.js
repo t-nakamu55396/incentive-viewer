@@ -2373,14 +2373,14 @@ function showMasterTable(type, masters) {
       <section class="glass-card p-6">
         <h3 class="text-base font-bold text-slate-900 mb-4">品質ポイントマスタ</h3>
         <p class="text-xs text-slate-500 mb-4">対工期進捗率に応じたポイント設定。下限値・ポイントを入力するとラベルが自動計算されます。</p>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm border-collapse" id="quality-master-table">
+        <div class="overflow-x-auto" style="min-width: 0;">
+          <table class="text-sm border-collapse" id="quality-master-table" style="width: 100%; min-width: 800px;">
             <thead>
               <tr class="bg-blue-50">
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 30%">進捗率範囲（自動計算）</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 20%">下限値 (%)</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 15%">ポイント</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 15%">操作</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 40%;">進捗率範囲（自動計算）</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 20%;">下限値 (%)</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 18%;">ポイント</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 22%;">操作</th>
               </tr>
             </thead>
             <tbody id="quality-tbody">
@@ -2411,11 +2411,11 @@ function showMasterTable(type, masters) {
               <!-- 新規追加行 -->
               <tr id="quality-new-row" class="bg-blue-50/30 hover:bg-blue-50/50 border-2 border-dashed border-blue-300">
                 <td class="border border-slate-300 px-3 py-2"></td>
-                <td class="border border-slate-300 px-3 py-2">
+                <td class="border border-slate-300 px-3 py-2 text-center">
                   <input type="number" step="0.01" class="w-20 px-2 py-1 border rounded text-center"
                     placeholder="例: 120" id="new-quality-lower-bound" />
                 </td>
-                <td class="border border-slate-300 px-3 py-2">
+                <td class="border border-slate-300 px-3 py-2 text-center">
                   <input type="number" class="w-16 px-2 py-1 border rounded text-center"
                     placeholder="例: 100" id="new-quality-point" min="0" max="100" />
                 </td>
@@ -2469,14 +2469,14 @@ function showMasterTable(type, masters) {
       <section class="glass-card p-6">
         <h3 class="text-base font-bold text-slate-900 mb-4">規模ポイントマスタ</h3>
         <p class="text-xs text-slate-500 mb-4">収益金額に応じたポイント設定。下限値・ポイントを入力するとラベルが自動計算されます。</p>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm border-collapse" id="scale-master-table">
+        <div class="overflow-x-auto" style="min-width: 0;">
+          <table class="text-sm border-collapse" id="scale-master-table" style="width: 100%; min-width: 800px;">
             <thead>
               <tr class="bg-amber-50">
-                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 30%">金額範囲（自動計算）</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 20%">下限値 (円)</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 15%">ポイント</th>
-                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 15%">操作</th>
+                <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: 40%;">金額範囲（自動計算）</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 20%;">下限値 (円)</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 18%;">ポイント</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: 22%;">操作</th>
               </tr>
             </thead>
             <tbody id="scale-tbody">
@@ -2507,11 +2507,11 @@ function showMasterTable(type, masters) {
               <!-- 新規追加行 -->
               <tr id="scale-new-row" class="bg-amber-50/30 hover:bg-amber-50/50 border-2 border-dashed border-amber-300">
                 <td class="border border-slate-300 px-3 py-2"></td>
-                <td class="border border-slate-300 px-3 py-2">
+                <td class="border border-slate-300 px-3 py-2 text-center">
                   <input type="number" class="w-24 px-2 py-1 border rounded text-center"
                     placeholder="例: 20000000" id="new-scale-lower-bound" />
                 </td>
-                <td class="border border-slate-300 px-3 py-2">
+                <td class="border border-slate-300 px-3 py-2 text-center">
                   <input type="number" class="w-16 px-2 py-1 border rounded text-center"
                     placeholder="例: 100" id="new-scale-point" min="0" max="100" />
                 </td>
