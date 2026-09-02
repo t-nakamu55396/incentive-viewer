@@ -2429,7 +2429,7 @@ function showMasterTable(type, masters) {
         </div>
         <p class="text-xs text-slate-600 mt-3">${minPointNote}</p>
         <div class="mt-4 flex gap-2">
-          <button onclick="saveMasterData('quality')" class="px-4 py-2 bg-blue-500 text-white rounded font-semibold hover:bg-blue-600">保存</button>
+          <button onclick="saveMasterData('quality')" class="px-4 py-2 text-white font-bold rounded shadow transition" style="background-color: #2563eb !important; color: #ffffff !important;">💾 保存</button>
           <span id="quality-save-status" class="text-sm text-slate-500"></span>
         </div>
       </section>
@@ -2525,7 +2525,7 @@ function showMasterTable(type, masters) {
         </div>
         <p class="text-xs text-slate-600 mt-3">${minPointNote}</p>
         <div class="mt-4 flex gap-2">
-          <button onclick="saveMasterData('scale')" class="px-4 py-2 bg-amber-500 text-white rounded font-semibold hover:bg-amber-600">保存</button>
+          <button onclick="saveMasterData('scale')" class="px-4 py-2 text-white font-bold rounded shadow transition" style="background-color: #d97706 !important; color: #ffffff !important;">💾 保存</button>
           <span id="scale-save-status" class="text-sm text-slate-500"></span>
         </div>
       </section>
@@ -3130,7 +3130,7 @@ function deleteScaleRow(itemId, type) {
   }
 }
 
-/** 品質マスタに新規行を追加 */
+/** 品質マスタに新規行を追加＆自動ソート */
 function addNewQualityRow(type) {
   const lowerBoundInp = document.getElementById('new-quality-lower-bound');
   const pointInp = document.getElementById('new-quality-point');
@@ -3141,38 +3141,86 @@ function addNewQualityRow(type) {
   }
 
   const tbody = document.getElementById('quality-tbody');
-  const newRow = document.createElement('tr');
+
+  // Step 1: テーブル内の全行を収集
+  const rows = Array.from(tbody.querySelectorAll('tr[data-item-id]'));
+  const items = rows.map(row => ({
+    id: row.dataset.itemId,
+    lowerBound: (() => {
+      const inp = row.querySelector('.quality-lower-bound');
+      return inp && !inp.disabled ? (inp.value === '' ? null : parseFloat(inp.value)) : null;
+    })(),
+    point: parseInt(row.querySelector('.quality-point').value) || 0,
+  }));
+
+  // Step 2: 新アイテムを作成＆追加
   const newId = `quality_tier_${Date.now()}`;
+  items.push({
+    id: newId,
+    lowerBound: parseFloat(lowerBoundInp.value),
+    point: parseInt(pointInp.value),
+  });
 
-  newRow.className = 'hover:bg-blue-50/50';
-  newRow.dataset.itemId = newId;
-  newRow.innerHTML = `
-    <td class="border border-slate-300 px-3 py-2 font-semibold text-blue-700" data-quality-label></td>
-    <td class="border border-slate-300 px-3 py-2 text-center">
-      <input type="number" step="0.01" class="w-20 px-2 py-1 border rounded text-center quality-lower-bound"
-        value="${lowerBoundInp.value}" data-item-id="${newId}" data-field="lowerBound" />
-    </td>
-    <td class="border border-slate-300 px-3 py-2 text-center">
-      <input type="number" class="w-16 px-2 py-1 border rounded text-center quality-point"
-        value="${pointInp.value}" data-item-id="${newId}" data-field="point" min="0" max="100" />
-    </td>
-    <td class="border border-slate-300 px-3 py-2 text-center">
-      <button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
-        onclick="deleteQualityRow('${newId}', 'quality')">削除</button>
-    </td>
-  `;
+  // Step 3: ソート（ポイント降順、同じ場合は下限値降順）
+  // 最下位ランク（lowerBound=null）は常に最後
+  const itemsWithoutNull = items.filter(x => x.lowerBound !== null);
+  const itemsWithNull = items.filter(x => x.lowerBound === null);
 
-  // 新規行の前に挿入
-  const newRow_el = document.getElementById('quality-new-row');
-  tbody.insertBefore(newRow, newRow_el);
+  itemsWithoutNull.sort((a, b) => {
+    if (a.point !== b.point) return b.point - a.point;
+    return b.lowerBound - a.lowerBound;
+  });
+
+  const sortedItems = [...itemsWithoutNull, ...itemsWithNull];
+
+  // Step 4: DOM を再構築
+  const helper = (id, idx) => {
+    const item = sortedItems[idx];
+    return `
+      <tr class="hover:bg-blue-50/50" data-item-id="${item.id}">
+        <td class="border border-slate-300 px-3 py-2 font-semibold text-blue-700" data-quality-label></td>
+        <td class="border border-slate-300 px-3 py-2 text-center">
+          <input type="number" step="0.01" class="w-20 px-2 py-1 border rounded text-center quality-lower-bound"
+            value="${item.lowerBound === null ? '' : item.lowerBound}"
+            data-item-id="${item.id}" data-field="lowerBound"
+            placeholder="－"
+            ${item.lowerBound === null ? 'disabled' : ''} />
+        </td>
+        <td class="border border-slate-300 px-3 py-2 text-center">
+          <input type="number" class="w-16 px-2 py-1 border rounded text-center quality-point"
+            value="${item.point}" data-item-id="${item.id}" data-field="point" min="0" max="100" />
+        </td>
+        <td class="border border-slate-300 px-3 py-2 text-center">
+          <button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
+            onclick="deleteQualityRow('${item.id}', 'quality')">削除</button>
+        </td>
+      </tr>
+    `;
+  };
+
+  // 新規行（＋追加行）の HTML を保存
+  const newRowEl = document.getElementById('quality-new-row');
+  const newRowHtml = newRowEl.outerHTML;
+
+  // tbody をクリアして再構築
+  tbody.innerHTML = '';
+  sortedItems.forEach((item, idx) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = helper(item.id, idx);
+    tbody.appendChild(tr.children[0]);
+  });
+
+  // 新規行を再追加
+  tbody.innerHTML += newRowHtml;
 
   lowerBoundInp.value = '';
   pointInp.value = '';
 
+  // Step 5: ラベルを更新
   updateQualityLabels();
 }
 
-/** 規模マスタに新規行を追加 */
+/** 規模マスタに新規行を追加＆自動ソート */
 function addNewScaleRow(type) {
   const lowerBoundInp = document.getElementById('new-scale-lower-bound');
   const pointInp = document.getElementById('new-scale-point');
@@ -3183,33 +3231,82 @@ function addNewScaleRow(type) {
   }
 
   const tbody = document.getElementById('scale-tbody');
-  const newRow = document.createElement('tr');
+
+  // Step 1: テーブル内の全行を収集
+  const rows = Array.from(tbody.querySelectorAll('tr[data-item-id]'));
+  const items = rows.map(row => ({
+    id: row.dataset.itemId,
+    lowerBound: (() => {
+      const inp = row.querySelector('.scale-lower-bound');
+      return inp && !inp.disabled ? (inp.value === '' ? null : parseInt(inp.value)) : null;
+    })(),
+    point: parseInt(row.querySelector('.scale-point').value) || 0,
+  }));
+
+  // Step 2: 新アイテムを作成＆追加
   const newId = `scale_tier_${Date.now()}`;
+  items.push({
+    id: newId,
+    lowerBound: parseInt(lowerBoundInp.value),
+    point: parseInt(pointInp.value),
+  });
 
-  newRow.className = 'hover:bg-amber-50/50';
-  newRow.dataset.itemId = newId;
-  newRow.innerHTML = `
-    <td class="border border-slate-300 px-3 py-2 font-semibold text-amber-700" data-scale-label></td>
-    <td class="border border-slate-300 px-3 py-2 text-center">
-      <input type="number" class="w-24 px-2 py-1 border rounded text-center scale-lower-bound"
-        value="${lowerBoundInp.value}" data-item-id="${newId}" data-field="lowerBound" />
-    </td>
-    <td class="border border-slate-300 px-3 py-2 text-center">
-      <input type="number" class="w-16 px-2 py-1 border rounded text-center scale-point"
-        value="${pointInp.value}" data-item-id="${newId}" data-field="point" min="0" max="100" />
-    </td>
-    <td class="border border-slate-300 px-3 py-2 text-center">
-      <button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
-        onclick="deleteScaleRow('${newId}', 'scale')">削除</button>
-    </td>
-  `;
+  // Step 3: ソート（ポイント降順、同じ場合は下限値降順）
+  // 最下位ランク（lowerBound=null）は常に最後
+  const itemsWithoutNull = items.filter(x => x.lowerBound !== null);
+  const itemsWithNull = items.filter(x => x.lowerBound === null);
 
-  const newRow_el = document.getElementById('scale-new-row');
-  tbody.insertBefore(newRow, newRow_el);
+  itemsWithoutNull.sort((a, b) => {
+    if (a.point !== b.point) return b.point - a.point;
+    return b.lowerBound - a.lowerBound;
+  });
+
+  const sortedItems = [...itemsWithoutNull, ...itemsWithNull];
+
+  // Step 4: DOM を再構築
+  const helper = (id, idx) => {
+    const item = sortedItems[idx];
+    return `
+      <tr class="hover:bg-amber-50/50" data-item-id="${item.id}">
+        <td class="border border-slate-300 px-3 py-2 font-semibold text-amber-700" data-scale-label></td>
+        <td class="border border-slate-300 px-3 py-2 text-center">
+          <input type="number" class="w-24 px-2 py-1 border rounded text-center scale-lower-bound"
+            value="${item.lowerBound === null ? '' : item.lowerBound}"
+            data-item-id="${item.id}" data-field="lowerBound"
+            placeholder="－"
+            ${item.lowerBound === null ? 'disabled' : ''} />
+        </td>
+        <td class="border border-slate-300 px-3 py-2 text-center">
+          <input type="number" class="w-16 px-2 py-1 border rounded text-center scale-point"
+            value="${item.point}" data-item-id="${item.id}" data-field="point" min="0" max="100" />
+        </td>
+        <td class="border border-slate-300 px-3 py-2 text-center">
+          <button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
+            onclick="deleteScaleRow('${item.id}', 'scale')">削除</button>
+        </td>
+      </tr>
+    `;
+  };
+
+  // 新規行（＋追加行）の HTML を保存
+  const newRowEl = document.getElementById('scale-new-row');
+  const newRowHtml = newRowEl.outerHTML;
+
+  // tbody をクリアして再構築
+  tbody.innerHTML = '';
+  sortedItems.forEach((item, idx) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = helper(item.id, idx);
+    tbody.appendChild(tr.children[0]);
+  });
+
+  // 新規行を再追加
+  tbody.innerHTML += newRowHtml;
 
   lowerBoundInp.value = '';
   pointInp.value = '';
 
+  // Step 5: ラベルを更新
   updateScaleLabels();
 }
 

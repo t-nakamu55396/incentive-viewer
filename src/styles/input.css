@@ -98,4 +98,16 @@
   .index-tab-active img.nav-icon {
     filter: invert(0%);
   }
+
+  /* 数値入力ボックスのスピンボタン（上下矢印）を非表示 */
+  /* Chrome, Safari, Edge, Opera */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  /* Firefox */
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
 }
