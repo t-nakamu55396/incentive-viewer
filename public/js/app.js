@@ -2241,9 +2241,11 @@ function openEditModal(employeeId) {
           <td class="px-3 py-2 text-sm font-mono text-slate-700">${escapeHtml(workNo)}</td>
           <td class="px-3 py-2 text-sm text-slate-700">${escapeHtml(projectName)}</td>
           <td class="px-3 py-2 text-center">
-            <input type="checkbox" id="${checkboxId}" class="project-target-check w-4 h-4 text-red-500 cursor-pointer"
-              data-work-no="${escapeHtml(workNo)}" checked>
-            <label for="${checkboxId}" class="text-xs text-slate-500 cursor-pointer ml-1">対象外</label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" id="${checkboxId}" class="project-target-check w-4 h-4 text-green-600 cursor-pointer"
+                data-work-no="${escapeHtml(workNo)}" checked>
+              <span class="text-xs text-slate-600 font-medium">対象</span>
+            </label>
           </td>
           <td class="px-3 py-2">
             <input type="text" id="${reasonId}" class="project-reason-input w-full px-2 py-1 text-sm border border-slate-200 rounded bg-white text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-200"
@@ -2257,11 +2259,16 @@ function openEditModal(employeeId) {
         // チェック状態の変更時に理由入力フィールドを enabled/disabled 切り替え
         const checkbox = row.querySelector(`#${checkboxId}`);
         const reasonInput = row.querySelector(`#${reasonId}`);
+        const label = row.querySelector(`label`);
+
         checkbox.addEventListener('change', () => {
-          reasonInput.disabled = !checkbox.checked;
+          // チェック状態を反転：チェックあり（対象）→ 理由disabled、チェックなし（対象外）→ 理由enabled
+          reasonInput.disabled = checkbox.checked;
           if (!checkbox.checked) {
             reasonInput.focus();
           }
+          // ラベルテキストを動的に更新
+          label.querySelector('span').textContent = checkbox.checked ? '対象' : '対象外';
         });
       });
     }
@@ -2283,15 +2290,17 @@ function openEditModal(employeeId) {
           <td class="px-3 py-2 text-sm font-mono text-slate-600">${escapeHtml(workNo)}</td>
           <td class="px-3 py-2 text-sm text-slate-600">${escapeHtml(projectName)}</td>
           <td class="px-3 py-2 text-center">
-            <input type="checkbox" id="${checkboxId}" class="project-target-check w-4 h-4 text-red-500 cursor-pointer"
-              data-work-no="${escapeHtml(workNo)}">
-            <label for="${checkboxId}" class="text-xs text-slate-500 cursor-pointer ml-1">対象外</label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" id="${checkboxId}" class="project-target-check w-4 h-4 text-green-600 cursor-pointer"
+                data-work-no="${escapeHtml(workNo)}">
+              <span class="text-xs text-slate-600 font-medium">対象外</span>
+            </label>
           </td>
           <td class="px-3 py-2">
             <input type="text" id="${reasonId}" class="project-reason-input w-full px-2 py-1 text-sm border border-slate-200 rounded bg-white text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-200"
               data-work-no="${escapeHtml(workNo)}"
               value="${escapeHtml(outOfScopeReason)}"
-              placeholder="理由を入力" disabled>
+              placeholder="理由を入力">
           </td>
         `;
 
@@ -2299,11 +2308,16 @@ function openEditModal(employeeId) {
 
         const checkbox = row.querySelector(`#${checkboxId}`);
         const reasonInput = row.querySelector(`#${reasonId}`);
+        const label = row.querySelector(`label`);
+
         checkbox.addEventListener('change', () => {
-          reasonInput.disabled = !checkbox.checked;
+          // チェック状態を反転：チェックあり（対象）→ 理由disabled、チェックなし（対象外）→ 理由enabled
+          reasonInput.disabled = checkbox.checked;
           if (!checkbox.checked) {
             reasonInput.focus();
           }
+          // ラベルテキストを動的に更新
+          label.querySelector('span').textContent = checkbox.checked ? '対象' : '対象外';
         });
       });
     }
