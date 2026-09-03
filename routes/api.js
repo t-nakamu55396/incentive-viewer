@@ -145,8 +145,30 @@ router.get('/summary', (req, res) => {
   }
 });
 
-/** ルール画面のテキストデータを返す。 */
+/** ルール画面のテキストデータを返す（一般ユーザー向け・動的採番）。 */
 router.get('/rules', (req, res) => {
+  try {
+    const rulesPath = require('path').join(__dirname, '../src/data/rules.json');
+    const rulesData = JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
+
+    // enabled=trueのセクションのみ抽出
+    const enabledSections = rulesData.sections.filter(s => s.enabled !== false);
+
+    // 表示番号を動的に採番（1, 2, 3...）
+    const numberedSections = enabledSections.map((section, idx) => ({
+      ...section,
+      displayNo: idx + 1
+    }));
+
+    res.json({ ...rulesData, sections: numberedSections });
+  } catch (err) {
+    console.error('ルール取得エラー:', err);
+    res.status(500).json({ error: 'ルール情報の取得に失敗しました', detail: err.message });
+  }
+});
+
+/** ルール画面の全セクション・enabled状態を含むフルデータを返す（管理画面向け）。 */
+router.get('/admin/rules', (req, res) => {
   try {
     const rulesPath = require('path').join(__dirname, '../src/data/rules.json');
     const rulesData = JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
@@ -154,6 +176,203 @@ router.get('/rules', (req, res) => {
   } catch (err) {
     console.error('ルール取得エラー:', err);
     res.status(500).json({ error: 'ルール情報の取得に失敗しました', detail: err.message });
+  }
+});
+
+/**
+ * ルール設定を保存する（管理画面）。
+ * 保存直前に data/backup/ へ自動バックアップを作成（最新30件を保持）。
+ */
+router.post('/admin/rules', (req, res) => {
+  try {
+    const { header, sections } = req.body || {};
+    if (!header || !sections) {
+      return res.status(400).json({ ok: false, errors: ['header と sections が必須です'] });
+    }
+
+    const rulesPath = require('path').join(__dirname, '../src/data/rules.json');
+    const backupDir = path.join(__dirname, '../data/backup');
+
+    // 1) バックアップディレクトリを作成（存在しなければ）
+    if (!fs.existsSync(backupDir)) {
+      fs.mkdirSync(backupDir, { recursive: true });
+    }
+
+    // 2) 既存の rules.json をバックアップへ自動コピー
+    if (fs.existsSync(rulesPath)) {
+      const now = new Date();
+      const timestamp = now.toISOString()
+        .replace(/[-T:]/g, '')
+        .replace(/\..+/, ''); // 20260903T104500Z → 20260903104500Z → 20260903104500
+      const backupFilename = `rules_${timestamp}.json`;
+      const backupPath = path.join(backupDir, backupFilename);
+
+      try {
+        fs.copyFileSync(rulesPath, backupPath);
+        console.log(`[Rules Backup] ${backupFilename} へバックアップを作成しました`);
+      } catch (err) {
+        console.warn('[Rules Backup] バックアップ作成に失敗:', err.message);
+        // バックアップ失敗でも処理は続行（保存は優先）
+      }
+
+      // 3) バックアップファイル数が30を超えた場合、古いものから削除
+      try {
+        const files = fs.readdirSync(backupDir)
+          .filter(f => f.startsWith('rules_') && f.endsWith('.json'))
+          .sort() // ファイル名でソート（タイムスタンプ順）
+          .reverse(); // 最新順
+
+        if (files.length > 30) {
+          const filesToDelete = files.slice(30);
+          filesToDelete.forEach(f => {
+            const filePath = path.join(backupDir, f);
+            try {
+              fs.unlinkSync(filePath);
+              console.log(`[Rules Backup] 古いバックアップを削除: ${f}`);
+            } catch (err) {
+              console.warn(`[Rules Backup] 削除失敗: ${f}`, err.message);
+            }
+          });
+        }
+      } catch (err) {
+        console.warn('[Rules Backup] バックアップ整理処理でエラー:', err.message);
+      }
+    }
+
+    // 4) 新しいルール設定を保存
+    const rulesData = { header, sections };
+    const tmpPath = `${rulesPath}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(rulesData, null, 2), 'utf8');
+    fs.renameSync(tmpPath, rulesPath);
+
+    console.log('[Rules] ルール設定を保存しました');
+    res.json({ ok: true, message: 'ルール設定を保存しました' });
+  } catch (err) {
+    console.error('ルール保存エラー:', err);
+    res.status(500).json({ ok: false, errors: [`ルール設定の保存に失敗しました: ${err.message}`] });
+  }
+});
+
+/** 画像アップロード（ルール編集画面）。 */
+router.post('/admin/rules/upload-image', (req, res) => {
+  try {
+    const { base64, filename } = req.body || {};
+    if (!base64 || !filename) {
+      return res.status(400).json({ ok: false, errors: ['base64 と filename が必須です'] });
+    }
+
+    // ファイル名の安全性チェック（パストラバーサル防止）
+    const sanitized = path.basename(filename);
+    if (sanitized !== filename) {
+      return res.status(400).json({ ok: false, errors: ['不正なファイル名です'] });
+    }
+
+    // /public/img/ ディレクトリへ保存
+    const imgDir = path.join(__dirname, '../public/img');
+    if (!fs.existsSync(imgDir)) {
+      fs.mkdirSync(imgDir, { recursive: true });
+    }
+
+    const filePath = path.join(imgDir, sanitized);
+    const buffer = Buffer.from(base64, 'base64');
+    fs.writeFileSync(filePath, buffer);
+
+    console.log('[Rules] 画像をアップロードしました:', sanitized);
+    res.json({ ok: true, imagePath: `/img/${sanitized}`, message: '画像をアップロードしました' });
+  } catch (err) {
+    console.error('画像アップロードエラー:', err);
+    res.status(500).json({ ok: false, errors: [`画像アップロードに失敗しました: ${err.message}`] });
+  }
+});
+
+/** ルール編集履歴（バックアップ）一覧を返す。 */
+router.get('/admin/rules/backups', (req, res) => {
+  try {
+    const backupDir = path.join(__dirname, '../data/backup');
+
+    // バックアップディレクトリが存在しない場合は空リストを返す
+    if (!fs.existsSync(backupDir)) {
+      return res.json({ ok: true, backups: [] });
+    }
+
+    // バックアップファイルを取得・タイムスタンプで逆順ソート（最新順）
+    const files = fs.readdirSync(backupDir)
+      .filter(f => f.startsWith('rules_') && f.endsWith('.json'))
+      .sort()
+      .reverse();
+
+    const backups = files.map(filename => {
+      const filePath = path.join(backupDir, filename);
+      const stat = fs.statSync(filePath);
+      // ファイル名: rules_20260903104500Z.json → タイムスタンプ抽出
+      const match = filename.match(/rules_(\d{8})(\d{6})/);
+      let displayDate = filename;
+      if (match) {
+        const date = match[1]; // YYYYMMDD
+        const time = match[2]; // HHmmss
+        displayDate = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)} ${time.slice(0, 2)}:${time.slice(2, 4)}:${time.slice(4, 6)}`;
+      }
+      return {
+        filename,
+        displayDate,
+        savedAt: stat.mtime.toISOString(),
+      };
+    });
+
+    res.json({ ok: true, backups });
+  } catch (err) {
+    console.error('バックアップ一覧取得エラー:', err);
+    res.status(500).json({ ok: false, errors: [`バックアップ一覧の取得に失敗しました: ${err.message}`] });
+  }
+});
+
+/**
+ * ルール編集履歴から復元する。
+ * ボディ: { filename: string } （バックアップファイル名）
+ * 復元後、recalculateDraft() を呼び出して下書きランキングを自動更新。
+ */
+router.post('/admin/rules/restore', (req, res) => {
+  try {
+    const { filename } = req.body || {};
+    if (!filename || typeof filename !== 'string') {
+      return res.status(400).json({ ok: false, errors: ['filename が必須です'] });
+    }
+
+    // パストラバーサル防止：ファイル名が正しい形式か確認
+    if (!filename.match(/^rules_\d{14}\.json$/)) {
+      return res.status(400).json({ ok: false, errors: ['不正なファイル名です'] });
+    }
+
+    const backupDir = path.join(__dirname, '../data/backup');
+    const backupPath = path.join(backupDir, filename);
+    const rulesPath = path.join(__dirname, '../src/data/rules.json');
+
+    // バックアップファイルの存在確認
+    if (!fs.existsSync(backupPath)) {
+      return res.status(404).json({ ok: false, errors: ['バックアップファイルが見つかりません'] });
+    }
+
+    // バックアップを読み込んで rules.json へ上書き
+    const backupContent = fs.readFileSync(backupPath, 'utf8');
+    const tmpPath = `${rulesPath}.tmp`;
+    fs.writeFileSync(tmpPath, backupContent, 'utf8');
+    fs.renameSync(tmpPath, rulesPath);
+
+    console.log(`[Rules Restore] ${filename} から復元しました`);
+
+    // 復元後、下書きランキングを自動更新（recalculateDraft()）
+    try {
+      recalculateDraft();
+      console.log('[Rules Restore] 下書きランキングを自動更新しました');
+    } catch (err) {
+      console.warn('[Rules Restore] ランキング自動更新に失敗:', err.message);
+      // ルール復元は成功したため、エラーは warning レベルで返す
+    }
+
+    res.json({ ok: true, message: `${filename} から復元しました` });
+  } catch (err) {
+    console.error('ルール復元エラー:', err);
+    res.status(500).json({ ok: false, errors: [`ルール復元に失敗しました: ${err.message}`] });
   }
 });
 

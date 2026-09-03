@@ -1111,12 +1111,12 @@ function tipDeficiency(row) {
 /** 見出し付きセクションカード。 */
 function ruleSection(no, title, innerHtml) {
   return `
-    <section class="glass-card mb-5 overflow-hidden animate-fade-in-up">
-      <div class="flex items-center gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-3.5">
+    <section class="glass-card mb-5 animate-fade-in-up">
+      <div class="flex items-center gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-3.5 rounded-t-2xl">
         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-grad-gold text-sm font-extrabold text-ink-900 shadow-glow">${no}</span>
         <h2 class="text-base font-bold text-slate-900 sm:text-lg">${title}</h2>
       </div>
-      <div class="space-y-3 px-5 py-4 text-sm leading-relaxed text-slate-700">${innerHtml}</div>
+      <div class="space-y-3 px-5 py-4 text-sm leading-relaxed text-slate-700 h-auto">${innerHtml}</div>
     </section>`;
 }
 
@@ -1242,31 +1242,15 @@ async function renderRules() {
  */
 function renderRuleSection(sec) {
   const no = String(sec.no || '');
+  const displayNo = String(sec.displayNo || sec.no || '');
   const title = String(sec.title || '');
 
-  // セクション 10 は複数テーブルを横並びにする
-  let content;
-  if (no === '10') {
-    const tables = (sec.content || [])
-      .filter(item => item.type === 'table')
-      .map(item => renderRuleContent(item))
-      .join('');
-    const nonTables = (sec.content || [])
-      .filter(item => item.type !== 'table')
-      .map(item => renderRuleContent(item))
-      .join('');
+  // すべてのセクションで標準処理：content 配列の順のまま描画
+  const content = (sec.content || [])
+    .map(item => renderRuleContent(item))
+    .join('');
 
-    content = nonTables +
-      `<div class="flex flex-row gap-6 mt-4 flex-wrap">
-        ${tables}
-      </div>`;
-  } else {
-    content = (sec.content || [])
-      .map(item => renderRuleContent(item))
-      .join('');
-  }
-
-  return ruleSection(no, title, content);
+  return ruleSection(displayNo, title, content);
 }
 
 /**
@@ -1277,6 +1261,7 @@ function renderRuleContent(item) {
 
   switch (type) {
     case 'text':
+      // テキスト内の既存の HTML タグ（<br>など）を保持
       return `<p>${item.text || ''}</p>`;
 
     case 'list':
@@ -1716,6 +1701,16 @@ function initAdmin() {
 
 /** ファイルをbase64化してサーバーに送信し、結果アラートを描画する。 */
 async function handleUpload(kind, zone, file) {
+  // 集計.csv の手動アップロードは禁止（v2.17.0 以降、自動生成キャッシュ化）
+  if (kind === 'shuukei') {
+    const alertBox = document.querySelector(`.dz-alert[data-kind="${kind}"]`);
+    showAlert(alertBox, 'error', '<b>集計.csv の手動アップロードは廃止されました。</b>', [
+      '集計.csv はマスタ変更時に自動生成されます。',
+      '「マスタ変更」タブでマスタを編集すると、自動的に集計.csv が再生成されます。',
+    ]);
+    return;
+  }
+
   const alertBox = document.querySelector(`.dz-alert[data-kind="${kind}"]`);
   const fileLabel = zone.querySelector('.dz-file');
 
@@ -2424,7 +2419,7 @@ function showMasterTable(type, masters) {
                     placeholder="例: 100" id="new-quality-point" min="0" max="100" />
                 </td>
                 <td class="border border-slate-300 px-3 py-2 text-center">
-                  <button class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200"
+                  <button class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition"
                     onclick="addNewQualityRow('quality')">＋追加</button>
                 </td>
               </tr>
@@ -2524,7 +2519,7 @@ function showMasterTable(type, masters) {
                     placeholder="例: 100" id="new-scale-point" min="0" max="100" />
                 </td>
                 <td class="border border-slate-300 px-3 py-2 text-center">
-                  <button class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200"
+                  <button class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition"
                     onclick="addNewScaleRow('scale')">＋追加</button>
                 </td>
               </tr>
@@ -2580,7 +2575,7 @@ function showMasterTable(type, masters) {
                 <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" placeholder="例: GB99" id="new-dept-code" /></td>
                 <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" placeholder="例: デジ開・新部署" id="new-dept-name" /></td>
                 <td class="border border-slate-300 px-3 py-2"><input type="text" class="w-full px-2 py-1 border rounded" placeholder="備考" id="new-dept-remarks" /></td>
-                <td class="border border-slate-300 px-3 py-2 text-center"><button class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200" onclick="addNewDepartmentRow('department')">＋追加</button></td>
+                <td class="border border-slate-300 px-3 py-2 text-center"><button class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition" onclick="addNewDepartmentRow('department')">＋追加</button></td>
               </tr>
             </tbody>
           </table>
@@ -3038,54 +3033,83 @@ function refreshDepartmentOrder() {
 
 /** 管理画面内のサブナビゲーション（タブ切り替え）を初期化 */
 function initAdminSubNav() {
+  console.log('🔧 initAdminSubNav() を実行中...');
   const tabMasters = document.getElementById('admin-tab-masters');
   const tabImport = document.getElementById('admin-tab-import');
   const tabEdit = document.getElementById('admin-tab-edit');
+  const tabRules = document.getElementById('admin-tab-rules');
   const viewMasters = document.getElementById('admin-view-masters');
   const viewImport = document.getElementById('admin-view-import');
   const viewEdit = document.getElementById('admin-view-edit');
+  const viewRulesEdit = document.getElementById('admin-view-rules-edit');
 
-  if (!tabMasters || !tabImport || !tabEdit || !viewMasters || !viewImport || !viewEdit) return;
+  console.log('タブ要素:', { tabMasters: !!tabMasters, tabImport: !!tabImport, tabEdit: !!tabEdit, tabRules: !!tabRules });
+  console.log('ビュー要素:', { viewMasters: !!viewMasters, viewImport: !!viewImport, viewEdit: !!viewEdit, viewRulesEdit: !!viewRulesEdit });
 
-  // マスタ変更タブ
-  tabMasters.addEventListener('click', async () => {
-    tabMasters.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-emerald-500');
-    tabMasters.classList.remove('text-slate-500', 'border-transparent');
+  if (!tabMasters || !tabImport || !tabEdit || !viewMasters || !viewImport || !viewEdit) {
+    console.error('❌ 基本的なタブ/ビュー要素が見つかりません。初期化を中止');
+    return;
+  }
+
+  const hideAllViews = () => {
+    viewMasters.classList.add('hidden');
+    viewImport.classList.add('hidden');
+    viewEdit.classList.add('hidden');
+    if (viewRulesEdit) viewRulesEdit.classList.add('hidden');
+  };
+
+  const deactivateAllTabs = () => {
+    tabMasters.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-emerald-500');
+    tabMasters.classList.add('text-slate-500', 'border-transparent');
     tabImport.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
     tabImport.classList.add('text-slate-500', 'border-transparent');
     tabEdit.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-blue-500');
     tabEdit.classList.add('text-slate-500', 'border-transparent');
+    if (tabRules) {
+      tabRules.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-purple-500');
+      tabRules.classList.add('text-slate-500', 'border-transparent');
+    }
+  };
+
+  // マスタ変更タブ
+  tabMasters.addEventListener('click', async () => {
+    deactivateAllTabs();
+    hideAllViews();
+    tabMasters.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-emerald-500');
     viewMasters.classList.remove('hidden');
-    viewImport.classList.add('hidden');
-    viewEdit.classList.add('hidden');
     await renderMastersPanel();
   });
 
   // CSVデータ取込タブ
   tabImport.addEventListener('click', () => {
+    deactivateAllTabs();
+    hideAllViews();
     tabImport.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
-    tabImport.classList.remove('text-slate-500', 'border-transparent');
-    tabMasters.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-emerald-500');
-    tabMasters.classList.add('text-slate-500', 'border-transparent');
-    tabEdit.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-blue-500');
-    tabEdit.classList.add('text-slate-500', 'border-transparent');
     viewImport.classList.remove('hidden');
-    viewMasters.classList.add('hidden');
-    viewEdit.classList.add('hidden');
   });
 
   // 登録情報修正タブ
   tabEdit.addEventListener('click', () => {
+    deactivateAllTabs();
+    hideAllViews();
     tabEdit.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-blue-500');
-    tabEdit.classList.remove('text-slate-500', 'border-transparent');
-    tabMasters.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-emerald-500');
-    tabMasters.classList.add('text-slate-500', 'border-transparent');
-    tabImport.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
-    tabImport.classList.add('text-slate-500', 'border-transparent');
     viewEdit.classList.remove('hidden');
-    viewMasters.classList.add('hidden');
-    viewImport.classList.add('hidden');
   });
+
+  // インセンティブルール編集タブ
+  if (tabRules && viewRulesEdit) {
+    console.log('✅ ルール編集タブのイベントリスナーを設定しました');
+    tabRules.addEventListener('click', async () => {
+      console.log('📋 ルール編集タブをクリック');
+      deactivateAllTabs();
+      hideAllViews();
+      tabRules.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-purple-500');
+      viewRulesEdit.classList.remove('hidden');
+      await renderRulesEditPanel();
+    });
+  } else {
+    console.warn('⚠️  ルール編集タブまたはビューが見つかりません:', { tabRules, viewRulesEdit });
+  }
 
   // 初期状態: マスタ変更タブを表示
   renderMastersPanel().catch(err => console.error('マスタパネル描画エラー:', err));
@@ -3542,5 +3566,977 @@ function attachMasterInputListeners() {
         e.target.value = numericVal.toLocaleString('ja-JP');
       }
     });
+  }
+}
+
+// ===== ルール画面管理機能 =====
+
+/** ルール編集パネルを描画 */
+/** セクションのアコーディオン開閉を切り替える */
+function toggleSectionAccordion(sectionNo) {
+  const card = document.getElementById(`section-card-${sectionNo}`);
+  if (!card) return;
+
+  const contentElem = card.querySelector('.section-content');
+  const toggleIcon = card.querySelector('.section-toggle-icon');
+
+  if (!contentElem || !toggleIcon) return;
+
+  const isHidden = contentElem.classList.contains('hidden');
+
+  if (isHidden) {
+    // 開く
+    contentElem.classList.remove('hidden');
+    toggleIcon.textContent = '▲';
+  } else {
+    // たたむ
+    contentElem.classList.add('hidden');
+    toggleIcon.textContent = '▼';
+  }
+}
+
+/** すべてのセクションを一括で開閉する */
+function toggleAllSections(open) {
+  const contents = document.querySelectorAll('.section-content');
+  const icons = document.querySelectorAll('.section-toggle-icon');
+
+  contents.forEach(content => {
+    if (open) {
+      content.classList.remove('hidden');
+    } else {
+      content.classList.add('hidden');
+    }
+  });
+
+  icons.forEach(icon => {
+    icon.textContent = open ? '▲' : '▼';
+  });
+}
+
+async function renderRulesEditPanel() {
+  const container = document.getElementById('rules-edit-container');
+  if (!container) {
+    console.error('❌ rules-edit-container 要素が見つかりません');
+    return;
+  }
+
+  try {
+    console.log('📋 ルール編集パネルを読み込み中...');
+    const res = await adminFetch('/api/admin/rules');
+    if (!res.ok) {
+      console.error('❌ API レスポンスエラー:', res.status);
+      container.innerHTML = '<p class="text-red-600">ルール読み込みエラー (HTTP ' + res.status + ')</p>';
+      return;
+    }
+
+    const rulesData = await res.json();
+    const { header, sections } = rulesData;
+    console.log('✅ ルールデータ取得完了:', sections.length + ' セクション');
+
+    // ヘッダー編集フォーム
+    let html = `
+      <div class="space-y-4 mb-6 pb-6 border-b border-slate-300">
+        <h3 class="text-base font-bold text-slate-900">ヘッダー情報</h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">タイトル</label>
+            <input type="text" id="rules-header-title" class="w-full px-3 py-2 border border-slate-300 rounded" value="${escapeHtml(header.title)}" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">日付</label>
+            <input type="text" id="rules-header-date" class="w-full px-3 py-2 border border-slate-300 rounded" value="${escapeHtml(header.date)}" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">組織名</label>
+            <input type="text" id="rules-header-department" class="w-full px-3 py-2 border border-slate-300 rounded" value="${escapeHtml(header.department)}" />
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 一括開閉ボタン
+    html += `
+      <div class="mb-4 flex gap-2">
+        <button type="button" class="px-3 py-2 bg-slate-100 text-slate-700 rounded font-semibold text-sm hover:bg-slate-200 transition" onclick="toggleAllSections(true)">📂 すべて開く</button>
+        <button type="button" class="px-3 py-2 bg-slate-100 text-slate-700 rounded font-semibold text-sm hover:bg-slate-200 transition" onclick="toggleAllSections(false)">📁 すべてたたむ</button>
+      </div>
+    `;
+
+    // セクション編集カード
+    html += '<div class="space-y-4">';
+    sections.forEach((section) => {
+      const isEnabled = section.enabled !== false;
+      const bgClass = isEnabled ? 'bg-white' : 'bg-slate-50 opacity-60';
+      html += `
+        <div class="border border-slate-300 rounded-lg p-4 ${bgClass} transition" id="section-card-${section.no}">
+          <!-- ヘッダー行（クリック可能） -->
+          <div class="section-header cursor-pointer flex items-center justify-between mb-4 pb-3 border-b border-slate-200 hover:bg-slate-100 -mx-4 px-4 py-3 rounded transition" data-section-no="${section.no}">
+            <div class="flex items-center gap-2">
+              <span class="section-toggle-icon text-slate-600 font-bold" style="min-width: 16px;">▼</span>
+              <h4 class="text-sm font-bold text-slate-900">
+                <span class="inline-block w-6 h-6 bg-slate-200 text-slate-700 rounded text-xs leading-6 text-center mr-2">${section.no}</span>
+                ${escapeHtml(section.title)}
+              </h4>
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer section-toggle-label" onclick="event.stopPropagation();">
+              <input type="checkbox" class="section-toggle" data-section-no="${section.no}" ${isEnabled ? 'checked' : ''} />
+              <span class="text-xs font-semibold text-slate-600">${isEnabled ? '表示' : '非表示'}</span>
+            </label>
+          </div>
+
+          <!-- コンテンツエリア（初期状態で hidden） -->
+          <div class="section-content hidden" id="section-content-editor-${section.no}">
+            <div class="space-y-3 mb-4"></div>
+            <div class="flex flex-wrap gap-2 pt-3 border-t border-slate-200">
+              <button type="button" class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition" onclick="addContentElement(${section.no}, 'text')">＋ 文章</button>
+              <button type="button" class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition" onclick="addContentElement(${section.no}, 'list')">＋ 箇条書き</button>
+              <button type="button" class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition" onclick="addContentElement(${section.no}, 'subheading')">＋ 見出し</button>
+              <button type="button" class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition" onclick="addContentElement(${section.no}, 'image')">＋ 画像</button>
+              <button type="button" class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition" onclick="addContentElement(${section.no}, 'calcBox')">＋ 計算式</button>
+              <button type="button" class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition" onclick="addContentElement(${section.no}, 'table')">＋ テーブル</button>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    html += '</div>';
+
+    // 保存ボタン・履歴復元ボタン
+    html += `
+      <div class="mt-8 flex gap-3">
+        <button class="px-4 py-2 bg-emerald-600 text-white rounded font-semibold hover:bg-emerald-700 text-sm transition" onclick="saveRulesChanges()">💾 ルール変更を保存</button>
+        <button class="px-4 py-2 bg-amber-500 text-white rounded font-semibold hover:bg-amber-600 text-sm transition" onclick="openRulesBackupModal()">🕒 編集履歴・復元</button>
+      </div>
+    `;
+
+    container.innerHTML = html;
+
+    // セクションのコンテンツ要素をフォーム UI として描画
+    sections.forEach((section) => {
+      if (section.content && Array.isArray(section.content)) {
+        section.content.forEach((item, index) => {
+          renderContentForm(section.no, item, index);
+        });
+      }
+    });
+
+    // セクションヘッダーのクリック開閉イベント
+    document.querySelectorAll('.section-header').forEach(header => {
+      header.addEventListener('click', (e) => {
+        // ON/OFFスイッチのクリックは除外
+        if (e.target.closest('.section-toggle-label')) return;
+
+        const sectionNo = parseInt(header.dataset.sectionNo, 10);
+        toggleSectionAccordion(sectionNo);
+      });
+    });
+
+    // トグル変更イベント
+    document.querySelectorAll('.section-toggle').forEach(checkbox => {
+      checkbox.addEventListener('change', (e) => {
+        const sectionNo = parseInt(e.target.dataset.sectionNo, 10);
+        const card = document.getElementById(`section-card-${sectionNo}`);
+        if (e.target.checked) {
+          card.classList.remove('bg-slate-50', 'opacity-60');
+          card.classList.add('bg-white');
+        } else {
+          card.classList.add('bg-slate-50', 'opacity-60');
+        }
+      });
+    });
+
+    console.log('✅ ルール編集パネルを描画しました');
+  } catch (err) {
+    console.error('❌ ルール編集パネル描画エラー:', err);
+    console.error('スタックトレース:', err.stack);
+    container.innerHTML = `<p class="text-red-600">❌ エラー: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+/** ルール変更を保存 */
+async function saveRulesChanges() {
+  try {
+    console.log('🔵 保存開始...');
+
+    // ヘッダー情報を取得
+    const header = {
+      title: document.getElementById('rules-header-title')?.value || '',
+      label: 'Incentive Rule',
+      date: document.getElementById('rules-header-date')?.value || '',
+      department: document.getElementById('rules-header-department')?.value || '',
+      pillars: [
+        { text: '品質（質）', separator: '✖' },
+        { text: '生産性（量）', separator: '✖' },
+        { text: '収益力（規模）', separator: null }
+      ]
+    };
+
+    // セクション情報を取得
+    const sections = [];
+    const checkboxes = document.querySelectorAll('.section-toggle');
+    console.log(`📋 セクション数: ${checkboxes.length}`);
+
+    checkboxes.forEach((checkbox) => {
+      const sectionNo = parseInt(checkbox.dataset.sectionNo, 10);
+      const enabled = checkbox.checked;
+
+      // フォーム値からコンテンツ配列を生成
+      const content = gatherSectionContent(sectionNo);
+      console.log(`  セクション${sectionNo}: ${content.length}個の要素`);
+
+      // h4からタイトルを抽出（span番号部分を除外）
+      const h4 = document.querySelector(`#section-card-${sectionNo} h4`);
+      let title = '';
+      if (h4) {
+        // h4直下のテキストノードを取得
+        for (const node of h4.childNodes) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            title = node.textContent.trim();
+            break;
+          }
+        }
+        // テキストノードが見つからない場合は全テキストから抽出
+        if (!title) {
+          title = h4.textContent.trim().replace(/^\d+\s+/, '').trim();
+        }
+      }
+      sections.push({
+        no: sectionNo,
+        enabled,
+        title,
+        content
+      });
+    });
+
+    // 番号順にソート
+    sections.sort((a, b) => a.no - b.no);
+    console.log('✅ セクション情報を集計');
+
+    // JSON ペイロードの確認（テーブルデータを含むか）
+    const payload = { header, sections };
+    console.log('📦 保存ペイロード:', JSON.stringify(payload, null, 2).substring(0, 500) + '...');
+
+    // API呼び出し
+    console.log('🌐 API リクエスト送信...');
+    const res = await adminFetch('/api/admin/rules', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+
+    console.log(`📨 レスポンス ステータス: ${res.status}`);
+    const result = await res.json();
+    console.log('📋 レスポンス本文:', result);
+
+    if (!result.ok) {
+      alert(`⚠️ 保存に失敗しました: ${result.errors?.[0] || 'Unknown error'}`);
+      return;
+    }
+
+    // 保存成功後、**アラート前に**両方の画面を自動で再描画
+    console.log('🔄 ルール画面と編集パネルを自動リロード中...');
+    await Promise.all([
+      renderRules(),           // 一般ユーザー用ルール表示画面を更新
+      renderRulesEditPanel()   // 管理用編集フォームを更新
+    ]);
+    console.log('✅ ルール画面と編集パネルを更新しました');
+
+    // その後でアラート表示
+    alert('✅ ルール設定を保存しました');
+    console.log('✅ ルール設定を保存しました');
+  } catch (err) {
+    console.error('❌ ルール保存エラー:', err);
+    alert(`❌ エラー: ${err.message}`);
+  }
+}
+
+
+/** コンテンツ要素をフォーム UI として描画 */
+function renderContentForm(sectionNo, item, index, parentOverride) {
+  const editor = document.getElementById(`section-content-editor-${sectionNo}`);
+  if (!editor) return;
+
+  // 新しいアコーディオン構造では .space-y-3 が内部にある
+  const contentWrapper = parentOverride || editor.querySelector('.space-y-3') || editor;
+
+  const itemId = `content-${sectionNo}-${index}`;
+  const itemType = item.type || 'text';
+  let formHtml = '';
+
+  switch (itemType) {
+    case 'text':
+    case 'subheading': {
+      // 太字タグを保護してから、他の HTML タグを除去
+      let processedText = item.text || '';
+      // <b class="..."> タグのみを一時的にプレースホルダに置き換え
+      const boldTags = [];
+      processedText = processedText.replace(/<b\s+class="[^"]*">([^<]*)<\/b>/g, (match, content) => {
+        boldTags.push({ tag: match, content });
+        return `__BOLD_TAG_${boldTags.length - 1}__`;
+      });
+      // <br> を改行に変換
+      processedText = processedText
+        .replace(/<br>/g, '\n')
+        .replace(/<br\s*\/>/g, '\n');
+      // その他の HTML タグを削除（太字タグ以外）
+      processedText = processedText.replace(/<[^>]*>/g, '');
+      // プレースホルダを太字タグに置き換え戻す
+      boldTags.forEach((bold, idx) => {
+        processedText = processedText.replace(`__BOLD_TAG_${idx}__`, bold.tag);
+      });
+
+      const displayText = processedText.trim();
+
+      formHtml = `
+        <div class="border border-slate-200 rounded p-3 bg-slate-50" id="${itemId}" data-content-type="${itemType}">
+          <div class="flex justify-between items-start mb-2">
+            <div>
+              <span class="text-xs font-semibold text-slate-600">${itemType === 'text' ? '📝 文章' : '📌 見出し'}</span>
+              <p class="text-xs text-slate-500 mt-1">改行は Enter キーで入力してください</p>
+            </div>
+            <button type="button" class="text-xs text-red-600 hover:text-red-800" onclick="deleteContentElement('${itemId}')">🗑️ 削除</button>
+          </div>
+
+          <!-- 装飾ツールバー -->
+          <div class="mb-2 flex gap-1">
+            <button type="button" class="px-2 py-1 text-xs bg-slate-200 text-slate-700 rounded hover:bg-slate-300 font-bold border border-slate-300" onclick="applyBoldFormatting('${itemId}')">
+              [ B ] 太字
+            </button>
+          </div>
+
+          <textarea class="w-full px-2 py-2 border border-slate-300 rounded text-sm" rows="4" placeholder="テキストを入力してください（改行は Enter キーで）" data-item-textarea="${itemId}">${displayText}</textarea>
+        </div>
+      `;
+      break;
+    }
+
+    case 'list': {
+      const items = item.items || [];
+      formHtml = `
+        <div class="border border-slate-200 rounded p-3 bg-slate-50" id="${itemId}" data-content-type="list">
+          <div class="flex justify-between items-start mb-2">
+            <span class="text-xs font-semibold text-slate-600">📋 箇条書き</span>
+            <button type="button" class="text-xs text-red-600 hover:text-red-800" onclick="deleteContentElement('${itemId}')">🗑️ 削除</button>
+          </div>
+          <div class="space-y-2" id="list-items-${itemId}">
+            ${items.map((listItem, idx) => `
+              <div class="flex gap-2">
+                <input type="text" class="flex-1 px-2 py-1 border border-slate-300 rounded text-sm" value="${escapeHtml(listItem)}" data-list-index="${idx}" />
+                <button type="button" class="px-2 py-1 text-xs bg-red-100 text-red-700 rounded hover:bg-red-200" onclick="deleteListItem('${itemId}', ${idx})">削除</button>
+              </div>
+            `).join('')}
+          </div>
+          <button type="button" class="mt-2 px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition" onclick="addListItem('${itemId}')">＋ 項目を追加</button>
+        </div>
+      `;
+      break;
+    }
+
+    case 'image': {
+      const imageSrc = item.src || '';
+      formHtml = `
+        <div class="border border-slate-200 rounded p-3 bg-slate-50" id="${itemId}" data-content-type="image">
+          <div class="flex justify-between items-start mb-3">
+            <span class="text-xs font-semibold text-slate-600">🖼️ 画像</span>
+            <button type="button" class="text-xs text-red-600 hover:text-red-800" onclick="deleteContentElement('${itemId}')">🗑️ 削除</button>
+          </div>
+
+          <!-- 画像プレビュー -->
+          ${imageSrc ? `
+            <div class="mb-3 p-2 bg-white rounded border border-slate-300 text-center">
+              <img src="${escapeHtml(imageSrc)}" class="h-auto max-h-96 object-contain mx-auto" alt="画像プレビュー" />
+              <p class="text-xs text-slate-500 mt-2">${escapeHtml(imageSrc)}</p>
+            </div>
+          ` : `
+            <div class="mb-3 p-4 bg-white rounded border-2 border-dashed border-slate-300 text-center">
+              <p class="text-xs text-slate-500">画像が選択されていません</p>
+            </div>
+          `}
+
+          <!-- ファイルアップロード -->
+          <div class="mb-3 flex gap-2">
+            <button type="button" class="flex-1 px-3 py-2 bg-blue-500 text-white text-sm rounded hover:bg-blue-600" onclick="triggerImageUpload('${itemId}')">
+              📷 画像を選択して差し替える
+            </button>
+            ${imageSrc ? `<button type="button" class="px-3 py-2 bg-red-100 text-red-700 text-sm rounded hover:bg-red-200" onclick="clearImage('${itemId}')">🗑️ 削除</button>` : ''}
+          </div>
+          <input type="file" class="hidden image-file-input" accept="image/*" onchange="handleImageUpload('${itemId}', event)" />
+
+          <!-- キャプション入力 -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">画像キャプション</label>
+            <input type="text" class="w-full px-2 py-1 border border-slate-300 rounded text-sm image-caption-input" placeholder="例：品質（質）評価の算出例" value="${escapeHtml(item.caption || '')}" />
+          </div>
+
+          <!-- 隠しフィールド：画像パス -->
+          <input type="hidden" class="image-src-input" value="${escapeHtml(imageSrc)}" />
+        </div>
+      `;
+      break;
+    }
+
+    case 'calcBox':
+      formHtml = `
+        <div class="border border-slate-200 rounded p-3 bg-slate-50" id="${itemId}" data-content-type="calcBox">
+          <div class="flex justify-between items-start mb-2">
+            <span class="text-xs font-semibold text-slate-600">📐 計算ボックス</span>
+            <button type="button" class="text-xs text-red-600 hover:text-red-800" onclick="deleteContentElement('${itemId}')">🗑️ 削除</button>
+          </div>
+          <input type="text" class="w-full px-2 py-1 border border-slate-300 rounded text-sm mb-2 calcbox-title-input" placeholder="タイトル（オプション）" value="${escapeHtml(item.title || '')}" />
+          <textarea class="w-full px-2 py-1 border border-slate-300 rounded text-sm calcbox-html-textarea" rows="3" placeholder="計算式またはテキスト">${escapeHtml(item.html || '')}</textarea>
+        </div>
+      `;
+      break;
+
+    case 'table': {
+      const headers = item.headers || [];
+      const rows = item.rows || [];
+      const aligns = item.aligns || headers.map(() => 'left');
+      const accentFirst = item.accentFirst !== undefined ? item.accentFirst : false;
+      formHtml = `
+        <div class="border border-slate-200 rounded p-3 bg-slate-50" id="${itemId}" data-content-type="table" data-table-aligns="${JSON.stringify(aligns).replace(/"/g, '&quot;')}" data-accent-first="${accentFirst}">
+          <div class="flex justify-between items-start mb-3">
+            <span class="text-xs font-semibold text-slate-600">📊 テーブル</span>
+            <button type="button" class="text-xs text-red-600 hover:text-red-800" onclick="deleteContentElement('${itemId}')">🗑️ 削除</button>
+          </div>
+
+          <!-- ヘッダー行 -->
+          <div class="mb-3 p-2 bg-white rounded border border-slate-300">
+            <p class="text-xs font-semibold text-slate-600 mb-2">ヘッダー</p>
+            <div class="space-y-2" id="table-headers-${itemId}">
+              ${headers.map((h, idx) => `
+                <input type="text" class="w-full px-2 py-1 border border-slate-300 rounded text-sm" value="${escapeHtml(h)}" data-header-index="${idx}" />
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- データ行 -->
+          <div class="mb-3 p-2 bg-white rounded border border-slate-300">
+            <p class="text-xs font-semibold text-slate-600 mb-2">データ行</p>
+            <div class="space-y-3" id="table-rows-${itemId}">
+              ${rows.map((row, rowIdx) => `
+                <div class="p-2 bg-slate-50 rounded border border-slate-200">
+                  <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs text-slate-500">行 ${rowIdx + 1}</span>
+                    <button type="button" class="text-xs text-red-600 hover:text-red-800" onclick="deleteTableRow('${itemId}', ${rowIdx})">削除</button>
+                  </div>
+                  <div class="space-y-1" id="table-row-${itemId}-${rowIdx}">
+                    ${row.map((cell, cellIdx) => `
+                      <input type="text" class="w-full px-2 py-1 border border-slate-300 rounded text-xs" value="${escapeHtml(cell)}" data-row-index="${rowIdx}" data-cell-index="${cellIdx}" />
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <button type="button" class="mt-2 px-3 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold hover:bg-blue-200 transition" onclick="addTableRow('${itemId}', ${headers.length})">＋ 行を追加</button>
+          </div>
+        </div>
+      `;
+      break;
+    }
+  }
+
+  if (formHtml) {
+    const div = document.createElement('div');
+    div.innerHTML = formHtml;
+    contentWrapper.appendChild(div.firstElementChild);
+  }
+}
+
+/** コンテンツ要素を追加 */
+function addContentElement(sectionNo, type) {
+  const editor = document.getElementById(`section-content-editor-${sectionNo}`);
+  if (!editor) return;
+
+  // 新しいアコーディオン構造では .space-y-3 が内部にある
+  const contentWrapper = editor.querySelector('.space-y-3') || editor;
+  const index = contentWrapper.children.length;
+  const itemId = `content-${sectionNo}-${index}`;
+  let item = { type };
+
+  if (type === 'text' || type === 'subheading') {
+    item.text = '';
+  } else if (type === 'list') {
+    item.items = [''];
+  } else if (type === 'image') {
+    item.src = '';
+    item.caption = '';
+  } else if (type === 'calcBox') {
+    item.title = '';
+    item.html = '';
+  } else if (type === 'table') {
+    item.headers = ['', ''];
+    item.rows = [['', '']];
+    item.accentFirst = false;
+    item.aligns = ['left', 'left'];
+  }
+
+  renderContentForm(sectionNo, item, index);
+}
+
+/** コンテンツ要素を削除 */
+function deleteContentElement(itemId) {
+  const elem = document.getElementById(itemId);
+  if (elem) {
+    elem.parentElement.removeChild(elem);
+  }
+}
+
+/** リスト項目を削除 */
+function deleteListItem(itemId, index) {
+  const container = document.getElementById(`list-items-${itemId}`);
+  if (container && container.children[index]) {
+    container.removeChild(container.children[index]);
+  }
+}
+
+/** リスト項目を追加 */
+function addListItem(itemId) {
+  const container = document.getElementById(`list-items-${itemId}`);
+  if (!container) return;
+
+  const index = container.children.length;
+  const div = document.createElement('div');
+  div.className = 'flex gap-2';
+  div.innerHTML = `
+    <input type="text" class="flex-1 px-2 py-1 border border-slate-300 rounded text-sm" value="" data-list-index="${index}" />
+    <button type="button" class="px-2 py-1 text-xs bg-red-100 text-red-700 rounded hover:bg-red-200" onclick="deleteListItem('${itemId}', ${index})">削除</button>
+  `;
+  container.appendChild(div);
+}
+
+/** 選択テキストに太字装飾を適用 */
+function applyBoldFormatting(itemId) {
+  const item = document.getElementById(itemId);
+  if (!item) return;
+
+  const textarea = item.querySelector('textarea[data-item-textarea]');
+  if (!textarea) return;
+
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  const selectedText = textarea.value.substring(start, end);
+
+  if (!selectedText) {
+    alert('太字にするテキストを選択してください');
+    return;
+  }
+
+  // 選択テキストの前後にタグを挿入
+  const beforeText = textarea.value.substring(0, start);
+  const afterText = textarea.value.substring(end);
+  const boldedText = `<b class="text-slate-900">${selectedText}</b>`;
+
+  textarea.value = beforeText + boldedText + afterText;
+
+  // キャレット位置を更新
+  const newCursorPos = start + boldedText.length;
+  textarea.focus();
+  textarea.setSelectionRange(newCursorPos, newCursorPos);
+
+  console.log('✅ 太字装飾を適用しました');
+}
+
+/** 画像ファイル入力をトリガー */
+function triggerImageUpload(itemId) {
+  const fileInput = document.querySelector(`#${itemId} .image-file-input`);
+  if (fileInput) {
+    fileInput.click();
+  }
+}
+
+/** 画像ファイルをアップロード */
+async function handleImageUpload(itemId, event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  try {
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const base64 = e.target?.result?.split(',')[1];
+      if (!base64) return;
+
+      console.log('📤 画像をアップロード中...');
+
+      const res = await adminFetch('/api/admin/rules/upload-image', {
+        method: 'POST',
+        body: JSON.stringify({
+          base64,
+          filename: file.name
+        })
+      });
+
+      const result = await res.json();
+      if (result.ok && result.imagePath) {
+        console.log('✅ 画像アップロード完了:', result.imagePath);
+        updateImagePreview(itemId, result.imagePath);
+      } else {
+        alert('❌ 画像アップロードに失敗しました: ' + (result.errors?.[0] || 'Unknown error'));
+      }
+    };
+    reader.readAsDataURL(file);
+  } catch (err) {
+    console.error('❌ 画像アップロードエラー:', err);
+    alert('❌ エラー: ' + err.message);
+  }
+}
+
+/** 画像プレビューを更新 */
+function updateImagePreview(itemId, imagePath) {
+  const item = document.getElementById(itemId);
+  if (!item) return;
+
+  // 隠しフィールドにパスを保存
+  const srcInput = item.querySelector('.image-src-input');
+  if (srcInput) {
+    srcInput.value = imagePath;
+  }
+
+  // プレビューを再描画
+  const previewDiv = item.querySelector('[class*="bg-white"]');
+  if (previewDiv) {
+    previewDiv.innerHTML = `
+      <img src="${escapeHtml(imagePath)}" class="h-auto max-h-96 object-contain mx-auto" alt="画像プレビュー" />
+      <p class="text-xs text-slate-500 mt-2">${escapeHtml(imagePath)}</p>
+    `;
+  }
+
+  // 削除ボタンを追加
+  const buttonContainer = item.querySelector('[class*="flex gap-2"]');
+  if (buttonContainer && !buttonContainer.querySelector('[class*="bg-red"]')) {
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'px-3 py-2 bg-red-100 text-red-700 text-sm rounded hover:bg-red-200';
+    delBtn.textContent = '🗑️ 削除';
+    delBtn.onclick = () => clearImage(itemId);
+    buttonContainer.appendChild(delBtn);
+  }
+}
+
+/** テーブルに行を追加 */
+function addTableRow(itemId, columnCount) {
+  const container = document.getElementById(`table-rows-${itemId}`);
+  if (!container) return;
+
+  const rowIdx = container.children.length;
+  const row = document.createElement('div');
+  row.className = 'p-2 bg-slate-50 rounded border border-slate-200';
+
+  // 外側の wrapper div を作成
+  row.innerHTML = `
+    <div class="flex justify-between items-center mb-2">
+      <span class="text-xs text-slate-500">行 ${rowIdx + 1}</span>
+      <button type="button" class="text-xs text-red-600 hover:text-red-800" onclick="deleteTableRow('${itemId}', ${rowIdx})">削除</button>
+    </div>
+    <div class="space-y-1" id="table-row-${itemId}-${rowIdx}">
+      ${Array(columnCount).fill().map((_, idx) => `
+        <input type="text" class="w-full px-2 py-1 border border-slate-300 rounded text-xs" value="" data-row-index="${rowIdx}" data-cell-index="${idx}" />
+      `).join('')}
+    </div>
+  `;
+  container.appendChild(row);
+}
+
+/** テーブルの行を削除 */
+function deleteTableRow(itemId, rowIdx) {
+  const row = document.getElementById(`table-row-${itemId}-${rowIdx}`);
+  if (row) {
+    row.remove();
+  }
+}
+
+/** 画像を削除 */
+function clearImage(itemId) {
+  const item = document.getElementById(itemId);
+  if (!item) return;
+
+  // 隠しフィールドをクリア
+  const srcInput = item.querySelector('.image-src-input');
+  if (srcInput) {
+    srcInput.value = '';
+  }
+
+  // プレビューをクリア
+  const previewDiv = item.querySelector('[class*="bg-white"]');
+  if (previewDiv) {
+    previewDiv.innerHTML = `
+      <div class="p-4 bg-white rounded border-2 border-dashed border-slate-300 text-center">
+        <p class="text-xs text-slate-500">画像が選択されていません</p>
+      </div>
+    `;
+  }
+
+  // 削除ボタンを削除
+  const delBtn = item.querySelector('[class*="bg-red"]');
+  if (delBtn) {
+    delBtn.remove();
+  }
+}
+
+/** フォーム値から JSON コンテンツ配列を生成 */
+function gatherSectionContent(sectionNo) {
+  const editor = document.getElementById(`section-content-editor-${sectionNo}`);
+  if (!editor) return [];
+
+  const content = [];
+  const items = editor.querySelectorAll('[id^="content-"]');
+  console.log(`    セクション${sectionNo}: ${items.length}個の content 要素を検出`);
+
+  items.forEach((item, idx) => {
+    const contentType = item.getAttribute('data-content-type');
+    console.log(`      [${idx}] type="${contentType}"`);
+
+    if (contentType === 'text' || contentType === 'subheading') {
+      const textarea = item.querySelector('textarea');
+      if (textarea) {
+        // 改行をHTMLの<br>タグに変換
+        const plainText = textarea.value.trim();
+        const htmlText = plainText
+          .split('\n')
+          .map((line, idx, arr) => idx < arr.length - 1 ? line + '<br>' : line)
+          .join('');
+
+        content.push({
+          type: contentType,
+          text: htmlText
+        });
+      }
+    } else if (contentType === 'list') {
+      const listItems = Array.from(item.querySelectorAll('input[data-list-index]')).map(inp => inp.value);
+      content.push({
+        type: 'list',
+        items: listItems.filter(v => v.trim())
+      });
+    } else if (contentType === 'image') {
+      const src = item.querySelector('.image-src-input')?.value || '';
+      const caption = item.querySelector('.image-caption-input')?.value || '';
+      if (src) { // 画像パスがある場合のみ追加
+        content.push({
+          type: 'image',
+          src,
+          caption
+        });
+      }
+    } else if (contentType === 'calcBox') {
+      const title = item.querySelector('.calcbox-title-input')?.value || '';
+      const html = item.querySelector('.calcbox-html-textarea')?.value || '';
+      content.push({
+        type: 'calcBox',
+        title,
+        html,
+        fitWidth: true
+      });
+    } else if (contentType === 'table') {
+      const itemId = item.id;
+      // ヘッダーを収集：table-headers-${itemId} 内の全 input を取得
+      const headers = Array.from(item.querySelectorAll(`#table-headers-${itemId} input`)).map(inp => inp.value.trim());
+      console.log(`        TABLE: ヘッダー ${headers.length}個: [${headers.join(', ')}]`);
+
+      // データ行を収集：HTML 構造に合わせて、table-rows → wrapper div → table-row-* div まで traverse
+      const rows = [];
+      const tableRowsContainer = item.querySelector(`#table-rows-${itemId}`);
+      if (tableRowsContainer) {
+        // table-rows の直下の wrapper div を取得
+        const wrapperDivs = Array.from(tableRowsContainer.children);
+        console.log(`        TABLE: wrapper divs ${wrapperDivs.length}個`);
+
+        wrapperDivs.forEach((wrapperDiv, wIdx) => {
+          // wrapper div の中の id="table-row-*" div を探索
+          const rowDivs = wrapperDiv.querySelectorAll(`div[id^="table-row-"]`);
+          console.log(`          wrapper[${wIdx}]: row divs ${rowDivs.length}個`);
+
+          rowDivs.forEach(rowContainer => {
+            const cells = Array.from(rowContainer.querySelectorAll('input')).map(inp => inp.value);
+            console.log(`            row: cells ${cells.length}個: [${cells.join(', ')}]`);
+            // セルが1つ以上データを含む場合のみ行を追加
+            if (cells.some(c => c.trim())) {
+              rows.push(cells);
+              console.log(`            ✅ 行を追加`);
+            } else {
+              console.log(`            ⏭️ 空行をスキップ`);
+            }
+          });
+        });
+      }
+
+      // テーブルのヘッダーが存在する場合、メタデータを保持して保存
+      if (headers.length > 0) {
+        // データ属性から元の aligns と accentFirst を復元
+        let aligns = headers.map(() => 'left');
+        let accentFirst = false;
+        try {
+          const alignsStr = item.getAttribute('data-table-aligns');
+          if (alignsStr && typeof alignsStr === 'string' && alignsStr.length > 0) {
+            aligns = JSON.parse(alignsStr.replace(/&quot;/g, '"'));
+            console.log(`        TABLE: aligns復元成功: [${aligns.join(', ')}]`);
+          }
+          const accentFirstStr = item.getAttribute('data-accent-first');
+          if (accentFirstStr === 'true') {
+            accentFirst = true;
+          }
+        } catch (e) {
+          console.error('テーブルメタデータの復元に失敗:', e);
+        }
+
+        content.push({
+          type: 'table',
+          headers,
+          rows, // 空配列の場合も保持（ユーザーが行を追加する前のテーブル）
+          accentFirst,
+          aligns
+        });
+        console.log(`        TABLE: テーブルを保存（行数: ${rows.length}）`);
+      }
+    }
+  });
+
+  return content;
+}
+
+// ===== ルール編集履歴・復元機能 =====
+
+/**
+ * ルール編集履歴・復元モーダルを開く。
+ * バックアップ一覧を取得してモーダルダイアログで表示。
+ */
+async function openRulesBackupModal() {
+  try {
+    const res = await adminFetch('/api/admin/rules/backups');
+    if (!res.ok) {
+      alert('バックアップ一覧の取得に失敗しました');
+      return;
+    }
+
+    const data = await res.json();
+    const backups = data.backups || [];
+
+    if (backups.length === 0) {
+      alert('バックアップが存在しません');
+      return;
+    }
+
+    // モーダルを表示
+    showRulesBackupModal(backups);
+  } catch (err) {
+    console.error('バックアップ一覧取得エラー:', err);
+    alert('バックアップ一覧の取得に失敗しました: ' + err.message);
+  }
+}
+
+/**
+ * ルール編集履歴・復元モーダルを描画して表示。
+ * @param {Array<Object>} backups - バックアップ履歴の配列（{ filename, displayDate, savedAt }）
+ */
+function showRulesBackupModal(backups) {
+  // 既存のモーダルがあれば削除
+  const existing = document.getElementById('rules-backup-modal');
+  if (existing) existing.remove();
+
+  // モーダル要素を作成
+  const modal = document.createElement('div');
+  modal.id = 'rules-backup-modal';
+  modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm';
+
+  // バックアップ一覧をHTML化
+  const backupListHtml = backups
+    .map((backup, idx) => {
+      return `
+        <div class="flex items-center justify-between p-3 bg-white border-b border-slate-200 hover:bg-slate-50 transition">
+          <div class="flex-1">
+            <p class="font-semibold text-slate-900">${escapeHtml(backup.displayDate)}</p>
+            <p class="text-xs text-slate-500">ファイル: ${escapeHtml(backup.filename)}</p>
+          </div>
+          <button
+            type="button"
+            class="px-3 py-2 bg-amber-500 text-white rounded font-semibold text-sm hover:bg-amber-600 transition"
+            onclick="restoreRulesBackup('${escapeHtml(backup.filename)}')">
+            🔄 この時点に戻す
+          </button>
+        </div>
+      `;
+    })
+    .join('');
+
+  modal.innerHTML = `
+    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full mx-4 max-h-96 flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-300 bg-gradient-to-r from-amber-50 to-orange-50">
+        <h2 class="text-lg font-bold text-slate-900">🕒 編集履歴・復元</h2>
+        <p class="text-xs text-slate-600 mt-1">過去に保存されたルール設定から復元できます（最新30件）</p>
+      </div>
+      <div class="overflow-y-auto flex-1">
+        ${backupListHtml}
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 text-right">
+        <button
+          type="button"
+          class="px-4 py-2 bg-slate-300 text-slate-700 rounded font-semibold hover:bg-slate-400 transition"
+          onclick="closeRulesBackupModal()">
+          ✕ 閉じる
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  // モーダル背景クリックで閉じる
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) {
+      closeRulesBackupModal();
+    }
+  });
+
+  // ESC キーで閉じる
+  const handleEscape = (e) => {
+    if (e.key === 'Escape') {
+      closeRulesBackupModal();
+      document.removeEventListener('keydown', handleEscape);
+    }
+  };
+  document.addEventListener('keydown', handleEscape);
+}
+
+/**
+ * ルール編集履歴・復元モーダルを閉じる。
+ */
+function closeRulesBackupModal() {
+  const modal = document.getElementById('rules-backup-modal');
+  if (modal) modal.remove();
+}
+
+/**
+ * 指定されたバックアップから復元する。
+ * @param {string} filename - バックアップファイル名
+ */
+async function restoreRulesBackup(filename) {
+  // 確認ダイアログを表示
+  const confirmed = confirm(
+    `このバックアップ（${escapeHtml(filename)}）から復元してもよろしいですか？\n\n現在のルール設定は上書きされます。`
+  );
+  if (!confirmed) return;
+
+  try {
+    const res = await adminFetch('/api/admin/rules/restore', {
+      method: 'POST',
+      body: JSON.stringify({ filename }),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert('復元に失敗しました: ' + (data.errors ? data.errors.join(', ') : '不明なエラー'));
+      return;
+    }
+
+    // 成功メッセージを表示
+    alert('✅ バックアップから復元しました。\n\nルール編集パネルをリロードします。');
+
+    // モーダルを閉じる
+    closeRulesBackupModal();
+
+    // ルール編集パネルをリロード
+    await renderRulesEditPanel();
+    alert('✅ ルール編集パネルを更新しました。');
+  } catch (err) {
+    console.error('ルール復元エラー:', err);
+    alert('復元処理中にエラーが発生しました: ' + err.message);
   }
 }

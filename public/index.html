@@ -502,6 +502,9 @@
               <button id="admin-tab-edit" type="button" class="admin-sub-tab admin-sub-tab-active px-4 py-3 text-sm font-semibold text-slate-700 border-b-2 border-blue-500 transition hover:text-slate-900">
                 ✏️ 登録情報修正
               </button>
+              <button id="admin-tab-rules" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
+                📋 インセンティブルール編集
+              </button>
             </div>
           </div>
 
@@ -570,20 +573,6 @@
                 <p class="dz-file" hidden></p>
               </div>
               <div class="dz-alert" data-kind="extract-all" hidden></div>
-            </section>
-
-            <!-- 集計（更新頻度: 高） -->
-            <section class="glass-card p-6">
-              <h3 class="text-base font-bold text-slate-900">集計.csv</h3>
-              <p class="mt-1 text-xs text-slate-500">対象外（不備）社員の不備理由を含む集計データ。<span class="font-semibold text-gold-dark">更新頻度：高</span></p>
-              <div class="dropzone mt-4" data-kind="shuukei" tabindex="0" role="button" aria-label="集計CSVをアップロード">
-                <input type="file" accept=".csv,text/csv" class="dz-input" hidden />
-                <div class="dz-icon">📊</div>
-                <p class="dz-title">ここにCSVをドラッグ＆ドロップ</p>
-                <p class="dz-sub">またはクリックしてファイルを選択</p>
-                <p class="dz-file" hidden></p>
-              </div>
-              <div class="dz-alert" data-kind="shuukei" hidden></div>
             </section>
           </div>
 
@@ -677,132 +666,138 @@
               </div>
             </section>
           </div>
+
+          <!-- サブビュー4: インセンティブルール編集 -->
+          <div id="admin-view-rules-edit" class="admin-sub-view hidden">
+            <p class="text-sm text-slate-500 mb-6">ルール画面に表示されるセクションのON/OFF、テキスト内容を編集できます。</p>
+            <div id="rules-edit-container">読み込み中...</div>
+          </div>
+        </div>
+
+        <!-- 詳細編集モーダル -->
+        <div id="edit-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+            <!-- ヘッダー -->
+            <div class="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-gradient-to-r from-blue-50 to-slate-50 px-6 py-4">
+              <div>
+                <p id="modal-emp-id" class="text-sm font-semibold text-slate-600"></p>
+                <p id="modal-emp-name" class="text-lg font-bold text-slate-900"></p>
+              </div>
+              <button id="modal-close-btn" type="button" class="text-2xl text-slate-400 hover:text-slate-600 transition">
+                ✕
+              </button>
+            </div>
+
+            <!-- コンテンツ -->
+            <div class="p-6 space-y-6">
+              <!-- 基本情報エリア -->
+              <div>
+                <h4 class="mb-4 text-sm font-bold text-slate-700">基本情報</h4>
+
+                <!-- 読取専用情報 -->
+                <div class="mb-4 grid grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <div>
+                    <p class="text-xs font-semibold text-slate-600">部署CD</p>
+                    <p id="modal-dept-cd" class="mt-1 text-sm text-slate-800">—</p>
+                  </div>
+                  <div>
+                    <p class="text-xs font-semibold text-slate-600">部署名</p>
+                    <p id="modal-dept-name" class="mt-1 text-sm text-slate-800">—</p>
+                  </div>
+                  <div>
+                    <p class="text-xs font-semibold text-slate-600">スキルポジション</p>
+                    <p id="modal-skill-position" class="mt-1 text-sm text-slate-800">—</p>
+                  </div>
+                </div>
+
+                <!-- 編集可能情報 -->
+                <div class="space-y-4">
+                  <!-- 上段：インセンティブ対象と上長加点（横並び） -->
+                  <div class="flex flex-row gap-4">
+                    <!-- インセンティブ対象 -->
+                    <div class="flex-1 flex items-center bg-slate-50 border border-slate-200 rounded-lg p-4">
+                      <div>
+                        <p class="text-xs font-semibold text-slate-600 mb-3">インセンティブ対象</p>
+                        <div class="flex items-center gap-4">
+                          <label class="flex items-center gap-2 cursor-pointer">
+                            <input id="modal-target-yes" type="radio" name="incentive-target" value="yes" class="w-4 h-4 text-blue-500">
+                            <span class="text-sm text-slate-700">対象</span>
+                          </label>
+                          <label class="flex items-center gap-2 cursor-pointer">
+                            <input id="modal-target-no" type="radio" name="incentive-target" value="no" class="w-4 h-4 text-blue-500">
+                            <span class="text-sm text-slate-700">対象外</span>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- 上長加点 -->
+                    <div class="flex-1 flex items-center bg-slate-50 border border-slate-200 rounded-lg p-4">
+                      <div class="w-full">
+                        <p class="text-xs font-semibold text-slate-600 mb-3">上長加点</p>
+                        <div class="flex items-center gap-2">
+                          <input id="modal-manager-bonus" type="number" min="-30" max="30" step="1" placeholder="0"
+                            class="w-20 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                          <span class="text-xs text-slate-500 whitespace-nowrap">pt（-30 ～ +30）</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 下段：対象外理由（全幅） -->
+                  <div class="bg-slate-50 border border-slate-200 rounded-lg p-4">
+                    <p class="text-xs font-semibold text-slate-600 mb-3">対象外理由 <span class="text-red-500">※対象外を選択時は必須</span></p>
+                    <textarea id="modal-reason" placeholder="対象外の理由を入力してください（例：常駐者、維持メンテ、等）"
+                      class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                      rows="3"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 工番明細エリア -->
+              <div>
+                <h4 class="mb-4 text-sm font-bold text-slate-700">工番明細</h4>
+                <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                  <table class="w-full min-w-[500px] text-left text-sm">
+                    <thead class="bg-slate-100 border-b border-slate-200">
+                      <tr>
+                        <th class="px-3 py-2 font-semibold text-slate-700">工番</th>
+                        <th class="px-3 py-2 font-semibold text-slate-700">工番名</th>
+                        <th class="px-3 py-2 font-semibold text-slate-700 text-center">対象外</th>
+                        <th class="px-3 py-2 font-semibold text-slate-700">対象外理由</th>
+                      </tr>
+                    </thead>
+                    <tbody id="modal-projects-body" class="divide-y divide-slate-200">
+                      <!-- 仮プレースホルダー行 -->
+                      <tr>
+                        <td colspan="4" class="px-3 py-4 text-center text-sm text-slate-500">
+                          工番情報を読み込み中…
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- フッター -->
+            <div class="sticky bottom-0 flex justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
+              <button id="modal-cancel-btn" type="button"
+                class="rounded-lg bg-slate-200 px-4 py-2 text-sm font-bold text-slate-800 transition hover:bg-slate-300">
+                キャンセル
+              </button>
+              <button id="modal-save-btn" type="button"
+                class="rounded-lg bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60">
+                💾 保存
+              </button>
+            </div>
+          </div>
         </div>
       </main>
 
       <footer class="mt-auto px-6 py-6 text-center text-xs text-slate-400">
         Incentive-Viewer · 開発インセンティブ ランキング
       </footer>
-    </div>
-
-    <!-- 詳細編集モーダル -->
-    <div id="edit-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-        <!-- ヘッダー -->
-        <div class="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-gradient-to-r from-blue-50 to-slate-50 px-6 py-4">
-          <div>
-            <p id="modal-emp-id" class="text-sm font-semibold text-slate-600"></p>
-            <p id="modal-emp-name" class="text-lg font-bold text-slate-900"></p>
-          </div>
-          <button id="modal-close-btn" type="button" class="text-2xl text-slate-400 hover:text-slate-600 transition">
-            ✕
-          </button>
-        </div>
-
-        <!-- コンテンツ -->
-        <div class="p-6 space-y-6">
-          <!-- 基本情報エリア -->
-          <div>
-            <h4 class="mb-4 text-sm font-bold text-slate-700">基本情報</h4>
-
-            <!-- 読取専用情報 -->
-            <div class="mb-4 grid grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <div>
-                <p class="text-xs font-semibold text-slate-600">部署CD</p>
-                <p id="modal-dept-cd" class="mt-1 text-sm text-slate-800">—</p>
-              </div>
-              <div>
-                <p class="text-xs font-semibold text-slate-600">部署名</p>
-                <p id="modal-dept-name" class="mt-1 text-sm text-slate-800">—</p>
-              </div>
-              <div>
-                <p class="text-xs font-semibold text-slate-600">スキルポジション</p>
-                <p id="modal-skill-position" class="mt-1 text-sm text-slate-800">—</p>
-              </div>
-            </div>
-
-            <!-- 編集可能情報 -->
-            <div class="space-y-4">
-              <!-- 上段：インセンティブ対象と上長加点（横並び） -->
-              <div class="flex flex-row gap-4">
-                <!-- インセンティブ対象 -->
-                <div class="flex-1 flex items-center bg-slate-50 border border-slate-200 rounded-lg p-4">
-                  <div>
-                    <p class="text-xs font-semibold text-slate-600 mb-3">インセンティブ対象</p>
-                    <div class="flex items-center gap-4">
-                      <label class="flex items-center gap-2 cursor-pointer">
-                        <input id="modal-target-yes" type="radio" name="incentive-target" value="yes" class="w-4 h-4 text-blue-500">
-                        <span class="text-sm text-slate-700">対象</span>
-                      </label>
-                      <label class="flex items-center gap-2 cursor-pointer">
-                        <input id="modal-target-no" type="radio" name="incentive-target" value="no" class="w-4 h-4 text-blue-500">
-                        <span class="text-sm text-slate-700">対象外</span>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 上長加点 -->
-                <div class="flex-1 flex items-center bg-slate-50 border border-slate-200 rounded-lg p-4">
-                  <div class="w-full">
-                    <p class="text-xs font-semibold text-slate-600 mb-3">上長加点</p>
-                    <div class="flex items-center gap-2">
-                      <input id="modal-manager-bonus" type="number" min="-30" max="30" step="1" placeholder="0"
-                        class="w-20 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" />
-                      <span class="text-xs text-slate-500 whitespace-nowrap">pt（-30 ～ +30）</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 下段：対象外理由（全幅） -->
-              <div class="bg-slate-50 border border-slate-200 rounded-lg p-4">
-                <p class="text-xs font-semibold text-slate-600 mb-3">対象外理由 <span class="text-red-500">※対象外を選択時は必須</span></p>
-                <textarea id="modal-reason" placeholder="対象外の理由を入力してください（例：常駐者、維持メンテ、等）"
-                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                  rows="3"></textarea>
-              </div>
-            </div>
-          </div>
-
-          <!-- 工番明細エリア -->
-          <div>
-            <h4 class="mb-4 text-sm font-bold text-slate-700">工番明細</h4>
-            <div class="overflow-x-auto border border-slate-200 rounded-lg">
-              <table class="w-full min-w-[500px] text-left text-sm">
-                <thead class="bg-slate-100 border-b border-slate-200">
-                  <tr>
-                    <th class="px-3 py-2 font-semibold text-slate-700">工番</th>
-                    <th class="px-3 py-2 font-semibold text-slate-700">工番名</th>
-                    <th class="px-3 py-2 font-semibold text-slate-700 text-center">対象外</th>
-                    <th class="px-3 py-2 font-semibold text-slate-700">対象外理由</th>
-                  </tr>
-                </thead>
-                <tbody id="modal-projects-body" class="divide-y divide-slate-200">
-                  <!-- 仮プレースホルダー行 -->
-                  <tr>
-                    <td colspan="4" class="px-3 py-4 text-center text-sm text-slate-500">
-                      工番情報を読み込み中…
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- フッター -->
-        <div class="sticky bottom-0 flex justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
-          <button id="modal-cancel-btn" type="button"
-            class="rounded-lg bg-slate-200 px-4 py-2 text-sm font-bold text-slate-800 transition hover:bg-slate-300">
-            キャンセル
-          </button>
-          <button id="modal-save-btn" type="button"
-            class="rounded-lg bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60">
-            💾 変更を保存（仮）
-          </button>
-        </div>
-      </div>
     </div>
 
     <script src="/js/app.js"></script>
