@@ -401,7 +401,26 @@ function reload(mode = 'draft') {
     console.log(`${mode} モード: employee_master.json から対象者を追加しました。集計対象: ${targetCount} 人`);
   }
 
-  let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, winnerComments);
+  // Step 2: user_overrides.json から工番別ステータスを読み込む
+  // 工番ごとの isTarget フラグを参照して、集計時に対象外工番を除外
+  let projectOverrides = null;
+  const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
+  if (mode === 'draft' && fs.existsSync(overridesPath)) {
+    try {
+      const overridesData = JSON.parse(fs.readFileSync(overridesPath, 'utf-8'));
+      projectOverrides = new Map();
+      for (const [empNo, empData] of Object.entries(overridesData)) {
+        projectOverrides.set(empNo, empData);
+      }
+      if (projectOverrides.size > 0) {
+        console.log(`user_overrides.json から ${projectOverrides.size} 件の社員の工番ステータスを読み込みました`);
+      }
+    } catch (err) {
+      console.warn('user_overrides.json の読み込みに失敗:', err);
+    }
+  }
+
+  let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, winnerComments, projectOverrides);
 
   // 検索画面用：全社員情報（対象外も含む）を保存（applyUserOverrides 前）
   const rankingAllEmployees = ranking;
@@ -415,14 +434,13 @@ function reload(mode = 'draft') {
   const departments = buildDepartmentSummary(ranking, masters);
 
   // 検索画面用：全社員情報を構築（対象・対象外問わず）
-  // user_overrides.json を読み込んで、対象/対象外の状態を判定
-  let userOverrides = { employees: {} };
-  const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
-  if (mode === 'draft' && fs.existsSync(overridesPath)) {
-    try {
-      userOverrides = JSON.parse(fs.readFileSync(overridesPath, 'utf-8'));
-    } catch (err) {
-      console.warn('user_overrides.json の読み込みに失敗:', err);
+  // Step 2: 既に projectOverrides で user_overrides.json を読み込んでいるため、
+  // ここでは別途読み込みを行わず、projectOverrides をそのまま使用
+  let userOverrides = {};
+  if (projectOverrides && projectOverrides.size > 0) {
+    // projectOverrides を userOverrides 互換形式に変換（後続コード互換性のため）
+    for (const [empNo, empData] of projectOverrides.entries()) {
+      userOverrides[empNo] = empData;
     }
   }
 
@@ -473,7 +491,8 @@ function reload(mode = 'draft') {
       // 対象外理由取得：employee_master から取得
       const deficiencyReason = !isTarget ? masterEmp.out_of_scope_reason || '' : '';
 
-      return {
+      // Step 2: rankingRow から details と 対象外案件 を取得
+      const result = {
         '社員番号': empNo,
         '社員名': masterEmp.emp_name,
         '部署CD': deptCd,
@@ -483,6 +502,14 @@ function reload(mode = 'draft') {
         '不備': !isTarget, // isTarget = false = 対象外
         '不備理由': deficiencyReason,
       };
+
+      // Step 2: 工番明細を含める（モーダル表示用）
+      if (rankingRow) {
+        result.details = rankingRow.details || [];
+        result.対象外案件 = rankingRow.対象外案件 || [];
+      }
+
+      return result;
     });
 
   const newCache = {

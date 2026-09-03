@@ -2047,9 +2047,29 @@ async function saveEmployeeOverrides() {
   try {
     console.log('[SAVE-DEBUG] saveEditModal() 開始:', { employeeId, targetType, jochoKaten });
 
+    // Step 2: 工番別ステータス情報を収集
+    const projectStatuses = [];
+    const projectCheckboxes = document.querySelectorAll('.project-target-check');
+    const projectReasons = document.querySelectorAll('.project-reason-input');
+
+    projectCheckboxes.forEach((checkbox, idx) => {
+      const workNo = checkbox.getAttribute('data-work-no');
+      const isOutOfScope = checkbox.checked; // チェックされている = 対象外
+      const reasonInput = projectReasons[idx];
+      const reason = reasonInput ? reasonInput.value.trim() : '';
+
+      projectStatuses.push({
+        workNo: workNo,
+        isTarget: !isOutOfScope, // isTarget = false で対象外
+        reason: isOutOfScope ? reason : '', // 対象外の場合のみ理由を保存
+      });
+    });
+
+    console.log('[SAVE-DEBUG] 工番別ステータス:', projectStatuses);
+
     // Phase 3 改修: employee_master.json 駆動型 API に変更
     // POST /api/admin/employee-master/update を呼び出し
-    console.log('[SAVE-DEBUG] API 呼び出し開始...');
+    console.log('[SAVE-DEBUG] employee-master 更新 API 呼び出し開始...');
     const res = await adminFetch('/api/admin/employee-master/update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2058,6 +2078,7 @@ async function saveEmployeeOverrides() {
         targetType: targetType,
         outOfScopeReason: outOfScopeReason,
         jochoKaten: jochoKaten,
+        projectStatuses: projectStatuses, // Step 2: 工番ステータスを追加
       }),
     });
 
@@ -2199,16 +2220,104 @@ function openEditModal(employeeId) {
     console.error('[ERROR] modal-reason フィールドが見つかりません');
   }
 
-  // 工番明細を設定（仮データ）
+  // 工番明細を設定（details と 対象外案件を統合表示）
   const projectsBody = document.getElementById('modal-projects-body');
   if (projectsBody) {
-    projectsBody.innerHTML = `
-      <tr>
+    projectsBody.innerHTML = '';
+
+    // 対象工番（details）を表示
+    if (emp.details && emp.details.length > 0) {
+      emp.details.forEach((detail, idx) => {
+        const workNo = String(detail.工番 || '—').trim();
+        const projectName = String(detail.案件名 || '—').trim();
+
+        // 工番固有のIDを生成（form送信時の値を取得するため）
+        const checkboxId = `project-target-${idx}`;
+        const reasonId = `project-reason-${idx}`;
+
+        const row = document.createElement('tr');
+        row.className = 'hover:bg-blue-50/30';
+        row.innerHTML = `
+          <td class="px-3 py-2 text-sm font-mono text-slate-700">${escapeHtml(workNo)}</td>
+          <td class="px-3 py-2 text-sm text-slate-700">${escapeHtml(projectName)}</td>
+          <td class="px-3 py-2 text-center">
+            <input type="checkbox" id="${checkboxId}" class="project-target-check w-4 h-4 text-red-500 cursor-pointer"
+              data-work-no="${escapeHtml(workNo)}" checked>
+            <label for="${checkboxId}" class="text-xs text-slate-500 cursor-pointer ml-1">対象外</label>
+          </td>
+          <td class="px-3 py-2">
+            <input type="text" id="${reasonId}" class="project-reason-input w-full px-2 py-1 text-sm border border-slate-200 rounded bg-white text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-200"
+              data-work-no="${escapeHtml(workNo)}"
+              placeholder="理由を入力" disabled>
+          </td>
+        `;
+
+        projectsBody.appendChild(row);
+
+        // チェック状態の変更時に理由入力フィールドを enabled/disabled 切り替え
+        const checkbox = row.querySelector(`#${checkboxId}`);
+        const reasonInput = row.querySelector(`#${reasonId}`);
+        checkbox.addEventListener('change', () => {
+          reasonInput.disabled = !checkbox.checked;
+          if (!checkbox.checked) {
+            reasonInput.focus();
+          }
+        });
+      });
+    }
+
+    // 対象外案件を表示
+    if (emp.対象外案件 && emp.対象外案件.length > 0) {
+      emp.対象外案件.forEach((outOfScope, idx) => {
+        const detailCount = (emp.details && emp.details.length) || 0;
+        const workNo = String(outOfScope.工番 || '—').trim();
+        const projectName = String(outOfScope.工番名 || '—').trim();
+        const outOfScopeReason = String(outOfScope.対象外理由 || '—').trim();
+
+        const checkboxId = `project-target-out-${idx}`;
+        const reasonId = `project-reason-out-${idx}`;
+
+        const row = document.createElement('tr');
+        row.className = 'bg-slate-50 hover:bg-slate-100/50';
+        row.innerHTML = `
+          <td class="px-3 py-2 text-sm font-mono text-slate-600">${escapeHtml(workNo)}</td>
+          <td class="px-3 py-2 text-sm text-slate-600">${escapeHtml(projectName)}</td>
+          <td class="px-3 py-2 text-center">
+            <input type="checkbox" id="${checkboxId}" class="project-target-check w-4 h-4 text-red-500 cursor-pointer"
+              data-work-no="${escapeHtml(workNo)}">
+            <label for="${checkboxId}" class="text-xs text-slate-500 cursor-pointer ml-1">対象外</label>
+          </td>
+          <td class="px-3 py-2">
+            <input type="text" id="${reasonId}" class="project-reason-input w-full px-2 py-1 text-sm border border-slate-200 rounded bg-white text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-200"
+              data-work-no="${escapeHtml(workNo)}"
+              value="${escapeHtml(outOfScopeReason)}"
+              placeholder="理由を入力" disabled>
+          </td>
+        `;
+
+        projectsBody.appendChild(row);
+
+        const checkbox = row.querySelector(`#${checkboxId}`);
+        const reasonInput = row.querySelector(`#${reasonId}`);
+        checkbox.addEventListener('change', () => {
+          reasonInput.disabled = !checkbox.checked;
+          if (!checkbox.checked) {
+            reasonInput.focus();
+          }
+        });
+      });
+    }
+
+    // 工番がない場合のプレースホルダー
+    if ((!emp.details || emp.details.length === 0) && (!emp.対象外案件 || emp.対象外案件.length === 0)) {
+      const emptyRow = document.createElement('tr');
+      emptyRow.innerHTML = `
         <td colspan="4" class="px-3 py-4 text-center text-sm text-slate-500">
-          工番情報はStep 2で実装予定です。
+          工番データがありません
         </td>
-      </tr>
-    `;
+      `;
+      projectsBody.appendChild(emptyRow);
+    }
   }
 
   // モーダルを表示

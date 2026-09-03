@@ -103,6 +103,10 @@ function round2(n) {
  * - employeeMaster が渡された場合、その target_type から対象/対象外を判定
  * - 従来の excludedIds は後方互換性のため並行サポート
  *
+ * Step 2 改修（v3.0.0）:
+ * - projectOverrides が渡された場合、工番別の isTarget フラグから対象/対象外を判定
+ * - 工番単位での除外が可能（社員ではなく工番ごとに対象/対象外を制御）
+ *
  * @param {Array<Object>} records 抽出データのレコード配列
  * @param {{quality:Array, scale:Array, departments:Map}} masters
  * @param {Map<string,string>} [reasons] 社員番号→不備理由（集計.csv 由来）
@@ -112,9 +116,10 @@ function round2(n) {
  * @param {Set<string>} [validEmployeeIds] 集計.csv の有効社員番号（このSetに含まれる社員のみ処理対象）
  * @param {Map<string,string>} [outOfScopeReasons] 工番→対象外理由（抽出データ.csv 由来）
  * @param {Object} [employeeMaster] employee_master.json（{employees: {emp_no: {target_type, ...}}}）
+ * @param {Map<string,Map>} [projectOverrides] 社員番号→{工番→{isTarget, reason}}（user_overrides.json 由来、工番別フラグ）
  * @returns {Array<Object>} 合計降順・順位付きのランキング
  */
-function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map(), employeeMaster = null, winnerComments = new Map()) {
+function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map(), employeeMaster = null, winnerComments = new Map(), projectOverrides = null) {
   const byEmployee = new Map();
 
   for (const rec of records) {
@@ -157,6 +162,18 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
 
     // 対象FLG=0 の工番はポイント集計に算入しない（生産性も含め計算対象外）。
     if (!isEligible(rec)) continue;
+
+    // Step 2: user_overrides から工番別の isTarget フラグを参照
+    // isTarget=false の工番は、対象FLG=1 でも集計対象から除外
+    const workNo = String(rec[COL.workNo]).trim();
+    if (projectOverrides && projectOverrides instanceof Map) {
+      const empProjects = projectOverrides.get(empId);
+      if (empProjects?.projects?.[workNo]?.isTarget === false) {
+        // 工番が対象外に設定されているため、この工番の明細は作成するが集計には含めない
+        continue;
+      }
+    }
+
     emp._hasEligible = true;
 
     // 品質Pt（対工期 → マスター換算）

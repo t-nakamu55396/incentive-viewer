@@ -733,7 +733,7 @@ router.get('/admin/employee-master', (req, res) => {
 router.post('/admin/employee-master/update', (req, res) => {
   setNoCacheHeaders(res);
   try {
-    const { empNo, targetType, outOfScopeReason, jochoKaten, updatedAt: clientUpdatedAt } = req.body;
+    const { empNo, targetType, outOfScopeReason, jochoKaten, projectStatuses = [], updatedAt: clientUpdatedAt } = req.body;
 
     // バリデーション
     if (!empNo) {
@@ -796,6 +796,55 @@ router.post('/admin/employee-master/update', (req, res) => {
     }
 
     console.log(`社員 ${empNo}（${emp.emp_name}）を更新: ${beforeTargetType} → ${targetType}`);
+
+    // Step 2: 工番別ステータスを user_overrides.json に保存
+    if (projectStatuses && projectStatuses.length > 0) {
+      try {
+        const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
+        let overrides = {};
+
+        // 既存ファイルを読み込む
+        if (fs.existsSync(overridesPath)) {
+          try {
+            const content = fs.readFileSync(overridesPath, 'utf-8');
+            overrides = JSON.parse(content);
+          } catch (err) {
+            console.warn(`user_overrides.json の読み込みに失敗、新規作成します: ${err.message}`);
+            overrides = {};
+          }
+        }
+
+        // 社員の工番ステータスを初期化または更新
+        if (!overrides[empNo]) {
+          overrides[empNo] = {};
+        }
+        if (!overrides[empNo].projects) {
+          overrides[empNo].projects = {};
+        }
+
+        // 各工番のステータスを保存
+        projectStatuses.forEach((proj) => {
+          overrides[empNo].projects[proj.workNo] = {
+            isTarget: proj.isTarget,
+            reason: proj.reason,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+
+        // user_overrides.json を保存
+        const tempOverridesPath = `${overridesPath}.tmp`;
+        fs.writeFileSync(tempOverridesPath, JSON.stringify(overrides, null, 2), 'utf-8');
+        if (fs.existsSync(overridesPath)) {
+          fs.unlinkSync(overridesPath);
+        }
+        fs.renameSync(tempOverridesPath, overridesPath);
+
+        console.log(`社員 ${empNo} の工番ステータス ${projectStatuses.length} 件を user_overrides.json に保存しました`);
+      } catch (err) {
+        console.error('工番ステータス保存エラー:', err);
+        // 工番ステータス保存失敗はエラーとしない（employee_master 更新は成功しているため）
+      }
+    }
 
     // 再集計処理
     try {
