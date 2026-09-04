@@ -163,19 +163,6 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     // 対象FLG=0 の工番はポイント集計に算入しない（生産性も含め計算対象外）。
     if (!isEligible(rec)) continue;
 
-    // Step 2: user_overrides から工番別の isTarget フラグを参照
-    // isTarget=false の工番は、対象FLG=1 でも集計対象から除外
-    const workNo = String(rec[COL.workNo]).trim();
-    if (projectOverrides && projectOverrides instanceof Map) {
-      const empProjects = projectOverrides.get(empId);
-      if (empProjects?.projects?.[workNo]?.isTarget === false) {
-        // 工番が対象外に設定されているため、この工番の明細は作成するが集計には含めない
-        continue;
-      }
-    }
-
-    emp._hasEligible = true;
-
     // 品質Pt（対工期 → マスター換算）
     // 対工期（入力）が未入力（空欄）の場合は 0% とみなす（#DIV/0!等の非数値は従来どおり除外）。
     const rawProgress = rec[COL.progress];
@@ -202,6 +189,7 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     }
 
     // 案件（工番）単位の明細 ＝ ツールチップの内訳表示に使用
+    // 【修復v3.0.0】対象FLG=1 の工番は常に details に追加（user_overrides の工番別フラグとは無関係）
     const calcHours = parseNumber(rec[COL.calcHours]);
     const totalHours = parseNumber(rec[COL.totalHours]);
     const revenueHours = parseNumber(rec[COL.revenueHours]);
@@ -220,6 +208,19 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       規模範囲: sTier.label,
       収益力pt: sTier.pt,
     });
+
+    // Step 2: user_overrides から工番別の isTarget フラグを参照
+    // isTarget=false の工番は、対象FLG=1 でも集計対象から除外（but details には含まれたままで、詳細編集画面に表示）
+    const workNo = String(rec[COL.workNo]).trim();
+    if (projectOverrides && projectOverrides instanceof Map) {
+      const empProjects = projectOverrides.get(empId);
+      if (empProjects?.projects?.[workNo]?.isTarget === false) {
+        // 工番は details に含まれるが、集計には含めない
+        continue;
+      }
+    }
+
+    emp._hasEligible = true;
   }
 
   const ranking = [];
