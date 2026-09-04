@@ -160,30 +160,33 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     }
     const emp = byEmployee.get(empId);
 
-    // 【修復v3.0.6】処理順序の根本修正：対象判定を最初に移動
-    // ステップ1: 工番の対象判定
-    // 対象条件：CSVの対象FLG=1 かつ projectOverrides で isTarget !== false
-
-    if (!isEligible(rec)) continue; // CSV対象FLG=0 は完全スキップ
+    // 【修復v3.0.7】ルール準拠完全一元化：CSV と projectOverrides の統一的処理
+    // 判定ルール：finalIsTarget = (projectOverrides に設定が存在する)
+    //                           ? projectOverrides.isTarget
+    //                           : CSVの対象FLG === '1'
+    // 「後から更新された方を絶対優先」の方針を実装
 
     const workNo = String(rec[COL.workNo]).trim();
 
-    // projectOverrides での対象/対象外判定
-    let isTargetByOverrides = true; // デフォルト：対象
+    // ステップ1: 最終対象フラグ（finalIsTarget）を決定
+    let finalIsTarget = isEligible(rec); // 基本値：CSV の対象FLG
+
+    // projectOverrides に該当工番の設定が存在する場合 → それを優先
     if (projectOverrides && projectOverrides instanceof Map) {
       const empProjects = projectOverrides.get(empId);
-      if (empProjects?.projects?.[workNo]?.isTarget === false) {
-        isTargetByOverrides = false; // user_overrides で対象外に設定
+      if (empProjects?.projects?.[workNo] !== undefined) {
+        // projectOverrides に明示的な設定がある → それを採用（上書き）
+        finalIsTarget = empProjects.projects[workNo].isTarget !== false;
       }
     }
 
-    // ステップ2: 集計対象工番の場合のみ計算実行
-    if (!isTargetByOverrides) {
-      // 対象外工番：計算しない、details にも追加しない
+    // ステップ2: finalIsTarget === false（対象外工番）の場合は、計算スキップ
+    if (!finalIsTarget) {
+      // 対象外工番：ポイント計算なし、details にも追加しない
       continue;
     }
 
-    // ステップ3: 集計対象工番のポイント計算
+    // ステップ3: finalIsTarget === true（対象工番）の場合のみ、以下を実行
     emp._hasEligible = true;
 
     // 品質Pt（対工期 → マスター換算）
