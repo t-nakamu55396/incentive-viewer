@@ -2187,15 +2187,19 @@ function openEditModal(employeeId) {
   const managerBonus = document.getElementById('modal-manager-bonus');
 
   if (targetYes && targetNo) {
-    // Phase 3 改修：employee_master.json の不備フラグを参照
-    // allEmployeesData の 不備 フラグ: false = 対象、true = 対象外
-    const isNotTarget = emp['不備'] === true; // true = 対象外
-    const isTarget = !isNotTarget;
+    // 【修復v3.0.3】対象/対象外の型不一致バグ完全修復
+    // 複数の形式（targetType文字列、不備フラグBoolean）に対応
+    const isOutOfScope =
+      emp.targetType === '対象外' ||      // employee_master.json の targetType
+      emp['不備'] === true ||             // allEmployeesData の 不備フラグ
+      emp.target_type === '対象外';       // 別の形式の targetType
 
-    if (isTarget) {
-      targetYes.checked = true;
-    } else {
+    if (isOutOfScope) {
       targetNo.checked = true;
+      targetYes.checked = false;
+    } else {
+      targetYes.checked = true;
+      targetNo.checked = false;
     }
   }
 
