@@ -2054,14 +2054,14 @@ async function saveEmployeeOverrides() {
 
     projectCheckboxes.forEach((checkbox, idx) => {
       const workNo = checkbox.getAttribute('data-work-no');
-      const isOutOfScope = checkbox.checked; // チェックされている = 対象外
+      const isTarget = checkbox.checked; // 【修復v3.0.1】チェック ON = 対象（isTarget=true）
       const reasonInput = projectReasons[idx];
       const reason = reasonInput ? reasonInput.value.trim() : '';
 
       projectStatuses.push({
         workNo: workNo,
-        isTarget: !isOutOfScope, // isTarget = false で対象外
-        reason: isOutOfScope ? reason : '', // 対象外の場合のみ理由を保存
+        isTarget: isTarget, // チェック ON = true（対象）、OFF = false（対象外）
+        reason: !isTarget ? reason : '', // 対象外の場合のみ理由を保存
       });
     });
 
@@ -2221,6 +2221,8 @@ function openEditModal(employeeId) {
   }
 
   // 工番明細を設定（details と 対象外案件を統合表示）
+  // ⚠️ 重要: projectsBody の innerHTML をクリアしてから行を追加します。
+  // 基本情報エリア全体の HTML は上書きせず、只フィールド値のセットのみを行います。
   const projectsBody = document.getElementById('modal-projects-body');
   if (projectsBody) {
     projectsBody.innerHTML = '';
@@ -2267,7 +2269,7 @@ function openEditModal(employeeId) {
           if (!checkbox.checked) {
             reasonInput.focus();
           }
-          // ラベルテキストを動的に更新
+          // ラベルテキストを動的に更新（テキストのみ、記号なし）
           label.querySelector('span').textContent = checkbox.checked ? '対象' : '対象外';
         });
       });
@@ -2316,7 +2318,7 @@ function openEditModal(employeeId) {
           if (!checkbox.checked) {
             reasonInput.focus();
           }
-          // ラベルテキストを動的に更新
+          // ラベルテキストを動的に更新（テキストのみ、記号なし）
           label.querySelector('span').textContent = checkbox.checked ? '対象' : '対象外';
         });
       });
