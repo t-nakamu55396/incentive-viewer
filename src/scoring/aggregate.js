@@ -249,18 +249,41 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     const 平均対工期 = !不備 && emp._progressVals.length ? round2(mean(emp._progressVals)) : null;
     const 品質範囲 = qualityTier(平均対工期 == null ? NaN : 平均対工期, masters.quality).label;
 
-    // 対象外案件: 抽出データ(ALL).csv に載るが、抽出データ.csv で対象FLG=1 でない工番。
-    // details には対象FLG=1 の工番のみ積まれているため、それを対象工番Setとし、
-    // ALL.csv の全工番のうち含まれないもの（FLG=0 / 抽出データ.csv に未登録）を対象外案件とする。
-    // 対象外理由も付与する（outOfScopeReasons から参照、無ければ空文字）。
+    // 【修復v3.0.4】対象外案件の構築ロジック修復
+    // 対象外案件 = 以下のいずれかの条件に当てはまる工番：
+    // 1. 抽出データ(ALL).csv に載るが、抽出データ.csv で対象FLG=0（CSV由来対象外）
+    // 2. user_overrides.json で isTarget=false に設定（手修正対象外）
     const eligibleNos = new Set(emp.details.map((d) => String(d.工番).trim()));
-    const 対象外案件 = (allWorks.get(emp.社員番号) || []).filter(
+
+    // Step 1: allWorks（抽出データ(ALL).csv）から、集計対象外の工番を取得
+    let 対象外案件 = (allWorks.get(emp.社員番号) || []).filter(
       (w) => !eligibleNos.has(String(w.工番).trim())
     ).map((w) => ({
       工番: w.工番,
       工番名: w.工番名,
       対象外理由: outOfScopeReasons.get(String(w.工番).trim()) || '',
     }));
+
+    // Step 2: user_overrides で isTarget=false の工番も対象外案件に追加
+    if (projectOverrides) {
+      const empProjects = projectOverrides.get(emp.社員番号);
+      if (empProjects?.projects) {
+        for (const [workNo, proj] of Object.entries(empProjects.projects)) {
+          if (proj.isTarget === false && eligibleNos.has(workNo)) {
+            // details に含まれているが、user_overrides で対象外に設定された工番
+            // 対象外案件に追加
+            const detail = emp.details.find(d => String(d.工番).trim() === workNo);
+            if (detail && !対象外案件.find(o => o.工番 === workNo)) {
+              対象外案件.push({
+                工番: workNo,
+                工番名: detail.案件名,
+                対象外理由: proj.reason || '',
+              });
+            }
+          }
+        }
+      }
+    }
 
     ranking.push({
       部署CD: emp.部署CD,
