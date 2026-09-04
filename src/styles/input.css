@@ -111,3 +111,39 @@
     -moz-appearance: textfield;
   }
 }
+
+/* ===== PDF印刷時（@media print）の非表示設定 ===== */
+@media print {
+  /* 不要な要素を非表示 */
+  #side-index,
+  #podium,
+  #hero-banner,
+  #criteria-panel,
+  .index-tab,
+  button,
+  .no-print {
+    display: none !important;
+  }
+
+  /* ランキング一覧テーブルを最大幅で表示 */
+  #view-ranking,
+  #ranking-table,
+  table {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* テーブル内容を見やすく */
+  body {
+    margin: 0;
+    padding: 0;
+  }
+
+  /* 背景色や余白を調整 */
+  .glass-card {
+    background-color: white !important;
+    box-shadow: none !important;
+  }
+}

@@ -9,7 +9,7 @@
 
 // メダルごとの見た目設定（1〜3位）
 const MEDALS = {
-  1: { grad: 'bg-grad-gold', label: '1st', glow: 'animate-pulse-glow' },
+  1: { grad: 'bg-grad-gold', label: '1st', glow: '' },
   2: { grad: 'bg-grad-silver', label: '2nd', glow: '' },
   3: { grad: 'bg-grad-bronze', label: '3rd', glow: '' },
 };
@@ -948,7 +948,7 @@ function bulletList(items) {
 
 /**
  * 工番リストのセクション（薄い境界線で区切った見出し＋スクロール可能な箇条書き）。
- * 件数が多くてもツールチップが画面を突き抜けないよう max-h-36 + overflow-y-auto を付与。
+ * 件数が多くてもツールチップが画面を突き抜けないよう max-h-56 + overflow-y-auto を付与。
  * ホイールでスクロールできるよう .tip-scroll を付与（attachTip の wheel ハンドラが参照）。
  */
 function workSection(label, items) {
@@ -956,7 +956,7 @@ function workSection(label, items) {
   const lis = items.map((t) => `<li class="leading-relaxed">${t}</li>`).join('');
   return `
     <p class="mt-3 border-t border-white/10 pt-2 font-bold text-slate-100">${label}</p>
-    <ul class="tip-scroll mt-1.5 max-h-36 space-y-1 overflow-y-auto overscroll-contain pr-1 text-slate-300">${lis}</ul>`;
+    <ul class="tip-scroll mt-1.5 max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1 text-slate-300">${lis}</ul>`;
 }
 
 /**
@@ -968,7 +968,10 @@ function outOfScopeBlock(row) {
   const items = row.対象外案件.map(
     (w) => `・${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)}`
   );
-  return workSection('[対象外案件・開発作業以外]', items);
+  const lis = items.map((t) => `<li class="leading-relaxed">${t}</li>`).join('');
+  return `
+    <p class="mt-3 border-t border-slate-700 pt-2 text-xs font-bold text-slate-100">[対象外案件・開発作業以外]</p>
+    <ul class="tip-scroll mt-1.5 max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1 text-xs text-slate-300">${lis}</ul>`;
 }
 
 function tipQuality(row) {
@@ -1052,27 +1055,16 @@ function tipTotal(row) {
       `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対工期：${fmtPct(d.対工期)} / 対応時間：${fmtHours(d.算出対象時間)} / 収益金額：${fmtYen(d.収益金額 || 0)}`
   );
 
-  // [対象外案件・開発作業以外]セクション
-  const outOfScopeItems = Array.isArray(row.対象外案件) && row.対象外案件.length
-    ? row.対象外案件.map(
-        (w) => `・${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)}`
-      )
-    : [];
-
   // 案件明細セクションの組み立て
   const targetSection = targetItems.length
     ? `<p class="mt-3 border-t border-slate-700 pt-2 text-xs font-bold text-slate-100">[対象案件]</p>
-       <ul class="tip-scroll mt-1.5 max-h-36 space-y-1 overflow-y-auto overscroll-contain pr-1 text-xs text-slate-300">
+       <ul class="tip-scroll mt-1.5 max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1 text-xs text-slate-300">
          ${targetItems.map((t) => `<li class="leading-relaxed">${t}</li>`).join('')}
        </ul>`
     : '';
 
-  const outOfScopeSection = outOfScopeItems.length
-    ? `<p class="mt-3 border-t border-slate-700 pt-2 text-xs font-bold text-slate-100">[対象外案件・開発作業以外]</p>
-       <ul class="tip-scroll mt-1.5 max-h-36 space-y-1 overflow-y-auto overscroll-contain pr-1 text-xs text-slate-300">
-         ${outOfScopeItems.map((t) => `<li class="leading-relaxed">${t}</li>`).join('')}
-       </ul>`
-    : '';
+  // [対象外案件・開発作業以外]セクション（共通関数で処理）
+  const outOfScopeSection = outOfScopeBlock(row);
 
   const body =
     `<p class="leading-relaxed text-slate-200">${lead}</p>` +
@@ -1429,7 +1421,7 @@ function createTooltipWindow(tipId, html, clientX, clientY, employeeId = '', emp
       <span class="flex-1 font-semibold text-slate-100">${empInfo}</span>
       <button class="js-tip-close ml-2 inline-flex items-center justify-center h-5 w-5 rounded hover:bg-white/10 text-slate-300 hover:text-slate-100 transition-colors" aria-label="閉じる">✕</button>
     </div>
-    <div class="js-tip-content p-4 overflow-hidden max-h-96"></div>
+    <div class="js-tip-content p-4 overflow-y-auto max-h-[80vh]"></div>
   `;
   container.appendChild(windowEl);
 

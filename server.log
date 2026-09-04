@@ -2,14 +2,21 @@
 > incentive-viewer@1.0.0 start
 > node server.js
 
-サーバー起動: http://localhost:3000 (待ち受け: 0.0.0.0:3000)
-同一ネットワーク内の他端末からは http://<このPCのIP>:3000 でアクセスできます
-[2026-08-27T08:02:49.702Z] employee_master.json は最新です（変更なし）
+サーバー起動: http://localhost:3001 (待ち受け: 0.0.0.0:3001)
+同一ネットワーク内の他端末からは http://<このPCのIP>:3001 でアクセスできます
+[2026-09-04T07:04:24.969Z] [public] employee_master.json は既に存在するため、上書きしません（手修正は社員マスタ.csvアップロード機能を使用してください）
 [マスタ読込] JSON版を使用: C:\Users\00055396\Desktop\ClaudeCode\incentive-viewer\data\public\master
-[2026-08-27T08:02:49.889Z] public モードのデータを再読み込みしました（対象者: 167名）
-[2026-08-27T08:02:49.889Z] サーバー起動: 本番公開データ（public）を初期化しました
-[2026-08-27T08:02:49.899Z] employee_master.json は最新です（変更なし）
+public モード: 集計.csv から 154 件の対象フラグを読み込みました
+[受賞者コメント] 3件のコメントを読み込みました
+public モード: employee_master.json から対象者を追加しました。集計対象: 155 人
+[2026-09-04T07:04:25.087Z] public モードのデータを再読み込みしました（対象者: 154名）
+[2026-09-04T07:04:25.087Z] サーバー起動: 本番公開データ（public）を初期化しました
+[2026-09-04T07:04:25.088Z] [draft] employee_master.json は既に存在するため、上書きしません（手修正は社員マスタ.csvアップロード機能を使用してください）
 [マスタ読込] JSON版を使用: C:\Users\00055396\Desktop\ClaudeCode\incentive-viewer\data\draft\master
-[2026-08-27T08:02:50.022Z] 集計.csv を自動生成しました: C:\Users\00055396\Desktop\ClaudeCode\incentive-viewer\data\draft\集計.csv
-[2026-08-27T08:02:50.022Z] draft モードのデータを再読み込みしました（対象者: 167名）
-[2026-08-27T08:02:50.022Z] サーバー起動: 下書きデータ（draft）を初期化しました
+draft モード: 集計.csv から 153 件の対象フラグを読み込みました
+[受賞者コメント] 3件のコメントを読み込みました
+draft モード: employee_master.json から対象者を追加しました。集計対象: 154 人
+user_overrides.json から 4 件の社員の工番ステータスを読み込みました
+[2026-09-04T07:04:25.160Z] 集計.csv を自動生成しました: C:\Users\00055396\Desktop\ClaudeCode\incentive-viewer\data\draft\集計.csv
+[2026-09-04T07:04:25.160Z] draft モードのデータを再読み込みしました（対象者: 153名）
+[2026-09-04T07:04:25.160Z] サーバー起動: 下書きデータ（draft）を初期化しました
