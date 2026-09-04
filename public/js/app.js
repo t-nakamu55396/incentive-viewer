@@ -2232,6 +2232,7 @@ function openEditModal(employeeId) {
     projectsBody.innerHTML = '';
 
     // 対象工番（details）を表示
+    // 【修復v3.0.5】user_overrides の工番別フラグを反映
     if (emp.details && emp.details.length > 0) {
       emp.details.forEach((detail, idx) => {
         const workNo = String(detail.工番 || '—').trim();
@@ -2241,22 +2242,33 @@ function openEditModal(employeeId) {
         const checkboxId = `project-target-${idx}`;
         const reasonId = `project-reason-${idx}`;
 
+        // 【修復v3.0.5】user_overrides から工番の isTarget フラグを取得
+        let isTargetFromOverrides = true; // デフォルト：対象
+        let reasonFromOverrides = '';     // デフォルト：空
+
+        if (employeeOverrides && employeeOverrides[employeeId]?.projects?.[workNo]) {
+          const proj = employeeOverrides[employeeId].projects[workNo];
+          isTargetFromOverrides = proj.isTarget !== false;
+          reasonFromOverrides = proj.reason || '';
+        }
+
         const row = document.createElement('tr');
-        row.className = 'hover:bg-blue-50/30';
+        row.className = isTargetFromOverrides ? 'hover:bg-blue-50/30' : 'bg-slate-50 hover:bg-slate-100/50';
         row.innerHTML = `
           <td class="px-3 py-2 text-sm font-mono text-slate-700">${escapeHtml(workNo)}</td>
           <td class="px-3 py-2 text-sm text-slate-700">${escapeHtml(projectName)}</td>
           <td class="px-3 py-2 text-center">
             <label class="inline-flex items-center gap-1.5 cursor-pointer">
               <input type="checkbox" id="${checkboxId}" class="project-target-check w-4 h-4 text-green-600 cursor-pointer"
-                data-work-no="${escapeHtml(workNo)}" checked>
-              <span class="text-xs text-slate-600 font-medium">対象</span>
+                data-work-no="${escapeHtml(workNo)}" ${isTargetFromOverrides ? 'checked' : ''}>
+              <span class="text-xs text-slate-600 font-medium">${isTargetFromOverrides ? '対象' : '対象外'}</span>
             </label>
           </td>
           <td class="px-3 py-2">
             <input type="text" id="${reasonId}" class="project-reason-input w-full px-2 py-1 text-sm border border-slate-200 rounded bg-white text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-200"
               data-work-no="${escapeHtml(workNo)}"
-              placeholder="理由を入力" disabled>
+              value="${escapeHtml(reasonFromOverrides)}"
+              placeholder="理由を入力" ${isTargetFromOverrides ? 'disabled' : ''}>
           </td>
         `;
 
@@ -2275,6 +2287,8 @@ function openEditModal(employeeId) {
           }
           // ラベルテキストを動的に更新（テキストのみ、記号なし）
           label.querySelector('span').textContent = checkbox.checked ? '対象' : '対象外';
+          // 行の背景色も動的に更新
+          row.className = checkbox.checked ? 'hover:bg-blue-50/30' : 'bg-slate-50 hover:bg-slate-100/50';
         });
       });
     }
