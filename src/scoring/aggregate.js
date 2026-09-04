@@ -160,8 +160,31 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     }
     const emp = byEmployee.get(empId);
 
-    // 対象FLG=0 の工番はポイント集計に算入しない（生産性も含め計算対象外）。
-    if (!isEligible(rec)) continue;
+    // 【修復v3.0.6】処理順序の根本修正：対象判定を最初に移動
+    // ステップ1: 工番の対象判定
+    // 対象条件：CSVの対象FLG=1 かつ projectOverrides で isTarget !== false
+
+    if (!isEligible(rec)) continue; // CSV対象FLG=0 は完全スキップ
+
+    const workNo = String(rec[COL.workNo]).trim();
+
+    // projectOverrides での対象/対象外判定
+    let isTargetByOverrides = true; // デフォルト：対象
+    if (projectOverrides && projectOverrides instanceof Map) {
+      const empProjects = projectOverrides.get(empId);
+      if (empProjects?.projects?.[workNo]?.isTarget === false) {
+        isTargetByOverrides = false; // user_overrides で対象外に設定
+      }
+    }
+
+    // ステップ2: 集計対象工番の場合のみ計算実行
+    if (!isTargetByOverrides) {
+      // 対象外工番：計算しない、details にも追加しない
+      continue;
+    }
+
+    // ステップ3: 集計対象工番のポイント計算
+    emp._hasEligible = true;
 
     // 品質Pt（対工期 → マスター換算）
     // 対工期（入力）が未入力（空欄）の場合は 0% とみなす（#DIV/0!等の非数値は従来どおり除外）。
@@ -188,15 +211,14 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       emp._revenueAmounts.push(amount);
     }
 
-    // 案件（工番）単位の明細 ＝ ツールチップの内訳表示に使用
-    // 【修復v3.0.0】対象FLG=1 の工番は常に details に追加（user_overrides の工番別フラグとは無関係）
+    // ステップ4: 集計対象工番を details に追加
     const calcHours = parseNumber(rec[COL.calcHours]);
     const totalHours = parseNumber(rec[COL.totalHours]);
     const revenueHours = parseNumber(rec[COL.revenueHours]);
     const sTier = scaleTier(amount, masters.scale);  // ツールチップ用に1案件ごとのPtも計算
     emp.details.push({
       案件名: String(rec[COL.project]).trim(),
-      工番: String(rec[COL.workNo]).trim(),
+      工番: workNo,
       対工期: Number.isFinite(progress) ? progress : null,
       品質pt: qTier.pt,
       品質範囲: qTier.label,
@@ -208,19 +230,6 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       規模範囲: sTier.label,
       収益力pt: sTier.pt,
     });
-
-    // Step 2: user_overrides から工番別の isTarget フラグを参照
-    // isTarget=false の工番は、対象FLG=1 でも集計対象から除外（but details には含まれたままで、詳細編集画面に表示）
-    const workNo = String(rec[COL.workNo]).trim();
-    if (projectOverrides && projectOverrides instanceof Map) {
-      const empProjects = projectOverrides.get(empId);
-      if (empProjects?.projects?.[workNo]?.isTarget === false) {
-        // 工番は details に含まれるが、集計には含めない
-        continue;
-      }
-    }
-
-    emp._hasEligible = true;
   }
 
   const ranking = [];
