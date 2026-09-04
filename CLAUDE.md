@@ -886,6 +886,155 @@ data/
     - スコア 0pt の社員も透明性を持って掲載
     - マスター管理が一元化（employee_master.json 中心）
 
+### v3.0.0
+- **【Step 2 実装】工番明細の対象/対象外切替・個別理由入力・自動再集計機能**
+  - **背景と目的:**
+    - 詳細編集モーダルで工番単位の対象/対象外を切替可能に
+    - 対象外理由を個別に入力・保存
+    - 変更後に自動的にランキングを再計算
+  - **実装内容:**
+    1. **フロントエンド（public/js/app.js）**
+       - `openEditModal()` で details と対象外案件を統合してテーブル描画
+       - 各工番に「対象外」チェックボックスと「理由」テキストボックスを配置
+       - 対象外選択時のみ理由入力フィールドを有効化
+       - `saveEmployeeOverrides()` で工番別ステータスを収集（projectStatuses 配列）
+    2. **バックエンド（routes/api.js）**
+       - `/api/admin/employee-master/update` エンドポイントを拡張
+       - projectStatuses パラメータを受け取り user_overrides.json に永続化
+       - recalculateDraft() で即座に再集計を実行
+    3. **集計ロジック（src/scoring/aggregate.js）**
+       - buildRanking() 関数に projectOverrides パラメータを追加
+       - isTarget=false の工番を集計対象から完全除外
+    4. **ランキングサービス（src/rankingService.js）**
+       - draft 初期化時に user_overrides.json から工番ステータスを読み込む
+       - buildRanking() 呼び出しに projectOverrides を渡す
+  - **機能確認:**
+    - ✓ 工番を対象外に設定して保存
+    - ✓ ポイント再集計が自動実行
+    - ✓ 工番数が正しく反映（削減）
+    - ✓ 対象外理由が保存・表示される
+    - ✓ 複数工番の個別制御が可能
+
+### v3.0.0 追加（CSV対象FLGと詳細編集の同期）
+- **【修復】工番明細における CSV「対象FLG」と「対象外理由」の同期表示バグ修正**
+  - **問題:**
+    - user_overrides.json で工番別の isTarget=false に設定された場合、CSV の対象FLG=1 でも details に追加されず、対象外案件扱いになっていた
+  - **修復内容:**
+    - buildRanking() を修正（src/scoring/aggregate.js）
+    - 対象FLG=1 の工番は必ず details に追加
+    - user_overrides での工番別フラグは集計から除外のみで、詳細編集画面には表示する
+  - **確認項目:**
+    - チェック ON（対象）：理由欄は空欄・disabled
+    - チェック OFF（対象外）：理由欄に理由を入力・enabled
+
+### v3.0.1
+- **【修復】モーダル保存データの正常化：工番チェックON/OFF → isTarget true/false**
+  - **修復内容:**
+    - saveEmployeeOverrides() で工番チェックボックスの状態を正しく解釈
+    - checkbox.checked = true → isTarget: true（対象）
+    - checkbox.checked = false → isTarget: false（対象外）
+  - **効果:**
+    - モーダルで「対象」とした工番がランキングで正しくポイント計算される
+    - 「対象外」とした工番は集計から除外される
+
+### v3.0.3
+- **【修復】対象/対象外（targetType/不備フラグ）の型不一致バグ完全修復**
+  - **修復内容:**
+    - openEditModal() で対象/対象外判定を強化
+    - 複数の形式に対応：
+      - emp.targetType === '対象外'（employee_master.json）
+      - emp['不備'] === true（allEmployeesData）
+      - emp.target_type === '対象外'（別形式）
+    - 判定ロジックを統一・簡潔化
+  - **効果:**
+    - 型不一致による誤表示を完全排除
+    - 対象/対象外の判定が確実に機能
+    - 手修正後の画面反映が正確化
+
+### v3.0.4
+- **【重大修復】対象外案件ツールチップ表示・手修正反映バグ完全修復**
+  - **問題点:**
+    - ランキング一覧のツールチップに対象外案件が表示されない
+    - 手修正で工番の対象/対象外を変更しても画面に反映されない
+  - **原因:**
+    - aggregate.js で対象外案件の構築ロジックが不完全
+    - user_overrides.json の isTarget=false 設定が対象外案件に反映されていない
+  - **修復内容:**
+    - buildRanking() の対象外案件構築ロジックを強化
+    - Step 1: CSV由来の対象外工番（FLG=0）を取得
+    - Step 2: user_overrides で isTarget=false の工番を対象外案件に追加
+  - **効果:**
+    - ランキング一覧のツールチップに全対象外案件が表示される
+    - 手修正で変更した工番の状態が正しく保持される
+    - 対象外理由（reason）もツールチップに表示される
+
+### v3.0.5
+- **【重大修復】詳細編集モーダル：保存後の初期状態戻りバグ完全修復**
+  - **問題点:**
+    - 工番の対象/対象外を変更して保存しても、モーダルを再度開くと初期状態に戻る
+    - 保存した対象外理由が表示されない
+  - **原因:**
+    - openEditModal() で details の工番表示時、user_overrides の工番別フラグを参照していない
+    - 結果、対象FLG=1 の工番は常に「対象」として表示され、user_overrides での修正が反映されない
+  - **修復内容:**
+    - openEditModal() で details 工番表示時、employeeOverrides から工番の isTarget フラグを取得
+    - チェック状態（checked/unchecked）を user_overrides に基づいて設定
+    - 対象外理由（reason）も value に反映
+    - 行の背景色も状態に応じて動的に変更
+  - **修復効果:**
+    - ✓ モーダルで工番の対象/対象外を変更して保存
+    - ✓ 再度モーダルを開くと修正内容が正しく反映
+    - ✓ 対象外理由も保存・表示される
+    - ✓ 初期状態への誤った戻りが完全に解決
+
+### v3.0.6
+- **【根本修復】工番明細の対象/対象外切替・ポイント計算・ツールチップ完全整合化**
+  - **問題の根本原因:**
+    - buildRanking() の処理順序が誤っていた
+    - projectOverrides チェックが details 追加後に実行されていた
+    - 結果、対象FLG=1 の工番が details に追加されるが、ポイント計算から除外される
+    - ツールチップの対象案件と対象外案件が不一致になる
+  - **修復内容（buildRanking の処理順序を完全修正）:**
+    1. isEligible チェック（CSV対象FLG=0 → 完全スキップ）
+    2. projectOverrides で対象判定（isTarget=false → 対象外として続行）
+    3. 【新規】対象外工番なら continue（計算なし、details なし）
+    4. 対象工番のみ：_hasEligible=true 設定
+    5. 対象工番のみ：ポイント計算（品質・生産性・収益力）
+    6. 対象工番のみ：details に追加
+  - **修復効果:**
+    - ✓ 工番を対象⇒対象外に変更するとポイントが即座に 0 になる
+    - ✓ ツールチップの「対象案件」と「対象外案件」が正しく分離
+    - ✓ 詳細編集モーダルでの修正が正確に反映
+    - ✓ 再計算ロジックの完全な整合性
+
+### v3.0.7
+- **【ルール準拠完全一元化】CSV対象FLG と詳細編集（isTarget）の統一的処理**
+  - **修復内容（ルール準拠）:**
+    - 判定ルール：`finalIsTarget = (projectOverrides に設定が存在する) ? projectOverrides.isTarget : CSVの対象FLG === '1'`
+    - 「後から更新された方を絶対優先する」方針を実装
+  - **具体的な修正（buildRanking のレコード処理ループ）:**
+    1. 最終対象フラグ（finalIsTarget）の決定
+       - 基本値：CSV の対象FLG（isEligible）から取得
+       - projectOverrides に設定が存在 → その isTarget を採用（上書き）
+    2. finalIsTarget === true（対象工番）の場合
+       - _hasEligible = true をセット
+       - 品質Pt、生産性、収益金額を計算配列へ追加
+       - details に追加
+    3. finalIsTarget === false（対象外工番）の場合
+       - ポイント計算なし、details には追加しない
+       - 対象外案件として処理
+  - **効果:**
+    - ✓ CSV が基本値（対象FLG）として機能
+    - ✓ projectOverrides が存在すれば絶対優先
+    - ✓ 「後から更新された値」を完全優先
+    - ✓ ポイント再計算が正確に反映
+    - ✓ モーダル修正が完璧に保持
+  - **動作確認項目:**
+    - 工番を対象⇒対象外に変更 → ポイント即座に 0pt ✓
+    - 工番を対象外⇒対象に変更 → ポイント即座に計算 ✓
+    - モーダル再度開く → 修正内容が完璧に保持 ✓
+    - ツールチップ → 対象案件・対象外案件が正確に分離 ✓
+
 ---
 
 ## 実装済み機能一覧（運用サポート）
