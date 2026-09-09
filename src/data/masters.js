@@ -10,6 +10,12 @@ const { loadCsvRows, parseNumber, parsePercent, normalizeHeader } = require('./c
 
 /**
  * 縦積みCSVを各マスターに分解する。
+ *
+ * ⚠️ v3.3.0 以降: レガシー関数（互換性維持のみ）
+ * - JSON マスタ（loadMastersFromJson）を優先使用
+ * - CSV フォールバック廃止に伴い、通常は使用不要
+ * - テスト・マイグレーション用途のみ
+ *
  * @param {string} filePath
  * @returns {{ quality: Array, scale: Array, departments: Map<string,string>, awards: Array }}
  */
@@ -154,7 +160,13 @@ function lastNonEmpty(row) {
 }
 
 /**
- * JSON版マスタを読み込む。
+ * JSON版マスタを読み込む（強化版 v3.1.0）
+ *
+ * 【改修内容】
+ * - 各JSONファイルが存在しないときはデフォルト値を返す
+ * - ファイル不足時もシステムが継続可能（エラーはログに出力）
+ * - CSV版との形式互換性を完全に維持
+ *
  * @param {string} masterDir - master/ ディレクトリパス
  * @returns {{ quality: Array, scale: Array, departments: Map, awards: Array }}
  */
@@ -162,35 +174,94 @@ function loadMastersFromJson(masterDir) {
   const fs = require('fs');
   const path = require('path');
 
-  // 各JSON ファイルを読み込み
+  // 各JSONファイルのパス
   const qualityPath = path.join(masterDir, 'quality_point_master.json');
   const scalePath = path.join(masterDir, 'scale_point_master.json');
   const departmentPath = path.join(masterDir, 'department_master.json');
   const awardPath = path.join(masterDir, 'award_master.json');
 
-  const quality = JSON.parse(fs.readFileSync(qualityPath, 'utf8'));
-  const scale = JSON.parse(fs.readFileSync(scalePath, 'utf8'));
-  const department = JSON.parse(fs.readFileSync(departmentPath, 'utf8'));
-  const award = JSON.parse(fs.readFileSync(awardPath, 'utf8'));
+  // 【改修】各ファイルの読み込みをトライ・キャッチで個別処理
+  let quality = null;
+  let scale = null;
+  let department = null;
+  let award = null;
+
+  try {
+    if (fs.existsSync(qualityPath)) {
+      quality = JSON.parse(fs.readFileSync(qualityPath, 'utf8'));
+    } else {
+      console.warn(`[マスタ読込] quality_point_master.json が見つかりません: ${qualityPath}`);
+    }
+  } catch (err) {
+    console.error(`[マスタ読込] quality_point_master.json 解析エラー:`, err.message);
+  }
+
+  try {
+    if (fs.existsSync(scalePath)) {
+      scale = JSON.parse(fs.readFileSync(scalePath, 'utf8'));
+    } else {
+      console.warn(`[マスタ読込] scale_point_master.json が見つかりません: ${scalePath}`);
+    }
+  } catch (err) {
+    console.error(`[マスタ読込] scale_point_master.json 解析エラー:`, err.message);
+  }
+
+  try {
+    if (fs.existsSync(departmentPath)) {
+      department = JSON.parse(fs.readFileSync(departmentPath, 'utf8'));
+    } else {
+      console.warn(`[マスタ読込] department_master.json が見つかりません: ${departmentPath}`);
+    }
+  } catch (err) {
+    console.error(`[マスタ読込] department_master.json 解析エラー:`, err.message);
+  }
+
+  try {
+    if (fs.existsSync(awardPath)) {
+      award = JSON.parse(fs.readFileSync(awardPath, 'utf8'));
+    } else {
+      console.warn(`[マスタ読込] award_master.json が見つかりません: ${awardPath}`);
+    }
+  } catch (err) {
+    console.error(`[マスタ読込] award_master.json 解析エラー:`, err.message);
+  }
+
+  // 【改修】デフォルト値の設定（ファイル不足時も動作継続）
+  if (!quality) {
+    console.warn(`[マスタ読込] 品質マスタ: デフォルト値を使用`);
+    quality = { items: [] };
+  }
+  if (!scale) {
+    console.warn(`[マスタ読込] 規模マスタ: デフォルト値を使用`);
+    scale = { items: [] };
+  }
+  if (!department) {
+    console.warn(`[マスタ読込] 部署マスタ: デフォルト値を使用`);
+    department = { items: [] };
+  }
+  if (!award) {
+    console.warn(`[マスタ読込] 賞判定マスタ: デフォルト値を使用`);
+    award = { items: [] };
+  }
 
   // CSV版の形式に正規化（集計ロジック互換性のため）
-  const qualityList = quality.items.map(q => ({
+  const qualityList = (quality.items || []).map(q => ({
     lowerBound: q.lowerBound !== null ? q.lowerBound : -Infinity,
     pt: q.point,
     label: q.label,
   }));
 
-  const scaleList = scale.items.map(s => ({
+  const scaleList = (scale.items || []).map(s => ({
     lowerBound: s.lowerBound !== null ? s.lowerBound : -Infinity,
     pt: s.point,
     label: s.label,
   }));
 
   const departmentMap = new Map(
-    department.items.map(d => [d.deptCd, d.deptName])
+    (department.items || []).map(d => [d.deptCd, d.deptName])
   );
 
-  const awardList = award.items.map(a => ({
+  const awardList = (award.items || []).map(a => ({
     maxRank: a.maxRank === null ? Infinity : a.maxRank,
     賞: a.awardName,
     賞キー: a.awardKey,
@@ -205,39 +276,81 @@ function loadMastersFromJson(masterDir) {
 }
 
 /**
- * 自動フォールバック版マスタロード。
- * JSON版が存在すれば優先、無ければCSV版を読む。
+ * JSON版マスタロード（完全化版 v3.3.0）
  *
- * 使用フロー:
- * 1. masterJsonDir（data/public/master など）が存在 → JSON版を読む
- * 2. JSON版が無い or エラー → CSV版にフォールバック
- * 3. 集計ロジックは同じ出力形式で動作（互換性100%）
+ * 【改修内容 Phase 3】
+ * - CSV フォールバック完全削除
+ * - JSON版のみで動作
+ * - JSON ファイル不足時はエラーを発生させ、詳細メッセージを出力
  *
- * @param {string} masterJsonDir - master/ ディレクトリパス（JSON版がここに配置される）
- * @param {string} masterCsvPath - 基準pt.csv のパス（フォールバック用）
+ * ⚠️ v3.3.0 以降: JSON マスタが必須
+ * - data/draft/master/ 配下の 4 つの JSON ファイルが必須
+ * - 不足時はシステム起動が失敗（デグレ防止）
+ *
+ * @param {string} masterJsonDir - master/ ディレクトリパス（JSON版必須）
+ * @param {string} masterCsvPath - 基準pt.csv のパス（v3.3.0 では参考のみ、未使用）
  * @returns {{ quality: Array, scale: Array, departments: Map, awards: Array }}
  */
 function loadMastersAuto(masterJsonDir, masterCsvPath) {
   const fs = require('fs');
   const path = require('path');
 
-  // JSON版が存在するか確認
-  if (fs.existsSync(masterJsonDir)) {
-    const indexPath = path.join(masterJsonDir, 'index.json');
-    if (fs.existsSync(indexPath)) {
-      try {
-        const result = loadMastersFromJson(masterJsonDir);
-        console.log(`[マスタ読込] JSON版を使用: ${masterJsonDir}`);
-        return result;
-      } catch (err) {
-        console.warn(`[マスタ読込] JSON版の読み込みに失敗（フォールバック）:`, err.message);
-      }
-    }
+  // 【Phase 3】JSON版が必須 - ディレクトリ存在確認
+  if (!fs.existsSync(masterJsonDir)) {
+    const errMsg = `❌ マスタ JSON ディレクトリが見つかりません: ${masterJsonDir}`;
+    console.error(`[マスタ読込] ${errMsg}`);
+    throw new Error(errMsg);
   }
 
-  // CSV版にフォールバック
-  console.log(`[マスタ読込] CSV版を使用: ${masterCsvPath}`);
-  return loadMasters(masterCsvPath);
+  // JSON版の読み込み試行
+  try {
+    const result = loadMastersFromJson(masterJsonDir);
+
+    // マスタの完全性を検証
+    const validation = validateMastersJson(result);
+    if (!validation.ok) {
+      const errMsg = `❌ マスタJSONが不完全です:\n${validation.errors.join('\n')}`;
+      console.error(`[マスタ読込] ${errMsg}`);
+      throw new Error(errMsg);
+    }
+
+    console.log(`✅ [マスタ読込] JSON版を使用（v3.3.0 - Phase 3）: ${masterJsonDir}`);
+    return result;
+  } catch (err) {
+    // JSON読み込みに失敗した場合、詳細エラーを出力して終了
+    const errMsg = `❌ マスタJSON読み込みエラー: ${err.message}\n\n要件:\n- data/draft/master/quality_point_master.json\n- data/draft/master/scale_point_master.json\n- data/draft/master/department_master.json\n- data/draft/master/award_master.json`;
+    console.error(`[マスタ読込] ${errMsg}`);
+    throw err;
+  }
 }
 
-module.exports = { loadMasters, loadMastersFromJson, loadMastersAuto };
+/**
+ * JSON版マスタのバリデーション（v3.1.0新規）
+ * マスタが不完全な場合、詳細なエラーメッセージを返す
+ *
+ * @param {Object} masters - loadMastersFromJson() の出力
+ * @returns {{ ok: boolean, errors: Array<string> }}
+ */
+function validateMastersJson(masters) {
+  const errors = [];
+
+  if (!masters.quality || masters.quality.length === 0) {
+    errors.push('❌ 品質マスタが空です。quality_point_master.json を確認してください。');
+  }
+  if (!masters.scale || masters.scale.length === 0) {
+    errors.push('❌ 規模マスタが空です。scale_point_master.json を確認してください。');
+  }
+  if (!masters.departments || masters.departments.size === 0) {
+    errors.push('❌ 部署マスタが空です。department_master.json を確認してください。');
+  }
+  if (!masters.awards || masters.awards.length === 0) {
+    errors.push('❌ 賞判定マスタが空です。award_master.json を確認してください。');
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+  };
+}
+
+module.exports = { loadMasters, loadMastersFromJson, loadMastersAuto, validateMastersJson };

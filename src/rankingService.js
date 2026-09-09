@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
-const { loadMastersAuto } = require('./data/masters');
+const { loadMastersAuto, validateMastersJson } = require('./data/masters');
 const { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations, loadTargetFlags } = require('./data/shuukei');
 const { loadAllExtract, loadOutOfScopeReasons } = require('./data/extractAll');
 const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggregate');
@@ -325,6 +325,15 @@ function reload(mode = 'draft') {
   const { records } = loadCsvObjects(dataCsvPath);
   const masterJsonDir = path.join(dir, 'master');
   const masters = loadMastersAuto(masterJsonDir, masterCsvPath);
+
+  // 【v3.1.0】マスタの完全性を検証
+  const masterValidation = validateMastersJson(masters);
+  if (!masterValidation.ok) {
+    console.warn(`⚠️ [${mode}] マスタの検証に警告があります:`);
+    masterValidation.errors.forEach(err => console.warn(`  ${err}`));
+    // ⚠️ 警告のみ（エラーではなく継続）
+  }
+
   // 集計.csv は無くても動作させる（不備理由・対象外者除外が無効になるだけ）。
   let reasons = new Map();
   let excluded = new Set();
