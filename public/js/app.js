@@ -34,11 +34,31 @@ function awardBadge(row, large = false, xl = false) {
 }
 
 // ===== 整形ヘルパー =====
-const fmt2 = (n) => Number(n).toLocaleString('ja-JP', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmtPt = (n) => (n == null ? '—' : Number(n).toLocaleString('ja-JP', { maximumFractionDigits: 2 }));
-const fmtPct = (n) => (n == null ? '—' : `${Number(n).toFixed(2)}%`);
-const fmtYen = (n) => (n == null ? '—' : `${Number(n).toLocaleString('ja-JP')}円`);
-const fmtHours = (n) => (n == null ? '—' : `${Number(n).toLocaleString('ja-JP', { maximumFractionDigits: 2 })}時間`);
+const fmt2 = (n) => {
+  if (n == null) return '—';
+  const num = Number(n);
+  return Number.isNaN(num) ? '—' : num.toLocaleString('ja-JP', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+const fmtPt = (n) => {
+  if (n == null) return '—';
+  const num = Number(n);
+  return Number.isNaN(num) ? '—' : num.toLocaleString('ja-JP', { maximumFractionDigits: 2 });
+};
+const fmtPct = (n) => {
+  if (n == null) return '—';
+  const num = Number(n);
+  return Number.isNaN(num) ? '—' : `${num.toFixed(2)}%`;
+};
+const fmtYen = (n) => {
+  if (n == null) return '—';
+  const num = Number(n);
+  return Number.isNaN(num) ? '—' : `${num.toLocaleString('ja-JP')}円`;
+};
+const fmtHours = (n) => {
+  if (n == null) return '—';
+  const num = Number(n);
+  return Number.isNaN(num) ? '—' : `${num.toLocaleString('ja-JP', { maximumFractionDigits: 2 })}時間`;
+};
 
 document.addEventListener('DOMContentLoaded', init);
 
@@ -1873,10 +1893,11 @@ async function performSearch() {
   if (!resultsContainer || !resultsBody) return;
 
   // 下書きデータと user_overrides.json を取得
+  let data = null; // 後のスコープで参照するため、ここで宣言
   try {
     const res = await adminFetch('/api/admin/draft-data');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    data = await res.json(); // let data ではなく data = で割り当て
     // 検索用：全社員データを使用（対象・対象外問わず）
     allEmployeesData = data.allEmployees || data.ranking || [];
 
@@ -1926,8 +1947,10 @@ async function performSearch() {
 
   // 結果を表示
   if (filtered.length === 0) {
-    resultsBody.innerHTML = '<tr><td colspan="7" class="px-4 py-4 text-center text-slate-500">検索結果がありません</td></tr>';
+    resultsBody.innerHTML = '<tr><td colspan="12" class="px-2 py-4 text-center text-slate-500">検索結果がありません</td></tr>';
   } else {
+    const rankingList = data.ranking || []; // ランキングデータを参照
+
     resultsBody.innerHTML = filtered
       .map((emp) => {
         const empId = emp['社員番号'];
@@ -1962,13 +1985,29 @@ async function performSearch() {
           });
         }
 
+        // 【v4.0.0修正】ランキングデータから対応する社員を検索、なければ emp から取得
+        const rankingData = rankingList.find(r => r['社員番号'] === empId);
+
+        // NaN判定ガード付き数値フォーマット
+        const getDisplayValue = (val) => {
+          if (val === null || val === undefined || val === '—') return '—';
+          const num = Number(val);
+          return Number.isNaN(num) ? '—' : num;
+        };
+
+        const 品質 = rankingData?.品質 ?? emp?.品質 ?? 0;
+        const 生産性 = rankingData?.生産性 ?? emp?.生産性 ?? 0;
+        const 収益力 = rankingData?.収益力 ?? emp?.収益力 ?? 0;
+        const 上長加点 = rankingData?.上長加点 ?? emp?.上長加点 ?? 0;
+        const 合計 = rankingData?.合計 ?? emp?.合計 ?? 0;
+
         return `
           <tr class="hover:bg-slate-50">
-            <td class="px-4 py-3 text-sm">${escapeHtml(deptCd)}</td>
-            <td class="px-4 py-3 text-sm">${escapeHtml(deptName)}</td>
-            <td class="px-4 py-3 text-sm font-semibold">${escapeHtml(empId)}</td>
-            <td class="px-4 py-3 text-sm">${escapeHtml(emp['社員名'])}</td>
-            <td class="px-4 py-3 text-sm">
+            <td class="w-16 px-2 py-2 text-sm text-center">${escapeHtml(deptCd)}</td>
+            <td class="min-w-[120px] px-2 py-2 text-sm">${escapeHtml(deptName)}</td>
+            <td class="w-24 px-2 py-2 text-sm font-semibold text-center">${escapeHtml(empId)}</td>
+            <td class="min-w-[120px] px-2 py-2 text-sm">${escapeHtml(emp['社員名'])}</td>
+            <td class="px-2 py-2 text-sm">
               <span class="inline-block px-2 py-1 rounded text-xs font-semibold ${
                 isTarget
                   ? 'bg-green-50 text-green-700 border border-green-200'
@@ -1977,7 +2016,12 @@ async function performSearch() {
                 ${isTarget ? '対象' : '対象外'}
               </span>
             </td>
-            <td class="px-4 py-3 text-center text-sm">
+            <td class="w-20 px-3 py-2 text-right text-sm">${fmtPt(品質)}</td>
+            <td class="w-20 px-3 py-2 text-right text-sm">${fmtPt(生産性)}</td>
+            <td class="w-20 px-3 py-2 text-right text-sm">${fmtPt(収益力)}</td>
+            <td class="w-20 px-3 py-2 text-right text-sm">${fmtPt(上長加点)}</td>
+            <td class="w-24 px-3 py-2 text-right font-semibold text-sm">${fmtPt(合計)}</td>
+            <td class="px-3 py-2 text-center text-sm">
               <button type="button" class="inline-flex items-center gap-1 rounded px-3 py-1 text-xs font-bold text-slate-800 bg-slate-200 hover:bg-slate-300 transition"
                 onclick="openEditModal('${empId}')">
                 ✏️ 詳細編集
@@ -2151,11 +2195,24 @@ async function saveEmployeeOverrides() {
 }
 
 /** 詳細編集モーダルを開く */
-function openEditModal(employeeId) {
+async function openEditModal(employeeId) {
   const emp = allEmployeesData.find((e) => e['社員番号'] === employeeId);
   if (!emp) {
     console.error('社員が見つかりません:', employeeId);
     return;
+  }
+
+  // ランキングデータを取得（ポイント値表示用）
+  let rankingData = null;
+  try {
+    const res = await adminFetch('/api/admin/draft-data');
+    if (res.ok) {
+      const apiData = await res.json();
+      const ranking = apiData.ranking || [];
+      rankingData = ranking.find(r => r['社員番号'] === employeeId) || null;
+    }
+  } catch (err) {
+    console.error('ランキングデータ取得エラー:', err);
   }
 
   // ヘッダー情報を設定
@@ -2199,7 +2256,7 @@ function openEditModal(employeeId) {
     managerBonus.value = emp['上長加点'] || 0;
   }
 
-  // 対象外理由を設定（Phase 3 改修）
+  // 対象外理由を設定（Phase 3 改修）【v4.0.0 修正】
   const reasonEl = document.getElementById('modal-reason');
   if (reasonEl) {
     // 対象外社員の場合、不備理由を設定
@@ -2210,10 +2267,63 @@ function openEditModal(employeeId) {
     } else {
       reasonEl.value = '';
       console.log(`[DEBUG] 対象者です: ${emp['社員番号']}`);
-      reasonEl.disabled = false; // 対象者から対象外へ変更可能
+      reasonEl.disabled = true; // 対象者は入力不可
     }
   } else {
     console.error('[ERROR] modal-reason フィールドが見つかりません');
+  }
+
+  // 【v4.0.0追加】対象/対象外ラジオボタン変更時に disabled 状態を制御
+  if (targetYes && targetNo && reasonEl) {
+    targetYes.addEventListener('change', () => {
+      if (targetYes.checked) {
+        reasonEl.disabled = true;  // 対象：入力不可
+        reasonEl.value = '';        // 値をクリア
+      }
+    });
+    targetNo.addEventListener('change', () => {
+      if (targetNo.checked) {
+        reasonEl.disabled = false;  // 対象外：入力可能
+        reasonEl.focus();           // フォーカスを移す
+      }
+    });
+  }
+
+  // 【新規】ランキングポイント情報を表示（v4.0.0）
+  const qualityPtEl = document.getElementById('modal-quality-pt');
+  const productivityPtEl = document.getElementById('modal-productivity-pt');
+  const revenuePtEl = document.getElementById('modal-revenue-pt');
+  const totalPtEl = document.getElementById('modal-total-pt');
+  const totalHoursEl = document.getElementById('modal-total-hours');
+  const revenueHoursEl = document.getElementById('modal-revenue-hours');
+  const revenueScaleEl = document.getElementById('modal-revenue-scale');
+
+  if (rankingData) {
+    // 対象者の場合：ランキングポイントを表示
+    if (qualityPtEl) qualityPtEl.textContent = fmtPt(rankingData.品質 ?? '—');
+    if (productivityPtEl) productivityPtEl.textContent = fmtPt(rankingData.生産性 ?? '—');
+    if (revenuePtEl) revenuePtEl.textContent = fmtPt(rankingData.収益力 ?? '—');
+    if (totalPtEl) totalPtEl.textContent = fmtPt(rankingData.合計 ?? '—');
+
+    // 計算サマリー
+    // 総労働時間 = details 全体の総労働時間の合計
+    const totalHours = (rankingData.details || []).reduce((sum, d) => sum + (d.総労働時間 || 0), 0);
+    if (totalHoursEl) totalHoursEl.textContent = fmtHours(totalHours);
+
+    // 収益対応時間 = details 全体の収益対応時間の合計
+    const revenueHours = (rankingData.details || []).reduce((sum, d) => sum + (d.収益対応時間 || 0), 0);
+    if (revenueHoursEl) revenueHoursEl.textContent = fmtHours(revenueHours);
+
+    // 収益規模 = 対象工番（対象FLG !== 0）の収益金額合計
+    const revenueScale = (rankingData.details || [])
+      .filter(d => d.対象FLG !== 0)
+      .reduce((sum, d) => sum + (d.収益金額 || 0), 0);
+    if (revenueScaleEl) revenueScaleEl.textContent = fmtYen(revenueScale);
+  } else {
+    // 対象外社員の場合：全て「—」表示
+    [qualityPtEl, productivityPtEl, revenuePtEl, totalPtEl, totalHoursEl, revenueHoursEl, revenueScaleEl].forEach(el => {
+      if (el) el.textContent = '—';
+    });
   }
 
   // 工番明細を設定（details と 対象外案件を統合表示）
@@ -2230,12 +2340,26 @@ function openEditModal(employeeId) {
         const workNo = String(detail.工番 || '—').trim();
         const projectName = String(detail.案件名 || '—').trim();
 
+        // 【新規v4.0.0 修復】時間、対工期、品質pt を追加（NaN判定ガード付き）
+        const getDetailValue = (val) => {
+          if (val === null || val === undefined) return null;
+          const num = Number(val);
+          return Number.isNaN(num) ? null : num;
+        };
+        const 時間 = getDetailValue(detail.時間) ?? getDetailValue(detail.算出対象時間) ?? null;
+        const 対工期 = getDetailValue(detail.対工期);
+        const 品質pt = getDetailValue(detail.品質pt) ?? null;
+
         // 工番固有のIDを生成（form送信時の値を取得するため）
         const checkboxId = `project-target-${idx}`;
         const reasonId = `project-reason-${idx}`;
 
         // 【修復v3.0.5】user_overrides から工番の isTarget フラグを取得
-        let isTargetFromOverrides = true; // デフォルト：対象
+        // 【v4.1.0】対象FLG=0 の工番はデフォルト対象外に初期化
+        let isTargetFromOverrides = true;
+        if (detail.対象FLG === 0) {
+          isTargetFromOverrides = false;  // 対象FLG=0 のデフォルト：対象外
+        }
         let reasonFromOverrides = '';     // デフォルト：空
 
         if (employeeOverrides && employeeOverrides[employeeId]?.projects?.[workNo]) {
@@ -2245,10 +2369,13 @@ function openEditModal(employeeId) {
         }
 
         const row = document.createElement('tr');
-        row.className = isTargetFromOverrides ? 'hover:bg-blue-50/30' : 'bg-slate-50 hover:bg-slate-100/50';
+        row.className = isTargetFromOverrides ? 'hover:bg-blue-50/30 modal-project-row' : 'bg-slate-50 hover:bg-slate-100/50 modal-project-row';
         row.innerHTML = `
           <td class="px-3 py-2 text-sm font-mono text-slate-700">${escapeHtml(workNo)}</td>
           <td class="px-3 py-2 text-sm text-slate-700">${escapeHtml(projectName)}</td>
+          <td class="px-3 py-2 text-right text-sm text-slate-700">${fmtHours(時間)}</td>
+          <td class="px-3 py-2 text-right text-sm text-slate-700">${対工期 !== null ? `${対工期.toFixed(2)}%` : '—'}</td>
+          <td class="px-3 py-2 text-right text-sm font-semibold text-slate-700">${fmtPt(品質pt)}</td>
           <td class="px-3 py-2 text-center">
             <label class="inline-flex items-center gap-1.5 cursor-pointer">
               <input type="checkbox" id="${checkboxId}" class="project-target-check w-4 h-4 text-green-600 cursor-pointer"
@@ -2280,12 +2407,12 @@ function openEditModal(employeeId) {
           // ラベルテキストを動的に更新（テキストのみ、記号なし）
           label.querySelector('span').textContent = checkbox.checked ? '対象' : '対象外';
           // 行の背景色も動的に更新
-          row.className = checkbox.checked ? 'hover:bg-blue-50/30' : 'bg-slate-50 hover:bg-slate-100/50';
+          row.className = checkbox.checked ? 'hover:bg-blue-50/30 modal-project-row' : 'bg-slate-50 hover:bg-slate-100/50 modal-project-row';
         });
       });
     }
 
-    // 対象外案件を表示
+    // 対象外案件を表示（初期状態は非表示）
     if (emp.対象外案件 && emp.対象外案件.length > 0) {
       emp.対象外案件.forEach((outOfScope, idx) => {
         const detailCount = (emp.details && emp.details.length) || 0;
@@ -2297,10 +2424,15 @@ function openEditModal(employeeId) {
         const reasonId = `project-reason-out-${idx}`;
 
         const row = document.createElement('tr');
-        row.className = 'bg-slate-50 hover:bg-slate-100/50';
+        row.className = 'bg-slate-50 hover:bg-slate-100/50 modal-project-row all-only-row';
+        row.setAttribute('data-all-only', 'true');
+        row.style.display = 'none';  // 初期状態：非表示
         row.innerHTML = `
           <td class="px-3 py-2 text-sm font-mono text-slate-600">${escapeHtml(workNo)}</td>
           <td class="px-3 py-2 text-sm text-slate-600">${escapeHtml(projectName)}</td>
+          <td class="px-3 py-2 text-right text-sm text-slate-600">—</td>
+          <td class="px-3 py-2 text-right text-sm text-slate-600">—</td>
+          <td class="px-3 py-2 text-right text-sm font-semibold text-slate-600">—</td>
           <td class="px-3 py-2 text-center">
             <label class="inline-flex items-center gap-1.5 cursor-pointer">
               <input type="checkbox" id="${checkboxId}" class="project-target-check w-4 h-4 text-green-600 cursor-pointer"
@@ -2338,12 +2470,25 @@ function openEditModal(employeeId) {
     if ((!emp.details || emp.details.length === 0) && (!emp.対象外案件 || emp.対象外案件.length === 0)) {
       const emptyRow = document.createElement('tr');
       emptyRow.innerHTML = `
-        <td colspan="4" class="px-3 py-4 text-center text-sm text-slate-500">
+        <td colspan="7" class="px-3 py-4 text-center text-sm text-slate-500">
           工番データがありません
         </td>
       `;
       projectsBody.appendChild(emptyRow);
     }
+  }
+
+  // 【新規】開発作業外の工番表示切替チェックボックスのイベントリスナー
+  const showAllProjectsCheckbox = document.getElementById('modal-show-all-projects');
+  if (showAllProjectsCheckbox) {
+    showAllProjectsCheckbox.addEventListener('change', () => {
+      const allOnlyRows = projectsBody.querySelectorAll('.all-only-row');
+      allOnlyRows.forEach(row => {
+        row.style.display = showAllProjectsCheckbox.checked ? '' : 'none';
+      });
+    });
+    // 初期状態：チェックOFF → ALL工番非表示
+    showAllProjectsCheckbox.checked = false;
   }
 
   // モーダルを表示

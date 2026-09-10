@@ -587,13 +587,24 @@ function reload(mode = 'draft') {
       const deficiencyReason = !isTarget ? masterEmp.out_of_scope_reason || '' : '';
 
       // Step 2: rankingRow から details と 対象外案件 を取得
+      // 【v4.0.0追加】ポイント値のNaN処理ガード付きセット
+      const getNumericValue = (val) => {
+        if (val === null || val === undefined) return 0;
+        const num = Number(val);
+        return Number.isNaN(num) ? 0 : num;
+      };
+
       const result = {
         '社員番号': empNo,
         '社員名': masterEmp.emp_name,
         '部署CD': deptCd,
         '部署名': deptName,
         'スキルポジション': rankingRow ? rankingRow['スキルポジション'] : (masterEmp.skill_position || ''),
-        '上長加点': rankingRow ? rankingRow['上長加点'] : (masterEmp.jocho_katen || 0),
+        '品質': rankingRow ? getNumericValue(rankingRow['品質']) : 0,
+        '生産性': rankingRow ? getNumericValue(rankingRow['生産性']) : 0,
+        '収益力': rankingRow ? getNumericValue(rankingRow['収益力']) : 0,
+        '上長加点': rankingRow ? getNumericValue(rankingRow['上長加点']) : getNumericValue(masterEmp.jocho_katen),
+        '合計': rankingRow ? getNumericValue(rankingRow['合計']) : 0,
         '不備': !isTarget, // isTarget = false = 対象外
         '不備理由': deficiencyReason,
       };

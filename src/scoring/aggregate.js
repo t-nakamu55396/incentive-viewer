@@ -194,9 +194,34 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       }
     }
 
-    // ステップ2: finalIsTarget === false（対象外工番）の場合は、計算スキップ
+    // ステップ2: finalIsTarget === false（対象外工番）の場合は、計算スキップ＋表示用 details に追加
     if (!finalIsTarget) {
-      // 対象外工番：ポイント計算なし、details にも追加しない
+      // 【v4.1.0 修復】対象FLG=0 の工番も details に追加（表示用）
+      // ポイント計算は実施しない（現在の仕様を維持）
+      let projectName = String(rec[COL.project]).trim();
+      const worksForEmp = allWorks.get(emp.社員番号);
+      if (worksForEmp) {
+        const workRecord = worksForEmp.find(w => String(w.工番).trim() === workNo);
+        if (workRecord) {
+          projectName = workRecord.工番名;
+        }
+      }
+
+      emp.details.push({
+        案件名: projectName,
+        工番: workNo,
+        対工期: null,
+        品質pt: null,
+        品質範囲: '—',
+        算出対象時間: parseNumber(rec[COL.calcHours]) || null,
+        総労働時間: parseNumber(rec[COL.totalHours]) || null,
+        収益対応時間: parseNumber(rec[COL.revenueHours]) || null,
+        生産性: null,
+        収益金額: null,
+        規模範囲: '—',
+        収益力pt: null,
+        対象FLG: 0,  // 【v4.1.0】対象FLG=0 を明示
+      });
       continue;
     }
 
@@ -257,6 +282,7 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       収益金額: Number.isFinite(amount) ? amount : null,
       規模範囲: sTier.label,
       収益力pt: sTier.pt,
+      対象FLG: 1,  // 【v4.1.0】対象FLG=1 を明示
     });
   }
 
@@ -287,15 +313,22 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     const 品質範囲 = qualityTier(平均対工期 == null ? NaN : 平均対工期, masters.quality).label;
 
     // 【修復v3.4.0】対象外案件の構築ロジック修復（社員ごとに理由を管理）
-    // 対象外案件 = 以下のいずれかの条件に当てはまる工番：
-    // 1. 抽出データ(ALL).csv に載るが、抽出データ.csv で対象FLG=0（CSV由来対象外）
-    // 2. user_overrides.json で isTarget=false に設定（手修正対象外）
-    // 【修復】outOfScopeReasons は社員番号をキーとしたネストMap（社員ごとに異なる理由を管理）
+    // 【v4.1.0 修復】対象外案件の条件を ALL由来のみに限定
+    // 対象外案件 = 抽出データ(ALL).csv に載るが、抽出データ.csv に登録されていない工番のみ
+    // → CSV登録工番（対象FLG=1,0 問わず）は初期表示、ALL由来のみをチェック ON で表示
     const eligibleNos = new Set(emp.details.map((d) => String(d.工番).trim()));
 
-    // Step 1: allWorks（抽出データ(ALL).csv）から、集計対象外の工番を取得
+    // 【新規】CSV登録工番（対象FLG問わず）を取得
+    const csvRegisteredNos = new Set();
+    for (const rec of records) {
+      if (String(rec[COL.empId]).trim() === emp.社員番号) {
+        csvRegisteredNos.add(String(rec[COL.workNo]).trim());
+      }
+    }
+
+    // Step 1: allWorks（抽出データ(ALL).csv）から、ALL由来のみの工番を取得
     let 対象外案件 = (allWorks.get(emp.社員番号) || []).filter(
-      (w) => !eligibleNos.has(String(w.工番).trim())
+      (w) => !csvRegisteredNos.has(String(w.工番).trim())  // CSV未登録 = ALL由来のみ
     ).map((w) => {
       // outOfScopeReasons から社員ごと、工番ごとの理由を取得
       let 対象外理由 = '';
