@@ -144,12 +144,26 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
 
     // 社員枠を初回出現時に作成（対象FLG=0 のみの社員も行として残すため、
     // 対象判定の前に枠を確保する）。基本情報はその社員の最初の行から採用。
+    // 【改修】マスタ優先・フォールバック対応: employeeMaster から社員属性を参照
     if (!byEmployee.has(empId)) {
+      // 社員属性情報の初期値（CSV から取得）
+      let deptCd = String(rec[COL.dept]).trim();
+      let empName = String(rec[COL.empName]).trim();
+      let skillPosition = String(rec[COL.position]).trim();
+
+      // employeeMaster から優先的に取得（存在すれば上書き）
+      if (employeeMaster?.employees?.[empId]) {
+        const masterEmp = employeeMaster.employees[empId];
+        if (masterEmp.dept_cd) deptCd = masterEmp.dept_cd;
+        if (masterEmp.emp_name) empName = masterEmp.emp_name;
+        if (masterEmp.skill_position) skillPosition = masterEmp.skill_position;
+      }
+
       byEmployee.set(empId, {
-        部署CD: String(rec[COL.dept]).trim(),
+        部署CD: deptCd,
         社員番号: empId,
-        社員名: String(rec[COL.empName]).trim(),
-        スキルポジション: String(rec[COL.position]).trim(),
+        社員名: empName,
+        スキルポジション: skillPosition,
         _qualityPts: [],
         _productivityVals: [],
         _progressVals: [],
@@ -219,8 +233,19 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     const totalHours = parseNumber(rec[COL.totalHours]);
     const revenueHours = parseNumber(rec[COL.revenueHours]);
     const sTier = scaleTier(amount, masters.scale);  // ツールチップ用に1案件ごとのPtも計算
+
+    // 【改修】工番名の参照：allWorks から検索、なければ CSV の工番名
+    let projectName = String(rec[COL.project]).trim();
+    const worksForEmp = allWorks.get(emp.社員番号);
+    if (worksForEmp) {
+      const workRecord = worksForEmp.find(w => String(w.工番).trim() === workNo);
+      if (workRecord) {
+        projectName = workRecord.工番名;
+      }
+    }
+
     emp.details.push({
-      案件名: String(rec[COL.project]).trim(),
+      案件名: projectName,
       工番: workNo,
       対工期: Number.isFinite(progress) ? progress : null,
       品質pt: qTier.pt,

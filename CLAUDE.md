@@ -1452,6 +1452,47 @@ data/
     - CSV フォールバックなし（ファイル不足は致命的エラー）
     - v3.2.x 以前からのアップグレード時は JSON ファイル確認必須
 
+### v3.4.0
+- **【先行改修】抽出データ.csv スリム化に向けた参照ロジック強化・マスタ優先フォールバック対応**
+  - **背景と目的:**
+    - 抽出データ.csv から将来的に「社員名」「部署コード」「スキルポジション」「工番名」等の列が削除される可能性を想定
+    - マスタデータ（employee_master.json、allWorks(ALL).csv）から優先的に参照するロジックに改修
+    - 既存フォーマットのままでも、将来のスリム化後でも両方動作する堅牢な実装へ進化
+  - **実装内容:**
+    1. **社員属性情報の参照優先順位変更** (`src/scoring/aggregate.js` line 145-174)
+       - **部署CD**: employeeMaster に存在すれば `masterEmp.dept_cd` を最優先 → 無ければ CSV の `部署コード`
+       - **社員名**: employeeMaster に存在すれば `masterEmp.emp_name` を最優先 → 無ければ CSV の `社員名`
+       - **スキルポジション**: employeeMaster に存在すれば `masterEmp.skill_position` を最優先 → 無ければ CSV の `スキルポジション`
+    2. **工番名の参照優先順位変更** (`src/scoring/aggregate.js` line 221-235)
+       - 工番コード (COL.workNo) をキーに `allWorks` (抽出データ(ALL).csv) から案件名を検索 → 最優先で採用
+       - 見つからない場合のみ CSV の `工番名` (COL.project) を採用
+    3. **既存互換性の完全維持**
+       - employeeMaster / allWorks が null / undefined / 空の場合は CSV からデータを取得（従来どおり）
+       - 既存の抽出データ.csv フォーマットでも正常に動作
+  - **実装ファイル:**
+    - `src/scoring/aggregate.js`: buildRanking() 関数を改修
+      - 社員属性情報セット時に employeeMaster から優先的に取得
+      - details 追加時に allWorks から工番名を優先的に検索
+  - **テスト結果:**
+    - ✅ **マスタ参照テスト**: employeeMaster が存在する場合、マスタ値が優先される（PASS）
+      - 社員名: マスタ優先 ✓
+      - 部署CD: マスタ優先 ✓
+      - スキルポジション: マスタ優先 ✓
+      - 工番名: allWorks 優先 ✓
+    - ✅ **フォールバックテスト**: employeeMaster / allWorks が無い場合、CSV 値が取得される（PASS）
+      - 社員名: CSV から取得 ✓
+      - 部署CD: CSV から取得 ✓
+      - スキルポジション: CSV から取得 ✓
+      - 工番名: CSV から取得 ✓
+  - **メリット:**
+    - ✓ 抽出データ.csv の将来的なスリム化に完全対応
+    - ✓ employee_master.json、allWorks が真実のソースとして機能
+    - ✓ マスタデータが常に優先される（データ一元化）
+    - ✓ 既存 CSV フォーマットとの互換性 100% 維持
+    - ✓ 柔軟な運用：参照元をマスタ→CSV で段階的に移行可能
+  - **動作確認:**
+    - 既存の抽出データ.csv で `npm start` 再起動後、ランキング一覧およびツールチップに「部署CD」「社員名」「スキルポジション」「工番名」が従来通り正しく表示されることを確認
+
 ---
 
 ## 実装済み機能一覧（運用サポート）
