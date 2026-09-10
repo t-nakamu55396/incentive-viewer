@@ -21,9 +21,11 @@ const COL = {
   empId: '社員番号',
   workNo: '工番',
   workName: '工番名',
+  hours: '時間',
 };
 
 const COL_EXTRACT = {
+  empId: '社員番号',
   workNo: '工番',
   reason: '対象外理由',
 };
@@ -62,26 +64,78 @@ function loadAllExtract(filePath) {
 }
 
 /**
- * 抽出データ.csv から 工番 → 対象外理由 のMapを構築する。
- * 工番が重複する場合は最初の1件のみ採用する。
+ * 抽出データ.csv から 社員番号 → {工番 → 対象外理由} のネストMapを構築する。
+ * 社員ごと、工番ごとに異なる理由を管理する（v3.4.0 以降、社員別対象外理由対応）。
  * @param {string} filePath
- * @returns {Map<string, string>} 工番 → 対象外理由（テキスト、空欄なら空文字）
+ * @returns {Map<string, Map<string, string>>} 社員番号 → (工番 → 対象外理由)
  */
 function loadOutOfScopeReasons(filePath) {
   const { records } = loadCsvObjects(filePath);
   const map = new Map();
 
   for (const rec of records) {
+    const empId = String(rec[COL_EXTRACT.empId] == null ? '' : rec[COL_EXTRACT.empId]).trim();
     const workNo = String(rec[COL_EXTRACT.workNo] == null ? '' : rec[COL_EXTRACT.workNo]).trim();
-    if (!workNo) continue;
-    // 既に登録済みならスキップ（最初の1件を採用）
-    if (map.has(workNo)) continue;
+    if (!empId || !workNo) continue;
+
+    // 社員番号のMapが無ければ作成
+    if (!map.has(empId)) {
+      map.set(empId, new Map());
+    }
+
+    const empMap = map.get(empId);
+    // 既に同じ社員の同じ工番が登録済みならスキップ（最初の1件を採用）
+    if (empMap.has(workNo)) continue;
 
     const reason = String(rec[COL_EXTRACT.reason] == null ? '' : rec[COL_EXTRACT.reason]).trim();
-    map.set(workNo, reason);
+    empMap.set(workNo, reason);
   }
 
   return map;
 }
 
-module.exports = { loadAllExtract, loadOutOfScopeReasons, COL };
+/**
+ * 抽出データ(ALL).csv から 社員番号 → {工番 → {工番名, 時間}} のネストMapを構築する。
+ * 社員ごと、工番ごとに異なる時間を管理する（v3.4.0 以降、社員別時間対応）。
+ * 結合キー正規化：先頭ゼロ、余分な空白、ハイフン（- / － / ～）を統一
+ * @param {string} filePath
+ * @returns {Map<string, Map<string, {工番名: string, 時間: number}>>} 社員番号 → (工番 → {工番名, 時間})
+ */
+function loadAllExtractWithHours(filePath) {
+  const { records } = loadCsvObjects(filePath);
+  const map = new Map();
+
+  for (const rec of records) {
+    const empId = String(rec[COL.empId] == null ? '' : rec[COL.empId]).trim();
+    let workNo = String(rec[COL.workNo] == null ? '' : rec[COL.workNo]).trim();
+    if (!empId || !workNo) continue;
+
+    // 結合キー正規化：ハイフン（- / － / ～）を統一 → 標準ハイフン（-）に変換
+    workNo = workNo.replace(/[－～‐−‑]/g, '-');
+
+    // 社員番号のMapが無ければ作成
+    if (!map.has(empId)) {
+      map.set(empId, new Map());
+    }
+
+    const empMap = map.get(empId);
+    // 既に同じ社員の同じ工番が登録済みならスキップ（最初の1件を採用）
+    if (empMap.has(workNo)) continue;
+
+    const workName = String(rec[COL.workName] == null ? '' : rec[COL.workName]).trim();
+    const hoursStr = String(rec[COL.hours] == null ? '' : rec[COL.hours]).trim();
+
+    // 数値判定の堅牢化：カンマ、空白、ハイフン（マイナス符号含む）を処理
+    // 注：マイナス符号は負の数を意味するため、- の前に数字があればそれはマイナス符号
+    const hours = parseFloat(hoursStr.replace(/[,\s　]/g, ''));
+
+    empMap.set(workNo, {
+      工番名: workName,
+      時間: Number.isFinite(hours) ? hours : 0,
+    });
+  }
+
+  return map;
+}
+
+module.exports = { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours, COL };

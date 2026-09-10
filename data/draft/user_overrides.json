@@ -27,59 +27,5 @@
         "updatedAt": "2026-09-03T07:21:04.173Z"
       }
     }
-  },
-  "00055396": {
-    "projects": {
-      "429646-01": {
-        "isTarget": true,
-        "reason": "",
-        "updatedAt": "2026-09-04T06:40:28.470Z"
-      },
-      "429980-00": {
-        "isTarget": true,
-        "reason": "",
-        "updatedAt": "2026-09-04T06:40:28.470Z"
-      },
-      "450292-00": {
-        "isTarget": true,
-        "reason": "",
-        "updatedAt": "2026-09-04T06:40:28.470Z"
-      },
-      "009999-04": {
-        "isTarget": false,
-        "reason": "—",
-        "updatedAt": "2026-09-04T06:40:28.470Z"
-      },
-      "226206-01": {
-        "isTarget": false,
-        "reason": "—",
-        "updatedAt": "2026-09-04T06:40:28.470Z"
-      },
-      "287713-10": {
-        "isTarget": false,
-        "reason": "—",
-        "updatedAt": "2026-09-04T06:40:28.470Z"
-      },
-      "326299-02": {
-        "isTarget": false,
-        "reason": "—",
-        "updatedAt": "2026-09-04T06:40:28.470Z"
-      },
-      "326507-00": {
-        "isTarget": false,
-        "reason": "—",
-        "updatedAt": "2026-09-04T06:40:28.470Z"
-      },
-      "428887-00": {
-        "isTarget": false,
-        "reason": "20時間未満のため",
-        "updatedAt": "2026-09-04T06:40:28.469Z"
-      },
-      "429842-00": {
-        "isTarget": false,
-        "reason": "20時間未満のため",
-        "updatedAt": "2026-09-04T06:40:28.470Z"
-      }
-    }
   }
 }

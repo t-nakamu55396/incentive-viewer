@@ -5,7 +5,7 @@ const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
 const { loadMastersAuto, validateMastersJson } = require('./data/masters');
 const { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations, loadTargetFlags } = require('./data/shuukei');
-const { loadAllExtract, loadOutOfScopeReasons } = require('./data/extractAll');
+const { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours } = require('./data/extractAll');
 const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
 const { getDisplayConfig } = require('./config');
@@ -349,9 +349,12 @@ function reload(mode = 'draft') {
   }
   // 抽出データ(ALL).csv は無くても動作させる（対象外案件の表示が無効になるだけ）。
   let allWorks = new Map();
+  // v3.4.0: 抽出データ.csv のデフォルト値設定用に、工番→時間情報も読み込む
+  let allWorksWithHours = new Map();
   if (fs.existsSync(extractAllCsvPath)) {
     try {
       allWorks = loadAllExtract(extractAllCsvPath);
+      allWorksWithHours = loadAllExtractWithHours(extractAllCsvPath);
     } catch (e) {
       console.warn(`${mode} の抽出データ(ALL).csv の読み込みに失敗（対象外案件なしで継続）:`, e.message);
     }
@@ -427,6 +430,89 @@ function reload(mode = 'draft') {
     } catch (err) {
       console.warn('user_overrides.json の読み込みに失敗:', err);
     }
+  }
+
+  // v3.4.0: 抽出データ.csv の対象FLGをデフォルト値で設定（社員ごとに時間判定）
+  // 要件: 抽出データ.csv と抽出データ(ALL).csv の両方に存在するレコードが対象
+  // 「時間」が20以下の場合は、対象FLG=0に変更。
+  // 「時間」が20未満の場合は、対象外理由に「20時間未満のため」を設定
+  // 【修復】社員ごとに異なる時間を考慮（同じ工番でも社員により異なる理由を設定）
+  if (allWorksWithHours.size > 0) {
+    const COL_DATA_CSV = {
+      empId: '社員番号',
+      workNo: '工番',
+      targetFlg: '対象FLG',
+      reason: '対象外理由',
+    };
+
+    console.log(`[${mode}] v3.4.0: 抽出データ(ALL).csv から読み込んだ社員数: ${allWorksWithHours.size}`);
+
+    let debugModifiedRecords = [];
+    for (const rec of records) {
+      const empId = String(rec[COL_DATA_CSV.empId] || '').trim();
+      let workNo = String(rec[COL_DATA_CSV.workNo] || '').trim();
+      if (!empId || !workNo) continue;
+
+      // 結合キー正規化：ハイフン（- / － / ～）を統一 → 標準ハイフン（-）に変換
+      workNo = workNo.replace(/[－～‐−‑]/g, '-');
+
+      // allWorksWithHours から社員の工番情報を検索
+      if (!allWorksWithHours.has(empId)) continue;
+      const empWorksMap = allWorksWithHours.get(empId);
+      if (!empWorksMap.has(workNo)) continue;
+
+      const allInfo = empWorksMap.get(workNo);
+      const hours = Number.isFinite(allInfo.時間) ? allInfo.時間 : 0;
+
+      // 時間が20以下の場合、対象FLGを0に設定
+      if (hours <= 20) {
+        const beforeFlg = String(rec[COL_DATA_CSV.targetFlg] || '').trim();
+        rec[COL_DATA_CSV.targetFlg] = '0';
+
+        // ログ用の詳細情報を記録
+        const modRecord = {
+          empId,
+          workNo,
+          hours,
+          before: beforeFlg || '未設定',
+          after: '0',
+          reasonSet: false,
+        };
+
+        // 時間が20未満の場合、対象外理由を設定
+        if (hours < 20) {
+          rec[COL_DATA_CSV.reason] = '20時間未満のため';
+          modRecord.reasonSet = true;
+          // outOfScopeReasons にも反映（ツールチップの対象外案件表示用）
+          // 社員ごとに管理するため、社員番号のMapから取得または作成
+          if (!outOfScopeReasons.has(empId)) {
+            outOfScopeReasons.set(empId, new Map());
+          }
+          outOfScopeReasons.get(empId).set(workNo, '20時間未満のため');
+        }
+
+        debugModifiedRecords.push(modRecord);
+
+        // 【AUTO-FILTER ログ】デバッグ用：修正内容を詳細ログ出力
+        console.log(`[AUTO-FILTER] 社員: ${empId}, 工番: ${workNo}, 時間: ${hours}h ➔ 対象外 (${modRecord.reasonSet ? '20時間未満のため' : '20時間以下'})`);
+      }
+    }
+
+    console.log(`[${mode}] 抽出データ.csv のデフォルト値設定を適用しました（時間 <= 20）: ${debugModifiedRecords.length}件修正`);
+
+    // 修正内容の詳細ログ出力（デバッグ支援）
+    if (debugModifiedRecords.length > 0) {
+      const first5 = debugModifiedRecords.slice(0, 5);
+      console.log(`[${mode}] 修正内容（先頭5件）:`);
+      first5.forEach(mod => {
+        console.log(`  - 社員: ${mod.empId}, 工番: ${mod.workNo}, 時間: ${mod.hours}h, 対象FLG: ${mod.before} → ${mod.after}, 理由設定: ${mod.reasonSet ? '有' : '無'}`);
+      });
+      if (debugModifiedRecords.length > 5) {
+        console.log(`  - 他 ${debugModifiedRecords.length - 5} 件...`);
+      }
+    }
+  } else {
+    console.log(`[${mode}] v3.4.0: allWorksWithHours が空です（抽出データ(ALL).csv の読み込み失敗？）`);
   }
 
   let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, winnerComments, projectOverrides);
