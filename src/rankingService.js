@@ -537,6 +537,7 @@ function reload(mode = 'draft') {
 
   // v2.19.1: allEmployees を employee_master.json をベースに構築
   // employee_master.json に存在しない社員は検索結果から完全に除外
+  let debugKatenCount = 0; // デバッグ用カウンタ
   const allEmployees = Array.from(employeeMasterMap.entries())
     .map(([empNo, masterEmp]) => {
       const rankingRow = rankingByEmpId.get(empNo);
@@ -576,25 +577,36 @@ function reload(mode = 'draft') {
         deptName = masters.departments?.get(masterEmp.dept_cd) || '';
       }
 
-      // 【抜本修復】上長加点：優先度 = overrides > ranking > employee_master
+      // 【修復】上長加点：優先度 = overrides > ranking > employee_master
       // overrides（unified_store）が最優先、管理画面編集が最終決定権を持つ
       const hasKatenOverride = empOverride.hasOwnProperty('johoKaten') || empOverride.hasOwnProperty('jochoKaten');
+      const jochoKatenFromOverride = empOverride.johoKaten ?? empOverride.jochoKaten;
       const jochoKaten = hasKatenOverride
-        ? Number(empOverride.johoKaten ?? empOverride.jochoKaten ?? 0)
+        ? Number(jochoKatenFromOverride ?? 0)
         : Number(rankingRow ? (rankingRow['上長加点'] || 0) : (masterEmp.jocho_katen || 0));
 
-      // 【抜本修復】対象外理由：優先度 = overrides > employee_master
+      // 【修復】対象外理由：優先度 = overrides > employee_master
       // !isTarget（対象外）の場合のみ、理由を取得
       // overrides.outOfScopeReason が管理画面編集済みの理由であり、最優先
       const deficiencyReason = !isTarget
         ? (empOverride.outOfScopeReason || masterEmp.out_of_scope_reason || '')
         : '';
 
-      // ポイント値計算
+      // 【修復】ポイント値計算（NaNガード付き）
       const kinsitsu = rankingRow ? getNumericValue(rankingRow['品質']) : 0;
       const seisansei = rankingRow ? getNumericValue(rankingRow['生産性']) : 0;
       const shuekiryoku = rankingRow ? getNumericValue(rankingRow['収益力']) : 0;
-      const goukei = Number(kinsitsu) + Number(seisansei) + Number(shuekiryoku) + Number(jochoKaten);
+
+      // 【修復】評価合計（合計）のリアルタイム再計算ロジック
+      // 品質 ＋ 生産性 ＋ 収益力 ＋ 上長加点（手修正値）を正確に計算
+      // jochoKaten が overrides（手修正値）の場合、ここで反映される
+      const rawTotal = Number(kinsitsu) + Number(seisansei) + Number(shuekiryoku) + Number(jochoKaten);
+      const recalculatedTotal = Number(rawTotal.toFixed(2));
+
+      // デバッグ: 上長加点が手修正されている場合をログ出力
+      if (hasKatenOverride && jochoKaten !== 0) {
+        debugKatenCount++;
+      }
 
       const result = {
         '社員番号': empNo,
@@ -605,9 +617,9 @@ function reload(mode = 'draft') {
         '品質': kinsitsu,
         '生産性': seisansei,
         '収益力': shuekiryoku,
-        '上長加点': jochoKaten,
-        '合計': goukei,
-        '評価合計': goukei,
+        '上長加点': jochoKaten,             // 手修正された加点（例: 10）
+        '合計': recalculatedTotal,         // 再計算された合計（例: 142.87）
+        '評価合計': recalculatedTotal,     // 画面表示用の評価合計（例: 142.87）
         '対象区分': isTarget ? '対象' : '対象外',
         '不備': !isTarget,
         '不備理由': deficiencyReason,
@@ -622,8 +634,10 @@ function reload(mode = 'draft') {
       return result;
     });
 
-  // 【修復完了】allEmployees 構築時に overrides を適用済み
-  // 追加のログ出力は不要
+  // 【修復】allEmployees 構築時に overrides を適用済み
+  if (debugKatenCount > 0) {
+    console.log(`[${mode}] 【修復】手修正された上長加点: ${debugKatenCount} 件（allEmployees に正しく反映されました）`);
+  }
 
   const newCache = {
     ranking,
