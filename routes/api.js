@@ -1483,7 +1483,7 @@ router.get('/admin/works-list', async (req, res) => {
 
     results = results.map(w => ({
       ...w,
-      社内投資: w.工番収支区分 === '25' ? 0 : (w.工番割合 * 3600),
+      社内投資: w.工番収支区分 === '25' ? (w.工番割合 * 3600) : 0,
       社員数: empCountMap.get(w.工番)?.size || 0,
     }));
 
