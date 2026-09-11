@@ -1437,8 +1437,8 @@ router.get('/admin/works-list', async (req, res) => {
     const hasNoPeriodMap = new Map();
     extractData.forEach(row => {
       const no = String(row.工番 || '').trim();
-      const対工期 = String(row.対工期 || '').trim();
-      const対象FLG = String(row.対象FLG || '').trim();
+      const 対工期 = String(row.対工期 || '').trim();
+      const 対象FLG = String(row.対象FLG || '').trim();
       if (no && 対象FLG === '1' && !対工期) {
         if (!hasNoPeriodMap.has(no)) {
           hasNoPeriodMap.set(no, true);
