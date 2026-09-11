@@ -186,8 +186,6 @@ function recalculateDraft() {
 
     // 再読み込み（employee_master.json の再生成を含む）
     reload('draft');
-
-    console.log('[Phase 2] 下書きランキングを再集計しました（employee_master.json も再生成）');
   } catch (err) {
     console.error('下書きランキングの再集計に失敗:', err);
     throw err;
@@ -374,22 +372,39 @@ function reload(mode = 'draft') {
     console.log(`${mode} モード: employee_master.json から対象者を追加しました。集計対象: ${targetCount} 人`);
   }
 
-  // Step 2: user_overrides.json から工番別ステータスを読み込む
-  // 工番ごとの isTarget フラグを参照して、集計時に対象外工番を除外
-  let projectOverrides = null;
-  const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
-  if (mode === 'draft' && fs.existsSync(overridesPath)) {
+  // Step 2: 【抜本修復】unified_store.json から overrides を読み込む（一本化）
+  // unified_store は唯一の真実のソース（Single Source of Truth）
+  // employee_master.json や user_overrides.json への個別依存を完全廃止
+  let projectOverrides = new Map();
+  let employeeOverrides = {};
+
+  // 【抜本修復】unified_store.json から overrides を同期的に読み込む（優先）
+  const { loadUnifiedStoreSync } = require('./data/unifiedStoreLoader');
+  if (mode === 'draft') {
     try {
-      const overridesData = JSON.parse(fs.readFileSync(overridesPath, 'utf-8'));
-      projectOverrides = new Map();
-      for (const [empNo, empData] of Object.entries(overridesData)) {
-        projectOverrides.set(empNo, empData);
-      }
-      if (projectOverrides.size > 0) {
-        console.log(`user_overrides.json から ${projectOverrides.size} 件の社員の工番ステータスを読み込みました`);
+      const unifiedStore = loadUnifiedStoreSync('draft');
+      if (unifiedStore && unifiedStore.overrides) {
+        // overrides.employees を読み込み（社員対象/上長加点/対象外理由）
+        if (unifiedStore.overrides.employees) {
+          employeeOverrides = unifiedStore.overrides.employees;
+          console.log(`[${mode}] 【抜本修復】unified_store.json から ${Object.keys(employeeOverrides).length} 件の社員 overrides を読み込みました`);
+        }
+
+        // overrides.projects を読み込み（工番別対象/理由）
+        if (unifiedStore.overrides.projects) {
+          for (const [workNo, empDict] of Object.entries(unifiedStore.overrides.projects)) {
+            projectOverrides.set(workNo, empDict);
+          }
+          if (projectOverrides.size > 0) {
+            console.log(`[${mode}] 【抜本修復】unified_store.json から ${projectOverrides.size} 件の工番 overrides を読み込みました`);
+          }
+        }
       }
     } catch (err) {
-      console.warn('user_overrides.json の読み込みに失敗:', err);
+      console.error(`[${mode}] 【抜本修復】unified_store.json の読み込みに失敗しました: ${err.message}`);
+      console.error('    unified_store.json が存在しないか、形式が不正です。');
+      console.error('    >> 対応: node scripts/v5-migration/initializeUnifiedStore.js draft を実行してください');
+      // エラーで継続（overrides 無しで動作）
     }
   }
 
@@ -527,8 +542,25 @@ function reload(mode = 'draft') {
       const rankingRow = rankingByEmpId.get(empNo);
       const extractRecord = extractDataMap.get(empNo);
 
-      // isTarget の判定: employee_master.json の target_type で判定
-      const isTarget = masterEmp.target_type === '対象';
+      // 【緊急修復】ポイント値のNaN処理ガード付きセット
+      const getNumericValue = (val) => {
+        if (val === null || val === undefined) return 0;
+        const num = Number(val);
+        return Number.isNaN(num) ? 0 : num;
+      };
+
+      // 【抜本修復】社員番号キーの正規化（ゼロ埋め8桁対応）
+      // unified_store.json では "00055396"（8桁）で保存されているため、正規化が必須
+      const normEmpNo = String(empNo).padStart(8, '0');
+      const empOverride = employeeOverrides[normEmpNo] || employeeOverrides[empNo] || {};
+
+      // 【抜本修復】対象フラグ判定：優先度 = overrides > employee_master
+      // overrides は unified_store.json の overrides.employees から直接読み込み（管理画面編集済み）
+      // employee_master は旧形式（レガシー）、最終的に廃止予定
+      const hasTargetOverride = empOverride.hasOwnProperty('isTarget');
+      const isTarget = hasTargetOverride
+        ? Boolean(empOverride.isTarget)
+        : (masterEmp.target_type === '対象');
 
       // 部署情報取得（優先順位: ranking > employee_master）
       let deptCd = '';
@@ -544,16 +576,25 @@ function reload(mode = 'draft') {
         deptName = masters.departments?.get(masterEmp.dept_cd) || '';
       }
 
-      // 対象外理由取得：employee_master から取得
-      const deficiencyReason = !isTarget ? masterEmp.out_of_scope_reason || '' : '';
+      // 【抜本修復】上長加点：優先度 = overrides > ranking > employee_master
+      // overrides（unified_store）が最優先、管理画面編集が最終決定権を持つ
+      const hasKatenOverride = empOverride.hasOwnProperty('johoKaten') || empOverride.hasOwnProperty('jochoKaten');
+      const jochoKaten = hasKatenOverride
+        ? Number(empOverride.johoKaten ?? empOverride.jochoKaten ?? 0)
+        : Number(rankingRow ? (rankingRow['上長加点'] || 0) : (masterEmp.jocho_katen || 0));
 
-      // Step 2: rankingRow から details と 対象外案件 を取得
-      // 【v4.0.0追加】ポイント値のNaN処理ガード付きセット
-      const getNumericValue = (val) => {
-        if (val === null || val === undefined) return 0;
-        const num = Number(val);
-        return Number.isNaN(num) ? 0 : num;
-      };
+      // 【抜本修復】対象外理由：優先度 = overrides > employee_master
+      // !isTarget（対象外）の場合のみ、理由を取得
+      // overrides.outOfScopeReason が管理画面編集済みの理由であり、最優先
+      const deficiencyReason = !isTarget
+        ? (empOverride.outOfScopeReason || masterEmp.out_of_scope_reason || '')
+        : '';
+
+      // ポイント値計算
+      const kinsitsu = rankingRow ? getNumericValue(rankingRow['品質']) : 0;
+      const seisansei = rankingRow ? getNumericValue(rankingRow['生産性']) : 0;
+      const shuekiryoku = rankingRow ? getNumericValue(rankingRow['収益力']) : 0;
+      const goukei = Number(kinsitsu) + Number(seisansei) + Number(shuekiryoku) + Number(jochoKaten);
 
       const result = {
         '社員番号': empNo,
@@ -561,12 +602,14 @@ function reload(mode = 'draft') {
         '部署CD': deptCd,
         '部署名': deptName,
         'スキルポジション': rankingRow ? rankingRow['スキルポジション'] : (masterEmp.skill_position || ''),
-        '品質': rankingRow ? getNumericValue(rankingRow['品質']) : 0,
-        '生産性': rankingRow ? getNumericValue(rankingRow['生産性']) : 0,
-        '収益力': rankingRow ? getNumericValue(rankingRow['収益力']) : 0,
-        '上長加点': rankingRow ? getNumericValue(rankingRow['上長加点']) : getNumericValue(masterEmp.jocho_katen),
-        '合計': rankingRow ? getNumericValue(rankingRow['合計']) : 0,
-        '不備': !isTarget, // isTarget = false = 対象外
+        '品質': kinsitsu,
+        '生産性': seisansei,
+        '収益力': shuekiryoku,
+        '上長加点': jochoKaten,
+        '合計': goukei,
+        '評価合計': goukei,
+        '対象区分': isTarget ? '対象' : '対象外',
+        '不備': !isTarget,
         '不備理由': deficiencyReason,
       };
 
@@ -578,6 +621,9 @@ function reload(mode = 'draft') {
 
       return result;
     });
+
+  // 【修復完了】allEmployees 構築時に overrides を適用済み
+  // 追加のログ出力は不要
 
   const newCache = {
     ranking,
@@ -599,6 +645,39 @@ function reload(mode = 'draft') {
     cachePublic = newCache;
   } else {
     cacheDraft = newCache;
+  }
+
+  // 【緊急修復】unified_store.json の rankings.byEmpNo を非同期で更新（バックグラウンド）
+  if (mode === 'draft') {
+    // 非同期処理：バックグラウンドで実行
+    (async () => {
+      try {
+        const { loadUnifiedStore, saveUnifiedStore } = require('./data/unifiedStoreLoader');
+        const unifiedStore = await loadUnifiedStore('draft');
+
+        // allEmployees を rankings.byEmpNo 形式に変換
+        unifiedStore.rankings = {
+          byEmpNo: {}
+        };
+
+        for (const emp of allEmployees) {
+          const empNo = emp['社員番号'];
+          unifiedStore.rankings.byEmpNo[empNo] = emp;
+        }
+
+        // masters.employees にも employee_master のデータをセット（非空化）
+        if (employeeMaster && employeeMaster.employees) {
+          unifiedStore.masters.employees = employeeMaster.employees;
+        }
+
+        unifiedStore.lastModifiedAt = new Date().toISOString();
+
+        // 保存
+        await saveUnifiedStore('draft', unifiedStore);
+      } catch (err) {
+        console.warn(`unified_store.json の更新に失敗（スキップ）: ${err.message}`);
+      }
+    })();
   }
 
   // 【v2.17.0】集計.csv を自動生成するステップ

@@ -1,7 +1,7 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-09-11T05:40:35.210Z",
-  "lastModifiedAt": "2026-09-11T05:40:35.211Z",
+  "generatedAt": "2026-09-11T05:40:30.082Z",
+  "lastModifiedAt": "2026-09-11T05:58:50.251Z",
   "masters": {
     "employees": {},
     "targetFlags": {},
@@ -14,15 +14,30 @@
     "byEmpNo": {}
   },
   "overrides": {
-    "employees": {},
-    "projects": {}
+    "employees": {
+      "00055396": {
+        "isTarget": false,
+        "outOfScopeReason": "テスト対象外",
+        "johoKaten": 5,
+        "updatedAt": "2026-09-11T05:58:50.243Z"
+      }
+    },
+    "projects": {
+      "W001": {
+        "00055396": {
+          "isTarget": true,
+          "reason": "",
+          "updatedAt": "2026-09-11T05:58:50.251Z"
+        }
+      }
+    }
   },
   "metadata": {
     "source": "initializeUnifiedStore()",
-    "mode": "public",
+    "mode": "draft",
     "csvInputs": {
-      "extractData": "2026-09-11T05:40:35.211Z",
-      "extractAll": "2026-09-11T05:40:35.211Z"
+      "extractData": "2026-09-11T05:40:30.083Z",
+      "extractAll": "2026-09-11T05:40:30.083Z"
     },
     "statistics": {
       "totalEmployees": 0,
@@ -31,6 +46,8 @@
       "targetWorks": 0,
       "outOfScopeWorks": 0,
       "processTimeMs": 0
-    }
+    },
+    "publishedAt": "2026-09-11T05:58:50.257Z",
+    "publishedFrom": "draft"
   }
 }

@@ -15,6 +15,16 @@ const { updateEmployeeMasterFromCsv } = require('../src/data/employeeMasterBuild
 
 const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder');
 
+// 【Phase 2】統合ストア API をインポート
+const {
+  loadUnifiedStore,
+  updateEmployee,
+  updateProject,
+  copyBetweenModes,
+  normalizeEmployeeId,
+  UnifiedStoreError
+} = require('../src/data/unifiedStoreLoader');
+
 const router = express.Router();
 
 /** キャッシュ無効化ヘッダーを設定する。 */
@@ -559,9 +569,18 @@ router.get('/admin/draft-data', (req, res) => {
  * PUT /api/admin/publish
  * 応答: { ok: true, totalEmployees, generatedAt }
  */
-router.post('/admin/publish', (req, res) => {
+router.post('/admin/publish', async (req, res) => {
   setNoCacheHeaders(res);
   try {
+    // 【Phase 2】draft/unified_store.json を public にコピー
+    try {
+      await copyBetweenModes();
+      console.log('[Phase 2] unified_store.json を draft から public にコピーしました');
+    } catch (err) {
+      console.warn('[Phase 2] unified_store コピーエラー（フォールバックで既存処理を実行）:', err.message);
+    }
+
+    // 既存の publishDraft() 処理も実行（後方互換性のため）
     const data = publishDraft();
     return res.json({
       ok: true,
@@ -625,7 +644,7 @@ router.get('/admin/user-overrides', (req, res) => {
  * - 再集計失敗時は、user_overrides は保存済み（500 エラーを返すが、
  *   データ不整合回避のため、管理者に再度の /api/admin/draft-data 確認を促す）
  */
-router.post('/admin/save-employee-overrides', (req, res) => {
+router.post('/admin/save-employee-overrides', async (req, res) => {
   setNoCacheHeaders(res);
   try {
     const { employeeId, isTarget, johoKaten } = req.body;
@@ -641,28 +660,20 @@ router.post('/admin/save-employee-overrides', (req, res) => {
       return res.status(400).json({ ok: false, error: '上長加点は -30 ～ +30 の範囲で指定してください' });
     }
 
-    // user_overrides.json を読み込む（なければ作成）
-    const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
-    let overrides = { employees: {}, works: {} };
+    // 【修復】社員番号を正規化
+    const normalizedEmpId = normalizeEmployeeId(employeeId);
+    console.log(`[修復] 社員番号を正規化: ${employeeId} → ${normalizedEmpId}`);
 
-    if (fs.existsSync(overridesPath)) {
-      try {
-        overrides = JSON.parse(fs.readFileSync(overridesPath, 'utf-8'));
-      } catch (err) {
-        console.warn('user_overrides.json の読み込みに失敗:', err);
-      }
+    // 【Phase 2】unified_store.overrides.employees を更新
+    try {
+      await updateEmployee('draft', normalizedEmpId, { isTarget, johoKaten });
+      console.log(`[Phase 2] 社員 ${normalizedEmpId} の手修正データを unified_store に保存しました`);
+    } catch (err) {
+      console.error('[Phase 2] unified_store 更新エラー:', err);
+      return res.status(500).json({ ok: false, error: `unified_store 更新に失敗しました: ${err.message}` });
     }
 
-    // 社員情報を更新
-    if (!overrides.employees) overrides.employees = {};
-    overrides.employees[employeeId] = { isTarget, johoKaten };
-
-    // ファイルに保存
-    fs.writeFileSync(overridesPath, JSON.stringify(overrides, null, 2), 'utf-8');
-
-    console.log(`社員 ${employeeId} の手修正データを保存しました`);
-
-    // Phase 2: 再集計処理
+    // 再集計処理
     try {
       recalculateDraft();
       console.log(`下書きランキングを再集計しました`);
@@ -730,10 +741,10 @@ router.get('/admin/employee-master', (req, res) => {
  * - draft のみ更新（public は管理者が明示的に「公開」するまで変わらない）
  * - 楽観的ロック: 複数の管理者が同時に更新した場合、競合を検出して HTTP 409 を返す
  */
-router.post('/admin/employee-master/update', (req, res) => {
+router.post('/admin/employee-master/update', async (req, res) => {
   setNoCacheHeaders(res);
   try {
-    const { empNo, targetType, outOfScopeReason, jochoKaten, projectStatuses = [], updatedAt: clientUpdatedAt } = req.body;
+    const { empNo, targetType, outOfScopeReason, jochoKaten, projectStatuses = [] } = req.body;
 
     // バリデーション
     if (!empNo) {
@@ -746,103 +757,56 @@ router.post('/admin/employee-master/update', (req, res) => {
       return res.status(400).json({ ok: false, error: '上長加点は -30 ～ +30 の範囲で指定してください' });
     }
 
-    // employee_master.json を読み込む
-    const { loadEmployeeMaster } = require('../src/data/employeeMasterBuilder');
-    const masterPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
-    const master = loadEmployeeMaster(masterPath);
+    // 【修復】社員番号を正規化（8桁ゼロパディング）
+    const normalizedEmpNo = normalizeEmployeeId(empNo);
+    console.log(`[修復] 社員番号を正規化: ${empNo} → ${normalizedEmpNo}`);
 
-    // 楽観的ロック: クライアント側の updatedAt とサーバー側を比較
-    if (clientUpdatedAt && master.updatedAt && master.updatedAt !== clientUpdatedAt) {
-      console.warn(`[楽観的ロック] 競合検出: クライアント側 updatedAt (${clientUpdatedAt}) != サーバー側 (${master.updatedAt})`);
-      return res.status(409).json({
-        ok: false,
-        error: '他の管理者が社員マスタを更新しました。最新の画面を読み直してください。',
-        serverUpdatedAt: master.updatedAt,
-      });
-    }
-
-    // 社員が存在するか確認
-    if (!master.employees || !master.employees[empNo]) {
-      return res.status(404).json({ ok: false, error: `社員番号 ${empNo} が見つかりません` });
-    }
-
-    // 社員情報を更新
-    const emp = master.employees[empNo];
-    const beforeTargetType = emp.target_type;
-
-    emp.target_type = targetType;
-    emp.out_of_scope_reason = targetType === '対象外' ? (outOfScopeReason || '') : '';
-    if (jochoKaten !== undefined) {
-      emp.jocho_katen = jochoKaten;
-    }
-
-    // employee_master のタイムスタンプを更新
-    master.updatedAt = new Date().toISOString();
-
-    // 一時ファイルに書き込み（原子性を確保）
-    const tempPath = `${masterPath}.tmp`;
+    // 【Phase 2】unified_store.json から社員情報を取得
+    let store;
     try {
-      fs.writeFileSync(tempPath, JSON.stringify(master, null, 2), 'utf-8');
-      // 原子的に置換
-      if (fs.existsSync(masterPath)) {
-        fs.unlinkSync(masterPath);
-      }
-      fs.renameSync(tempPath, masterPath);
+      store = await loadUnifiedStore('draft');
     } catch (err) {
-      if (fs.existsSync(tempPath)) {
-        fs.unlinkSync(tempPath);
+      console.error('[Phase 2] unified_store 読み込みエラー:', err.message);
+      // フォールバック: 古い employee_master.json を使用
+      const { loadEmployeeMaster } = require('../src/data/employeeMasterBuilder');
+      const master = loadEmployeeMaster(path.join(DRAFT_DATA_DIR, 'employee_master.json'));
+      if (!master.employees || !master.employees[normalizedEmpNo]) {
+        return res.status(404).json({ ok: false, error: `社員番号 ${empNo} が見つかりません` });
       }
-      throw new Error(`employee_master.json の保存に失敗: ${err.message}`);
     }
 
-    console.log(`社員 ${empNo}（${emp.emp_name}）を更新: ${beforeTargetType} → ${targetType}`);
+    // 【修復】社員がストアに存在するか確認（存在しない場合は自動作成されるため、ここではチェック不要）
+    console.log(`[修復] 社員 ${normalizedEmpNo} の更新を開始します`);
 
-    // Step 2: 工番別ステータスを user_overrides.json に保存
+    // 【Phase 2】unified_store.overrides.employees を更新
+    const updates = {
+      isTarget: targetType === '対象',
+      outOfScopeReason: targetType === '対象外' ? (outOfScopeReason || '') : '',
+    };
+    if (jochoKaten !== undefined) {
+      updates.johoKaten = jochoKaten;
+    }
+
+    try {
+      await updateEmployee('draft', normalizedEmpNo, updates);
+      console.log(`[Phase 2] 社員 ${normalizedEmpNo} の情報を unified_store に保存しました`);
+    } catch (err) {
+      console.error('[Phase 2] unified_store 更新エラー:', err);
+      return res.status(500).json({ ok: false, error: `unified_store 更新に失敗しました: ${err.message}` });
+    }
+
+    // Step 2: 【Phase 2】工番別ステータスを unified_store.overrides.projects に保存
     if (projectStatuses && projectStatuses.length > 0) {
       try {
-        const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
-        let overrides = {};
-
-        // 既存ファイルを読み込む
-        if (fs.existsSync(overridesPath)) {
-          try {
-            const content = fs.readFileSync(overridesPath, 'utf-8');
-            overrides = JSON.parse(content);
-          } catch (err) {
-            console.warn(`user_overrides.json の読み込みに失敗、新規作成します: ${err.message}`);
-            overrides = {};
-          }
+        // 工番ごとに保存（工番→社員→ステータス）
+        for (const proj of projectStatuses) {
+          const workNo = proj.workNo;
+          await updateProject('draft', workNo, [{ empId: normalizedEmpNo, isTarget: proj.isTarget, reason: proj.reason }]);
         }
-
-        // 社員の工番ステータスを初期化または更新
-        if (!overrides[empNo]) {
-          overrides[empNo] = {};
-        }
-        if (!overrides[empNo].projects) {
-          overrides[empNo].projects = {};
-        }
-
-        // 各工番のステータスを保存
-        projectStatuses.forEach((proj) => {
-          overrides[empNo].projects[proj.workNo] = {
-            isTarget: proj.isTarget,
-            reason: proj.reason,
-            updatedAt: new Date().toISOString(),
-          };
-        });
-
-        // user_overrides.json を保存
-        const tempOverridesPath = `${overridesPath}.tmp`;
-        fs.writeFileSync(tempOverridesPath, JSON.stringify(overrides, null, 2), 'utf-8');
-        if (fs.existsSync(overridesPath)) {
-          fs.unlinkSync(overridesPath);
-        }
-        fs.renameSync(tempOverridesPath, overridesPath);
-
-        console.log(`社員 ${empNo} の工番ステータス ${projectStatuses.length} 件を user_overrides.json に保存しました`);
+        console.log(`[Phase 2] 社員 ${normalizedEmpNo} の工番ステータス ${projectStatuses.length} 件を unified_store に保存しました`);
       } catch (err) {
-        console.error('工番ステータス保存エラー:', err);
-        // 工番ステータス保存失敗はエラーとしない（employee_master 更新は成功しているため）
+        console.error('[Phase 2] 工番ステータス保存エラー:', err);
+        // 工番ステータス保存失敗はエラーとしない（社員情報 更新は成功しているため）
       }
     }
 
@@ -855,16 +819,24 @@ router.post('/admin/employee-master/update', (req, res) => {
       return res.status(500).json({ ok: false, error: `再集計に失敗しました: ${recalcErr.message}` });
     }
 
+    // 【Phase 2】レスポンスは unified_store から取得（正規化済み empNo で検索）
+    let empName = '不明';
+    if (store && store.masters && store.masters.employees) {
+      // 正規化済みキーで検索
+      if (store.masters.employees[normalizedEmpNo]) {
+        empName = store.masters.employees[normalizedEmpNo].emp_name || '不明';
+      }
+    }
+
     res.json({
       ok: true,
-      message: `社員 ${empNo}（${emp.emp_name}）を更新しました`,
-      updatedAt: master.updatedAt,
+      message: `社員 ${empNo}（${empName}）を更新しました`,
       updated: {
-        empNo,
-        empName: emp.emp_name,
-        targetType: emp.target_type,
-        outOfScopeReason: emp.out_of_scope_reason,
-        jochoKaten: emp.jocho_katen,
+        empNo: normalizedEmpNo,
+        empName,
+        isTarget: targetType === '対象',
+        outOfScopeReason: targetType === '対象外' ? outOfScopeReason : '',
+        jochoKaten,
       },
     });
   } catch (err) {

@@ -1910,14 +1910,6 @@ async function performSearch() {
     data = await res.json(); // let data ではなく data = で割り当て
     // 検索用：全社員データを使用（対象・対象外問わず）
     allEmployeesData = data.allEmployees || data.ranking || [];
-
-    // DEBUG: 00056887 のデータを確認
-    const emp00056887 = allEmployeesData.find(e => e['社員番号'] === '00056887');
-    console.log('[PERFORM-SEARCH] 取得したデータ: 00056887 不備フラグ:', emp00056887?.['不備']);
-
-    // v2.15.0 以降: user_overrides.json は使用しない（employee_master.json が唯一の真実の源）
-    employeeOverrides = {};
-    console.log('[PERFORM-SEARCH] v2.15.0 以降：employee_master.json のみを使用します');
   } catch (err) {
     console.error('下書きデータの取得に失敗:', err);
     resultsBody.innerHTML = '<tr><td colspan="6" class="px-4 py-4 text-center text-red-600">データ取得に失敗しました</td></tr>';
@@ -1927,7 +1919,6 @@ async function performSearch() {
 
   // フィルタリング
   let filtered = allEmployeesData;
-  console.log('[PERFORM-SEARCH] フィルタリング前の件数:', filtered.length);
 
   if (deptCd) {
     filtered = filtered.filter((emp) => emp['部署CD']?.toLowerCase().includes(deptCd.toLowerCase()));
@@ -1970,30 +1961,9 @@ async function performSearch() {
         const invalidReason = emp['不備理由'] || '';
         const hasModification = emp.hasModification ? '✏️' : '';
 
-        // デバッグ: 00056887 の場合にログ出力（描画前）
-        if (empId === '00056887') {
-          console.log('[SEARCH-DEBUG-BEFORE] 00056887 emp オブジェクト:', emp);
-        }
-
-        // オーバーライド状態を確認（マスター分離方式）
-        // 1. employeeOverrides（user_overrides.json）に明示的な設定がある → それを使用
-        // 2. なければ、allEmployeesData の不備フラグを使用
-        // これにより、管理画面での手修正が検索結果に正確に反映される
-        let isTarget = !emp['不備']; // デフォルト：不備フラグから判定
-        if (employeeOverrides && employeeOverrides[empId]) {
-          isTarget = employeeOverrides[empId].isTarget !== false; // user_overrides が優先
-        }
-
-        // デバッグ: 00056887 の場合にログ出力
-        if (empId === '00056887') {
-          console.log('[SEARCH-DEBUG] 00056887:', {
-            isTarget,
-            不備: emp['不備'],
-            employeeOverridesId: employeeOverrides[empId],
-            allEmployeeOverrides: JSON.stringify(employeeOverrides),
-            計算式: `!${emp['不備']} = ${!emp['不備']}`
-          });
-        }
+        // ✅ API から返されたデータは既に overrides が適用済み
+        // 対象区分から直接判定（API で設定された値を優先使用）
+        const isTarget = !(emp['不備'] === true || emp['対象区分'] === '対象外');
 
         // 【v4.0.0修正】ランキングデータから対応する社員を検索、なければ emp から取得
         const rankingData = rankingList.find(r => r['社員番号'] === empId);
@@ -2111,11 +2081,8 @@ async function saveEmployeeOverrides() {
       });
     });
 
-    console.log('[SAVE-DEBUG] 工番別ステータス:', projectStatuses);
-
     // Phase 3 改修: employee_master.json 駆動型 API に変更
     // POST /api/admin/employee-master/update を呼び出し
-    console.log('[SAVE-DEBUG] employee-master 更新 API 呼び出し開始...');
     const res = await adminFetch('/api/admin/employee-master/update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2128,33 +2095,26 @@ async function saveEmployeeOverrides() {
       }),
     });
 
-    console.log('[SAVE-DEBUG] API レスポンス受信:', res.status);
     const data = await res.json();
-    console.log('[SAVE-DEBUG] API データ:', data);
 
     if (!res.ok || !data.ok) {
-      console.error('[SAVE-DEBUG] API エラー:', data.error);
+      console.error('API エラー:', data.error);
       alert(`保存に失敗しました: ${data.error || '不明なエラー'}`);
       return;
     }
 
     // 成功メッセージ
-    console.log('[SAVE-DEBUG] 保存成功');
     alert(`💾 社員 ${employeeId} の情報を保存しました\n（employee_master.json に反映）`);
 
     // モーダルを閉じる
     closeEditModal();
-    console.log('[SAVE-DEBUG] モーダルを閉じました');
 
     // ランキング・部署集計・検索結果を全て再描画（API側で既に再集計済み）
     try {
-      console.log('[SAVE-DEBUG] 再描画処理を開始...');
       const updatedRes = await adminFetch('/api/admin/draft-data');
-      console.log('[SAVE-DEBUG] draft-data 取得:', updatedRes.status);
 
       if (updatedRes.ok) {
         const updatedData = await updatedRes.json();
-        console.log('[SAVE-DEBUG] 対象者数:', updatedData.allEmployees?.length);
 
         // allEmployeesData を更新
         allEmployeesData = updatedData.allEmployees || [];
@@ -2162,20 +2122,14 @@ async function saveEmployeeOverrides() {
         // UI を全て再描画（現在のタブを取得して復帰）
         const currentTab = document.querySelector('.index-tab.index-tab-active');
         const currentTabName = currentTab ? currentTab.dataset.view : 'ranking';
-        console.log('[SAVE-DEBUG] 現在のタブ:', currentTabName);
-        console.log('[SAVE-DEBUG] render() 呼び出し...');
 
         render(updatedData);
-        console.log('[SAVE-DEBUG] render() 完了');
 
         // 元のタブに戻す
-        console.log('[SAVE-DEBUG] switchView() 呼び出し:', currentTabName);
         switchView(currentTabName);
-        console.log('[SAVE-DEBUG] switchView() 完了');
 
         // 管理タブであれば、検索結果を再表示
         if (currentTabName === 'admin') {
-          console.log('[SAVE-DEBUG] 管理タブ内で検索結果を再表示...');
           const currentSearch = {
             deptCd: document.getElementById('search-dept-cd')?.value || '',
             empId: document.getElementById('search-emp-id')?.value || '',
@@ -2183,24 +2137,20 @@ async function saveEmployeeOverrides() {
             targetType: document.getElementById('search-target-type')?.value || '',
           };
           if (currentSearch.deptCd || currentSearch.empId || currentSearch.empName || currentSearch.targetType) {
-            console.log('[SAVE-DEBUG] performSearch() を実行');
             await performSearch();
           }
         }
-        console.log('[SAVE-DEBUG] 再描画処理終了');
       } else {
-        console.error('[SAVE-DEBUG] draft-data 取得失敗:', updatedRes.status);
+        console.error('draft-data 取得失敗:', updatedRes.status);
       }
     } catch (err) {
-      console.error('[SAVE-DEBUG] 再描画エラー:', err);
+      console.error('再描画エラー:', err);
     }
   } catch (err) {
-    console.error('[SAVE-DEBUG] 外側のエラー:', err);
     alert(`保存に失敗しました: ${err.message}`);
     console.error('保存エラー:', err);
   } finally {
     if (saveBtn) saveBtn.disabled = false;
-    console.log('[SAVE-DEBUG] saveEditModal() 終了');
   }
 }
 
@@ -2246,12 +2196,13 @@ async function openEditModal(employeeId) {
   const managerBonus = document.getElementById('modal-manager-bonus');
 
   if (targetYes && targetNo) {
-    // 【修復v3.0.3】対象/対象外の型不一致バグ完全修復
-    // 複数の形式（targetType文字列、不備フラグBoolean）に対応
+    // 【修復v5.0.0】対象/対象外判定：サーバーAPI の対象区分を最優先に参照
+    // 複数の形式に対応し、overrides が確実に反映されるよう改善
     const isOutOfScope =
-      emp.targetType === '対象外' ||      // employee_master.json の targetType
-      emp['不備'] === true ||             // allEmployeesData の 不備フラグ
-      emp.target_type === '対象外';       // 別の形式の targetType
+      emp['不備'] === true ||             // allEmployeesData の 不備フラグ（最優先）
+      emp['対象区分'] === '対象外' ||     // allEmployeesData の 対象区分（サーバーAPI）
+      emp.targetType === '対象外' ||      // employee_master.json の targetType（レガシー）
+      emp.target_type === '対象外';       // 別の形式の targetType（レガシー）
 
     if (isOutOfScope) {
       targetNo.checked = true;
@@ -2272,11 +2223,9 @@ async function openEditModal(employeeId) {
     // 対象外社員の場合、不備理由を設定
     if (emp['不備']) {
       reasonEl.value = emp['不備理由'] || '';
-      console.log(`[DEBUG] 対象外理由をセット: ${emp['社員番号']} -> ${emp['不備理由']}`);
       reasonEl.disabled = false; // 編集可能
     } else {
       reasonEl.value = '';
-      console.log(`[DEBUG] 対象者です: ${emp['社員番号']}`);
       reasonEl.disabled = true; // 対象者は入力不可
     }
   } else {
@@ -2371,13 +2320,9 @@ async function openEditModal(employeeId) {
           isTargetFromOverrides = false;  // 対象FLG=0 のデフォルト：対象外
         }
         // 【修復v4.2.0】CSV由来の対象外理由を取得（v3.4.0で設定された「20時間未満のため」等）
-        let reasonFromOverrides = detail['対象外理由'] || '';  // detail に設定された理由を優先取得
-
-        if (employeeOverrides && employeeOverrides[employeeId]?.projects?.[workNo]) {
-          const proj = employeeOverrides[employeeId].projects[workNo];
-          isTargetFromOverrides = proj.isTarget !== false;
-          reasonFromOverrides = proj.reason || reasonFromOverrides;  // 手修正が優先
-        }
+        // ✅ API から返された detail は既に overrides が適用済み
+        // employeeOverrides チェックは不要（detail に反映済み）
+        const reasonFromOverrides = detail['対象外理由'] || '';
 
         const row = document.createElement('tr');
         row.className = isTargetFromOverrides ? 'hover:bg-blue-50/30 modal-project-row' : 'bg-slate-50 hover:bg-slate-100/50 modal-project-row';
@@ -5528,10 +5473,10 @@ async function openWorkEditModal(workNo) {
       const hours = parseFloat(row.時間) || 0;
       const 対工期 = row.対工期 ? escapeHtml(String(row.対工期).trim()) : '—';
 
-      // 対象外フラグ判定
-      const override = employeeOverrides?.[empId];
-      const projectStatus = override?.projectStatuses?.find(p => p.workNo === String(workNo).trim());
-      const isTarget = projectStatus?.isTarget !== false;
+      // ✅ 対象外フラグ判定：emp.details から取得
+      // employeeOverrides は不要（API が既に overrides を適用済み）
+      const detail = emp?.details?.find(d => String(d.工番).trim() === String(workNo).trim());
+      const isTarget = detail ? detail.対象 !== false : true;  // detail に対象FLG が含まれているはず
 
       return `
         <tr class="hover:bg-slate-50 transition">

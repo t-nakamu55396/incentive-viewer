@@ -27,5 +27,59 @@
         "updatedAt": "2026-09-03T07:21:04.173Z"
       }
     }
+  },
+  "00055396": {
+    "projects": {
+      "428887-00": {
+        "isTarget": false,
+        "reason": "",
+        "updatedAt": "2026-09-11T05:49:24.853Z"
+      },
+      "429646-01": {
+        "isTarget": true,
+        "reason": "",
+        "updatedAt": "2026-09-11T05:49:24.853Z"
+      },
+      "429842-00": {
+        "isTarget": false,
+        "reason": "—",
+        "updatedAt": "2026-09-11T05:49:24.853Z"
+      },
+      "429980-00": {
+        "isTarget": true,
+        "reason": "",
+        "updatedAt": "2026-09-11T05:49:24.853Z"
+      },
+      "450292-00": {
+        "isTarget": true,
+        "reason": "",
+        "updatedAt": "2026-09-11T05:49:24.853Z"
+      },
+      "009999-04": {
+        "isTarget": false,
+        "reason": "—",
+        "updatedAt": "2026-09-11T05:49:24.853Z"
+      },
+      "226206-01": {
+        "isTarget": false,
+        "reason": "—",
+        "updatedAt": "2026-09-11T05:49:24.853Z"
+      },
+      "287713-10": {
+        "isTarget": false,
+        "reason": "—",
+        "updatedAt": "2026-09-11T05:49:24.853Z"
+      },
+      "326299-02": {
+        "isTarget": false,
+        "reason": "—",
+        "updatedAt": "2026-09-11T05:49:24.853Z"
+      },
+      "326507-00": {
+        "isTarget": false,
+        "reason": "—",
+        "updatedAt": "2026-09-11T05:49:24.853Z"
+      }
+    }
   }
 }

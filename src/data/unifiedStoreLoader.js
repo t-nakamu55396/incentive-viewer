@@ -23,7 +23,41 @@ class UnifiedStoreError extends Error {
 }
 
 /**
- * 統合ストア全体を読み込む
+ * 統合ストア全体を読み込む（同期版）
+ * 【修復】reload() が同期関数のため、同期版ローダーを提供
+ * @param {string} mode - 'public' or 'draft'
+ * @returns {Object} unifiedStore オブジェクト
+ */
+function loadUnifiedStoreSync(mode = 'draft') {
+  const filePath = path.join(__dirname, `../../data/${mode}/unified_store.json`);
+
+  try {
+    const content = require('fs').readFileSync(filePath, 'utf-8');
+    const store = JSON.parse(content);
+
+    validateUnifiedStore(store);
+    return store;
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      throw new UnifiedStoreError(
+        `unified_store.json not found: ${filePath}`,
+        'load',
+        { mode, filePath }
+      );
+    }
+    if (err instanceof SyntaxError) {
+      throw new UnifiedStoreError(
+        `Invalid JSON syntax: ${err.message}`,
+        'parse',
+        { filePath }
+      );
+    }
+    throw err;
+  }
+}
+
+/**
+ * 統合ストア全体を読み込む（非同期版）
  * @param {string} mode - 'public' or 'draft'
  * @returns {Promise<Object>} unifiedStore オブジェクト
  */
@@ -226,12 +260,177 @@ function extractBuildRankingParams(unifiedStore) {
   };
 }
 
+/**
+ * ヘルパー: 社員番号を正規化（8桁ゼロパディング）
+ * @param {string|number} empId - 社員番号
+ * @returns {string} 正規化された社員番号（8桁）
+ */
+function normalizeEmployeeId(empId) {
+  const str = String(empId).trim();
+  // 数値に変換して再度文字列化（先頭ゼロを除去）
+  const num = parseInt(str, 10);
+  if (isNaN(num)) {
+    return str; // 数値でない場合は そのまま返す
+  }
+  // 8桁ゼロパディング
+  return String(num).padStart(8, '0');
+}
+
+/**
+ * 【Phase 2】社員情報を unified_store.json に直接更新
+ * @param {string} mode - 'public' or 'draft'
+ * @param {string} employeeId - 社員番号
+ * @param {Object} updates - { isTarget, johoKaten, outOfScopeReason, ... }
+ */
+async function updateEmployee(mode = 'draft', employeeId, updates) {
+  const store = await loadUnifiedStore(mode);
+
+  // 【修復】社員番号を正規化
+  const normalizedEmpId = normalizeEmployeeId(employeeId);
+
+  // overrides.employees[normalizedEmpId] を更新
+  if (!store.overrides.employees) {
+    store.overrides.employees = {};
+  }
+
+  // 【修復】新規要素の自動作成（キーが存在しない場合）
+  store.overrides.employees[normalizedEmpId] = {
+    ...store.overrides.employees[normalizedEmpId],
+    ...updates,
+    updatedAt: new Date().toISOString()
+  };
+
+  store.lastModifiedAt = new Date().toISOString();
+  await saveUnifiedStore(mode, store);
+
+  console.log(`[normalizeEmployeeId] ${employeeId} → ${normalizedEmpId} に正規化しました`);
+
+  return store.overrides.employees[normalizedEmpId];
+}
+
+/**
+ * 【Phase 2】工番情報を unified_store.json に直接更新
+ * @param {string} mode - 'public' or 'draft'
+ * @param {string} workNo - 工番
+ * @param {Array} projectStatuses - [{empId, isTarget, reason}, ...]
+ */
+async function updateProject(mode = 'draft', workNo, projectStatuses = []) {
+  const store = await loadUnifiedStore(mode);
+
+  if (!store.overrides.projects) {
+    store.overrides.projects = {};
+  }
+
+  if (!store.overrides.projects[workNo]) {
+    store.overrides.projects[workNo] = {};
+  }
+
+  // 工番別の社員ごとのステータスを保存（【修復】empId も正規化）
+  projectStatuses.forEach(proj => {
+    const normalizedEmpId = normalizeEmployeeId(proj.empId);
+    store.overrides.projects[workNo][normalizedEmpId] = {
+      isTarget: proj.isTarget,
+      reason: proj.reason || '',
+      updatedAt: new Date().toISOString()
+    };
+  });
+
+  store.lastModifiedAt = new Date().toISOString();
+  await saveUnifiedStore(mode, store);
+
+  return store.overrides.projects[workNo];
+}
+
+/**
+ * 【Phase 2】CSV データを unified_store.json へマージ
+ * @param {string} mode - 'public' or 'draft'
+ * @param {string} csvType - 'extract' | 'extract-all' | 'shuukei'
+ * @param {Array} records - CSV から読み込んだレコード配列
+ */
+async function mergeCSVData(mode = 'draft', csvType, records = []) {
+  const store = await loadUnifiedStore(mode);
+
+  if (!records || records.length === 0) {
+    console.warn('[unifiedStore] No records to merge for', csvType);
+    return store;
+  }
+
+  // マスタセクションにメタデータを記録
+  if (!store.metadata.csvInputs) {
+    store.metadata.csvInputs = {};
+  }
+  store.metadata.csvInputs[csvType] = new Date().toISOString();
+
+  store.lastModifiedAt = new Date().toISOString();
+  await saveUnifiedStore(mode, store);
+
+  return store;
+}
+
+/**
+ * 【Phase 2】draft から public へ unified_store.json をコピー
+ * @returns {Promise<Object>} コピー後の public ストア
+ */
+async function copyBetweenModes() {
+  const draftStore = await loadUnifiedStore('draft');
+
+  // public に保存
+  await saveUnifiedStore('public', {
+    ...draftStore,
+    metadata: {
+      ...draftStore.metadata,
+      publishedAt: new Date().toISOString(),
+      publishedFrom: 'draft'
+    }
+  });
+
+  console.log('[unifiedStore] draft copied to public');
+  return draftStore;
+}
+
+/**
+ * 【Phase 2】既存ファイルから unified_store.json へ自動マイグレーション
+ * @param {string} mode - 'public' or 'draft'
+ */
+async function autoMigrateIfNeeded(mode = 'draft') {
+  const filePath = path.join(__dirname, `../../data/${mode}/unified_store.json`);
+
+  // unified_store.json が既に存在する場合はスキップ
+  try {
+    await fs.access(filePath);
+    console.log(`[unifiedStore] ${filePath} already exists, skipping migration`);
+    return;
+  } catch {
+    // ファイルが存在しない → マイグレーション必要
+  }
+
+  console.log(`[unifiedStore] Auto-migrating existing files to ${filePath}...`);
+
+  // initializeUnifiedStore スクリプトをインポート
+  const { initializeUnifiedStore } = require('../../scripts/v5-migration/initializeUnifiedStore');
+
+  try {
+    await initializeUnifiedStore(mode);
+    console.log(`[unifiedStore] Migration completed for ${mode}`);
+  } catch (err) {
+    console.warn(`[unifiedStore] Migration failed: ${err.message}`);
+    // マイグレーション失敗でもシステムは継続
+  }
+}
+
 module.exports = {
   loadUnifiedStore,
+  loadUnifiedStoreSync,
   saveUnifiedStore,
   loadSection,
   updateSection,
   validateUnifiedStore,
   extractBuildRankingParams,
+  updateEmployee,
+  updateProject,
+  mergeCSVData,
+  copyBetweenModes,
+  autoMigrateIfNeeded,
+  normalizeEmployeeId,
   UnifiedStoreError
 };
