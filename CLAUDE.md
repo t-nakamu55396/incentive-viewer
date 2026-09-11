@@ -1652,6 +1652,82 @@ data/
     - ✅ 「変更を保存」ボタンで一括保存可能
     - ✅ ランキング一覧の表彰台にコメント表示（未登録時は Coming Soon）
 
+### v4.3.0
+- **【要件③実装】工番情報検索機能の完全実装**
+  - **背景と目的:**
+    - requirements_v4.txt の要件③「データ管理へ『工番情報検索』を追加する」を完全実装
+    - 工番単位での検索・詳細編集・自動再集計を実現
+    - 工番別の対象/対象外制御を user_overrides.json で管理
+  - **実装内容:**
+    1. **工番情報検索タブの追加**（HTML）
+       - タブボタン：id="admin-tab-work"（🏢 工番情報検索）
+       - 検索フォーム：工番（前方一致）、工番名（あいまい検索）
+       - チェックボックス：「対工期未入力」「開発作業外の工番を含む」（デフォルト OFF）
+       - 検索結果テーブル（8列）
+    2. **API エンドポイント実装**（routes/api.js）
+       - `GET /api/admin/works-list`
+         - Query: workNo（前方一致）, workName（あいまい）, noPeriod（対工期未入力フラグ）, includeAll（ALL由来フラグ）
+         - 抽出データ.csv と 抽出データ(ALL).csv をマージ、工番情報を集約
+         - 工番割合 × 3600 で社内投資を計算、工番収支区分=25 の場合は 0
+         - 社員数を社員番号ユニークカウント
+       - `GET /api/admin/work-detail/:workNo`
+         - 工番の詳細情報（基本情報）+ 社員明細を取得
+         - 抽出データ.csv で工番に紐付く社員レコードをすべて返す
+         - 社員番号昇順で返す
+       - `POST /api/admin/save-work-overrides`
+         - Body: { workNo, updates: [{empId, isTarget, reason}, ...] }
+         - 工番別の対象/対象外フラグと理由を user_overrides.json に永続化
+         - 保存後に recalculateDraft() で即座に再集計
+    3. **工番詳細編集モーダルの実装**（HTML + JavaScript）
+       - ヘッダー：工番、工番名を表示
+       - 基本情報：工番収支区分、区分名、進行基準収益、社内投資、社員数
+       - 社員明細テーブル（8列）
+         - 社員番号、社員名、部署CD、時間、対象（チェック）、対象外理由、対工期、品質pt
+         - 社員番号昇順で表示
+         - チェック ON/OFF で対象/対象外を制御
+         - 対象外理由をテキスト入力可能
+       - 保存ボタン：工番別のデータを user_overrides.json に保存、再集計実行
+    4. **フロントエンド実装**（public/js/app.js）
+       - searchWorkNo()：工番検索 API を呼び出し、条件でフィルタリング
+       - renderWorkSearchResults(results)：検索結果テーブルを描画
+       - openWorkEditModal(workNo)：工番詳細編集モーダルを開く
+         - API から工番データ + 社員明細を取得
+         - allEmployeesData から社員情報を補完
+         - employeeOverrides から工番別の対象フラグと理由を参照
+       - saveWorkEditModal()：モーダルの入力データを save-work-overrides API へ送信
+         - 再集計後、init() で画面をリロード
+  - **表示項目の詳細**
+    1. **工番検索結果テーブル**
+       - 工番、工番名、工番収支区分、工番収支区分名、進行基準収益、社内投資、社員数、操作（編集ボタン）
+    2. **工番詳細編集モーダル - 基本情報**
+       - 工番収支区分、工番収支区分名、進行基準収益、社内投資（4列）
+       - 社員数（追加行）
+    3. **工番詳細編集モーダル - 社員明細**
+       - 社員番号（中央寄せ）、社員名、部署CD、時間（右寄せ）
+       - 対象（チェック、中央寄せ）、対象外理由（テキスト入力）
+       - 対工期（右寄せ、表示のみ）、品質pt（右寄せ、表示のみ）
+  - **CSV との関係（ガード機構）**
+    - 工番別のデータは user_overrides.json に保存
+    - CSV 再取込時は、既存の projectStatuses は保持（上書きされない）
+    - buildRanking() で finalIsTarget を決定：CSV基本値 → projectOverrides（user_overrides優先）
+    - 「後から更新された値を絶対優先」する設計
+  - **実装ファイル**
+    - `public/index.html`: タブボタン追加、工番検索UI、工番詳細編集モーダル HTML
+    - `public/js/app.js`: searchWorkNo(), renderWorkSearchResults(), openWorkEditModal(), saveWorkEditModal(), イベント設定
+    - `routes/api.js`: /admin/works-list, /admin/work-detail/:workNo, /admin/save-work-overrides エンドポイント追加
+  - **メリット**
+    - ✓ 工番単位での検索・詳細編集が可能
+    - ✓ 工番別に対象/対象外を細かく制御
+    - ✓ CSV 再取込で手修正が上書きされない（user_overrides ベース）
+    - ✓ 再集計が自動実行（ランキングに即座に反映）
+    - ✓ 社員ごと・工番ごとの対象外理由を管理可能
+  - **テスト確認項目**
+    - ✅ npm run build:css で CSS ビルド成功
+    - ✅ 構文エラーなし（node -c で確認）
+    - ✅ サーバー起動成功（PORT=3000 npm start）
+    - ✅ API エンドポイント実装完了（GET /api/admin/works-list, 他）
+    - 🚧 UI/UX テスト：ブラウザ確認時に検証予定
+
 ---
 
 ## 実装済み機能一覧（運用サポート）
