@@ -3327,16 +3327,18 @@ function initAdminSubNav() {
   const tabMasters = document.getElementById('admin-tab-masters');
   const tabImport = document.getElementById('admin-tab-import');
   const tabEdit = document.getElementById('admin-tab-edit');
+  const tabWork = document.getElementById('admin-tab-work');
   const tabRules = document.getElementById('admin-tab-rules');
   const tabAwardee = document.getElementById('admin-tab-awardee');
   const viewMasters = document.getElementById('admin-view-masters');
   const viewImport = document.getElementById('admin-view-import');
   const viewEdit = document.getElementById('admin-view-edit');
+  const viewWork = document.getElementById('admin-view-work');
   const viewRulesEdit = document.getElementById('admin-view-rules-edit');
   const viewAwardee = document.getElementById('admin-view-awardee');
 
-  console.log('タブ要素:', { tabMasters: !!tabMasters, tabImport: !!tabImport, tabEdit: !!tabEdit, tabRules: !!tabRules, tabAwardee: !!tabAwardee });
-  console.log('ビュー要素:', { viewMasters: !!viewMasters, viewImport: !!viewImport, viewEdit: !!viewEdit, viewRulesEdit: !!viewRulesEdit, viewAwardee: !!viewAwardee });
+  console.log('タブ要素:', { tabMasters: !!tabMasters, tabImport: !!tabImport, tabEdit: !!tabEdit, tabWork: !!tabWork, tabRules: !!tabRules, tabAwardee: !!tabAwardee });
+  console.log('ビュー要素:', { viewMasters: !!viewMasters, viewImport: !!viewImport, viewEdit: !!viewEdit, viewWork: !!viewWork, viewRulesEdit: !!viewRulesEdit, viewAwardee: !!viewAwardee });
 
   if (!tabMasters || !tabImport || !tabEdit || !viewMasters || !viewImport || !viewEdit) {
     console.error('❌ 基本的なタブ/ビュー要素が見つかりません。初期化を中止');
@@ -3347,6 +3349,7 @@ function initAdminSubNav() {
     viewMasters.classList.add('hidden');
     viewImport.classList.add('hidden');
     viewEdit.classList.add('hidden');
+    if (viewWork) viewWork.classList.add('hidden');
     if (viewRulesEdit) viewRulesEdit.classList.add('hidden');
     if (viewAwardee) viewAwardee.classList.add('hidden');
   };
@@ -3358,6 +3361,10 @@ function initAdminSubNav() {
     tabImport.classList.add('text-slate-500', 'border-transparent');
     tabEdit.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-blue-500');
     tabEdit.classList.add('text-slate-500', 'border-transparent');
+    if (tabWork) {
+      tabWork.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-green-500');
+      tabWork.classList.add('text-slate-500', 'border-transparent');
+    }
     if (tabRules) {
       tabRules.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-purple-500');
       tabRules.classList.add('text-slate-500', 'border-transparent');
@@ -3392,6 +3399,18 @@ function initAdminSubNav() {
     tabEdit.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-blue-500');
     viewEdit.classList.remove('hidden');
   });
+
+  // 工番情報検索タブ
+  if (tabWork && viewWork) {
+    console.log('✅ 工番情報検索タブのイベントリスナーを設定しました');
+    tabWork.addEventListener('click', () => {
+      console.log('🏢 工番情報検索タブをクリック');
+      deactivateAllTabs();
+      hideAllViews();
+      tabWork.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-green-500');
+      viewWork.classList.remove('hidden');
+    });
+  }
 
   // インセンティブルール編集タブ
   if (tabRules && viewRulesEdit) {
@@ -5397,4 +5416,214 @@ async function publishAwardeeInfo() {
     console.error('公開エラー:', err);
     alert('❌ エラーが発生しました: ' + err.message);
   }
+}
+
+/**
+ * 工番情報を検索する（v4.3.0）
+ */
+async function searchWorkNo() {
+  const workNo = document.getElementById('search-work-no').value.trim();
+  const workName = document.getElementById('search-work-name').value.trim();
+  const noPeriod = document.getElementById('search-work-no-period').checked;
+  const includeAll = document.getElementById('search-work-all').checked;
+
+  try {
+    const params = new URLSearchParams({
+      workNo,
+      workName,
+      noPeriod: String(noPeriod),
+      includeAll: String(includeAll),
+    });
+
+    const res = await adminFetch(`/api/admin/works-list?${params}`);
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      alert('❌ 工番検索に失敗しました: ' + (data.error || '不明なエラー'));
+      return;
+    }
+
+    renderWorkSearchResults(data.data);
+  } catch (err) {
+    console.error('工番検索エラー:', err);
+    alert('❌ エラーが発生しました: ' + err.message);
+  }
+}
+
+/**
+ * 工番検索結果を描画
+ */
+function renderWorkSearchResults(results) {
+  const container = document.getElementById('search-work-results-container');
+  const tbody = document.getElementById('search-work-results-body');
+
+  if (!results || results.length === 0) {
+    container.classList.add('hidden');
+    return;
+  }
+
+  tbody.innerHTML = results.map(row => `
+    <tr class="hover:bg-slate-50 transition">
+      <td class="px-2 py-2 text-slate-900 font-medium">${escapeHtml(row.工番)}</td>
+      <td class="px-2 py-2 text-slate-900">${escapeHtml(row.工番名)}</td>
+      <td class="px-2 py-2 text-center text-slate-700">${escapeHtml(String(row.工番収支区分))}</td>
+      <td class="px-2 py-2 text-slate-700">${escapeHtml(row.工番収支区分名)}</td>
+      <td class="px-3 py-2 text-right text-slate-900">${fmt2(row.売上)}</td>
+      <td class="px-3 py-2 text-right text-slate-900">${fmt2(row.社内投資)}</td>
+      <td class="px-3 py-2 text-right text-slate-900">${row.社員数}</td>
+      <td class="px-3 py-2 text-center">
+        <button type="button" class="text-sm font-semibold text-blue-600 hover:text-blue-800 transition" onclick="openWorkEditModal('${escapeHtml(row.工番)}')">
+          ✏️ 編集
+        </button>
+      </td>
+    </tr>
+  `).join('');
+
+  container.classList.remove('hidden');
+}
+
+/**
+ * 工番詳細編集モーダルを開く
+ */
+async function openWorkEditModal(workNo) {
+  console.log('🏢 工番編集モーダルを開く:', workNo);
+  try {
+    const res = await adminFetch(`/api/admin/work-detail/${encodeURIComponent(workNo)}`);
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      alert('❌ 工番情報の取得に失敗しました: ' + (data.error || '不明なエラー'));
+      return;
+    }
+
+    const { workInfo, records } = data.data;
+
+    // モーダルにデータを设定
+    document.getElementById('work-modal-no').textContent = escapeHtml(workInfo.工番);
+    document.getElementById('work-modal-name').textContent = escapeHtml(workInfo.工番名);
+    document.getElementById('work-modal-type').textContent = escapeHtml(String(workInfo.工番収支区分));
+    document.getElementById('work-modal-type-name').textContent = escapeHtml(workInfo.工番収支区分名);
+    document.getElementById('work-modal-revenue').textContent = fmt2(workInfo['売上(進行基準収益含む)']);
+    const investment = workInfo.工番収支区分 === '25' ? 0 : (parseFloat(workInfo.工番割合 || 0) * 3600);
+    document.getElementById('work-modal-investment').textContent = fmt2(investment);
+
+    const empIds = new Set(records.map(r => String(r.社員番号 || '').trim()).filter(Boolean));
+    document.getElementById('work-modal-emp-count').textContent = String(empIds.size);
+
+    // 社員明細を表示
+    const tbody = document.getElementById('work-modal-emp-body');
+    const sortedRecords = [...records].sort((a, b) => {
+      const idA = String(a.社員番号).trim();
+      const idB = String(b.社員番号).trim();
+      return idA.localeCompare(idB);
+    });
+
+    tbody.innerHTML = sortedRecords.map((row, idx) => {
+      const empId = String(row.社員番号).trim();
+      const emp = allEmployeesData.find(e => String(e.社員番号).trim() === empId);
+      const empName = emp?.社員名 || escapeHtml(row.社員名 || '？');
+      const deptCd = emp?.部署CD || row.部署コード || '—';
+      const hours = parseFloat(row.時間) || 0;
+      const対工期 = row.対工期 ? escapeHtml(String(row.対工期).trim()) : '—';
+
+      // 対象外フラグ判定
+      const override = employeeOverrides?.[empId];
+      const projectStatus = override?.projectStatuses?.find(p => p.workNo === String(workNo).trim());
+      const isTarget = projectStatus?.isTarget !== false;
+
+      return `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="px-2 py-2 text-center font-medium text-slate-900">${escapeHtml(empId)}</td>
+          <td class="px-2 py-2 text-slate-900">${empName}</td>
+          <td class="px-2 py-2 text-center text-slate-700">${escapeHtml(deptCd)}</td>
+          <td class="px-2 py-2 text-right text-slate-900">${fmt2(hours)}</td>
+          <td class="px-2 py-2 text-center">
+            <input type="checkbox" class="work-modal-target-check w-4 h-4" data-emp-id="${escapeHtml(empId)}" data-work-no="${escapeHtml(workNo)}" ${isTarget ? 'checked' : ''} />
+          </td>
+          <td class="px-2 py-2 text-slate-700">
+            <input type="text" class="work-modal-reason-input w-full px-2 py-1 border border-slate-300 rounded text-xs" data-emp-id="${escapeHtml(empId)}" data-work-no="${escapeHtml(workNo)}" placeholder="理由" value="${escapeHtml(projectStatus?.reason || '')}" />
+          </td>
+          <td class="px-2 py-2 text-right text-slate-700">${対工期}</td>
+          <td class="px-2 py-2 text-right text-slate-900">—</td>
+        </tr>
+      `;
+    }).join('');
+
+    // モーダルを表示
+    document.getElementById('work-edit-modal').classList.remove('hidden');
+  } catch (err) {
+    console.error('工番編集モーダル開封エラー:', err);
+    alert('❌ エラーが発生しました: ' + err.message);
+  }
+}
+
+/**
+ * 工番詳細編集モーダルを保存
+ */
+async function saveWorkEditModal() {
+  const workNo = document.getElementById('work-modal-no').textContent;
+
+  const checks = document.querySelectorAll('.work-modal-target-check');
+  const updates = [];
+
+  checks.forEach(check => {
+    const empId = check.getAttribute('data-emp-id');
+    const reasonInput = document.querySelector(`.work-modal-reason-input[data-emp-id="${empId}"]`);
+    const isTarget = check.checked;
+    const reason = reasonInput?.value.trim() || '';
+
+    updates.push({ empId, isTarget, reason });
+  });
+
+  try {
+    const res = await adminFetch('/api/admin/save-work-overrides', {
+      method: 'POST',
+      body: JSON.stringify({ workNo, updates }),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert('❌ 保存に失敗しました: ' + (data.error || '不明なエラー'));
+      return;
+    }
+
+    alert('✅ 工番データを保存しました！');
+    document.getElementById('work-edit-modal').classList.add('hidden');
+
+    // ランキング画面を再読み込み
+    await init();
+  } catch (err) {
+    console.error('工番保存エラー:', err);
+    alert('❌ エラーが発生しました: ' + err.message);
+  }
+}
+
+// 工番検索ボタンのイベント
+const searchWorkBtn = document.getElementById('search-work-btn');
+if (searchWorkBtn) {
+  searchWorkBtn.addEventListener('click', searchWorkNo);
+}
+
+// 工番モーダルのイベント
+const workModalCloseBtn = document.getElementById('work-modal-close-btn');
+const workModalCancelBtn = document.getElementById('work-modal-cancel-btn');
+const workModalSaveBtn = document.getElementById('work-modal-save-btn');
+const workEditModal = document.getElementById('work-edit-modal');
+
+if (workModalCloseBtn) {
+  workModalCloseBtn.addEventListener('click', () => {
+    workEditModal?.classList.add('hidden');
+  });
+}
+
+if (workModalCancelBtn) {
+  workModalCancelBtn.addEventListener('click', () => {
+    workEditModal?.classList.add('hidden');
+  });
+}
+
+if (workModalSaveBtn) {
+  workModalSaveBtn.addEventListener('click', async () => {
+    await saveWorkEditModal();
+  });
 }

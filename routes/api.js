@@ -1303,4 +1303,190 @@ router.get('/awardee-info', (req, res) => {
   }
 });
 
+/**
+ * POST /api/admin/save-work-overrides
+ * 工番別のデータ（対象/対象外、理由）を user_overrides.json に保存
+ */
+router.post('/admin/save-work-overrides', async (req, res) => {
+  try {
+    const { workNo, updates } = req.body;
+
+    if (!workNo || !Array.isArray(updates)) {
+      return res.status(400).json({ ok: false, error: '無効なリクエスト' });
+    }
+
+    const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
+    let overrides = {};
+
+    if (fs.existsSync(overridesPath)) {
+      const content = fs.readFileSync(overridesPath, 'utf-8');
+      overrides = JSON.parse(content);
+    }
+
+    updates.forEach(({ empId, isTarget, reason }) => {
+      if (!overrides[empId]) {
+        overrides[empId] = { projectStatuses: [] };
+      }
+      if (!overrides[empId].projectStatuses) {
+        overrides[empId].projectStatuses = [];
+      }
+
+      const existing = overrides[empId].projectStatuses.find(p => p.workNo === workNo);
+      if (existing) {
+        existing.isTarget = isTarget;
+        existing.reason = reason;
+      } else {
+        overrides[empId].projectStatuses.push({ workNo, isTarget, reason });
+      }
+    });
+
+    fs.writeFileSync(overridesPath, JSON.stringify(overrides, null, 2));
+    console.log(`[draft] 工番 ${workNo} のオーバーライドを保存しました`);
+
+    // 再集計を実行
+    await recalculateDraft();
+
+    setNoCacheHeaders(res);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('工番オーバーライド保存エラー:', err);
+    res.status(500).json({ ok: false, error: `工番データの保存に失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * GET /api/admin/work-detail/:workNo
+ * 工番の詳細情報と社員明細を取得（draft版）
+ */
+router.get('/admin/work-detail/:workNo', async (req, res) => {
+  try {
+    const { workNo } = req.params;
+    const paths = getCsvPaths('draft');
+    const extractPath = path.join(paths.dataDir, '抽出データ.csv');
+    const extractAllPath = path.join(paths.dataDir, '抽出データ(ALL).csv');
+
+    const extractData = fs.existsSync(extractPath)
+      ? await loadCsvObjects(extractPath)
+      : [];
+    const extractAllData = fs.existsSync(extractAllPath)
+      ? await loadCsvObjects(extractAllPath)
+      : [];
+
+    const workInfoFromAll = extractAllData.find(row => String(row.工番).trim() === String(workNo).trim());
+    if (!workInfoFromAll) {
+      return res.status(404).json({ ok: false, error: '工番が見つかりません' });
+    }
+
+    const workRecords = extractData.filter(row => String(row.工番).trim() === String(workNo).trim());
+
+    setNoCacheHeaders(res);
+    res.json({ ok: true, data: { workInfo: workInfoFromAll, records: workRecords } });
+  } catch (err) {
+    console.error('工番詳細取得エラー:', err);
+    res.status(500).json({ ok: false, error: `工番詳細の取得に失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * GET /api/admin/works-list
+ * 工番情報の一覧を取得（draft版）
+ * Query: workNo（前方一致）, workName（あいまい）, noPeriod（対工期未入力）, includeAll（ALL由来）
+ */
+router.get('/admin/works-list', async (req, res) => {
+  try {
+    const paths = getCsvPaths('draft');
+    const extractPath = path.join(paths.dataDir, '抽出データ.csv');
+    const extractAllPath = path.join(paths.dataDir, '抽出データ(ALL).csv');
+
+    const { workNo = '', workName = '', noPeriod = 'false', includeAll = 'false' } = req.query;
+    const checkNoPeriod = noPeriod === 'true';
+    const checkIncludeAll = includeAll === 'true';
+
+    const extractData = fs.existsSync(extractPath)
+      ? await loadCsvObjects(extractPath)
+      : [];
+    const extractAllData = fs.existsSync(extractAllPath)
+      ? await loadCsvObjects(extractAllPath)
+      : [];
+
+    const csvWorkNos = new Set(extractData.map(row => String(row.工番 || '').trim()).filter(Boolean));
+
+    // 工番別に最初のレコード情報を抽出
+    const workNoMap = new Map();
+    extractAllData.forEach(row => {
+      const no = String(row.工番 || '').trim();
+      if (no && !workNoMap.has(no)) {
+        workNoMap.set(no, {
+          工番: no,
+          工番名: String(row.工番名 || '').trim(),
+          工番収支区分: row.工番収支区分,
+          工番収支区分名: String(row.工番収支区分名 || '').trim(),
+          売上: parseFloat(row['売上(進行基準収益含む)']) || 0,
+          工番割合: parseFloat(row.工番割合) || 0,
+        });
+      }
+    });
+
+    // 対工期チェック用マップ（抽出データ.csv）
+    const hasNoPeriodMap = new Map();
+    extractData.forEach(row => {
+      const no = String(row.工番 || '').trim();
+      const対工期 = String(row.対工期 || '').trim();
+      const対象FLG = String(row.対象FLG || '').trim();
+      if (no && 対象FLG === '1' && !対工期) {
+        if (!hasNoPeriodMap.has(no)) {
+          hasNoPeriodMap.set(no, true);
+        }
+      }
+    });
+
+    // 社員数カウント
+    const empCountMap = new Map();
+    extractData.forEach(row => {
+      const no = String(row.工番 || '').trim();
+      const empId = String(row.社員番号 || '').trim();
+      if (no && empId) {
+        if (!empCountMap.has(no)) {
+          empCountMap.set(no, new Set());
+        }
+        empCountMap.get(no).add(empId);
+      }
+    });
+
+    // 検索結果作成
+    let results = Array.from(workNoMap.values());
+
+    if (checkNoPeriod) {
+      results = results.filter(w => hasNoPeriodMap.has(w.工番));
+    }
+
+    if (!checkIncludeAll) {
+      results = results.filter(w => csvWorkNos.has(w.工番));
+    }
+
+    if (workNo) {
+      results = results.filter(w => w.工番.startsWith(workNo));
+    }
+
+    if (workName) {
+      const lowerName = workName.toLowerCase();
+      results = results.filter(w => w.工番名.toLowerCase().includes(lowerName));
+    }
+
+    results.sort((a, b) => a.工番.localeCompare(b.工番));
+
+    results = results.map(w => ({
+      ...w,
+      社内投資: w.工番収支区分 === '25' ? 0 : (w.工番割合 * 3600),
+      社員数: empCountMap.get(w.工番)?.size || 0,
+    }));
+
+    setNoCacheHeaders(res);
+    res.json({ ok: true, data: results });
+  } catch (err) {
+    console.error('工番リスト取得エラー:', err);
+    res.status(500).json({ ok: false, error: `工番リストの取得に失敗しました: ${err.message}` });
+  }
+});
+
 module.exports = router;
