@@ -1362,8 +1362,8 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
   try {
     const { workNo } = req.params;
     const paths = getCsvPaths('draft');
-    const extractPath = path.join(paths.dataDir, '抽出データ.csv');
-    const extractAllPath = path.join(paths.dataDir, '抽出データ(ALL).csv');
+    const extractPath = paths.data;
+    const extractAllPath = paths.extractAll;
 
     const extractData = fs.existsSync(extractPath)
       ? await loadCsvObjects(extractPath)
@@ -1395,8 +1395,8 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
 router.get('/admin/works-list', async (req, res) => {
   try {
     const paths = getCsvPaths('draft');
-    const extractPath = path.join(paths.dataDir, '抽出データ.csv');
-    const extractAllPath = path.join(paths.dataDir, '抽出データ(ALL).csv');
+    const extractPath = paths.data;
+    const extractAllPath = paths.extractAll;
 
     const { workNo = '', workName = '', noPeriod = 'false', includeAll = 'false' } = req.query;
     const checkNoPeriod = noPeriod === 'true';
