@@ -5464,14 +5464,14 @@ function renderWorkSearchResults(results) {
 
   tbody.innerHTML = results.map(row => `
     <tr class="hover:bg-slate-50 transition">
-      <td class="w-20 px-2 py-2 text-center text-sm text-slate-900 font-medium">${escapeHtml(row.工番)}</td>
-      <td class="min-w-[120px] px-2 py-2 text-sm text-slate-900">${escapeHtml(row.工番名)}</td>
+      <td class="min-w-[100px] px-2 py-2 text-center text-sm text-slate-900 font-medium">${escapeHtml(row.工番)}</td>
+      <td class="min-w-[160px] px-2 py-2 text-sm text-slate-900">${escapeHtml(row.工番名)}</td>
       <td class="w-16 px-2 py-2 text-center text-sm text-slate-700">${escapeHtml(String(row.工番収支区分))}</td>
-      <td class="min-w-[100px] px-2 py-2 text-sm text-slate-700">${escapeHtml(row.工番収支区分名)}</td>
+      <td class="min-w-[140px] px-2 py-2 text-sm text-slate-700">${escapeHtml(row.工番収支区分名)}</td>
       <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${fmt2(row.売上)}</td>
       <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${fmt2(row.社内投資)}</td>
-      <td class="w-16 px-3 py-2 text-right text-sm text-slate-900">${row.社員数}</td>
-      <td class="w-16 px-3 py-2 text-center text-sm">
+      <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${row.社員数}</td>
+      <td class="w-20 px-3 py-2 text-center text-sm">
         <button type="button" class="inline-flex items-center gap-1 rounded px-3 py-1 text-xs font-bold text-slate-800 bg-slate-200 hover:bg-slate-300 transition" onclick="openWorkEditModal('${escapeHtml(row.工番)}')">
           ✏️ 編集
         </button>
