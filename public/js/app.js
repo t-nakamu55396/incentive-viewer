@@ -5503,8 +5503,10 @@ async function openWorkEditModal(workNo) {
     document.getElementById('work-modal-name').textContent = escapeHtml(workInfo.工番名);
     document.getElementById('work-modal-type').textContent = escapeHtml(String(workInfo.工番収支区分));
     document.getElementById('work-modal-type-name').textContent = escapeHtml(workInfo.工番収支区分名);
-    document.getElementById('work-modal-revenue').textContent = fmt2(workInfo['売上(進行基準収益含む)']);
-    const investment = workInfo.工番収支区分 === '25' ? (parseFloat(workInfo.工番割合 || 0) * 3600) : 0;
+    const revenue = parseFloat(String(workInfo['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0;
+    document.getElementById('work-modal-revenue').textContent = fmt2(revenue);
+    const 工番割合 = parseFloat(String(workInfo.工番割合 || '').replace(/,/g, '')) || 0;
+    const investment = workInfo.工番収支区分 === '25' ? (工番割合 * 3600) : 0;
     document.getElementById('work-modal-investment').textContent = fmt2(investment);
 
     const empIds = new Set(records.map(r => String(r.社員番号 || '').trim()).filter(Boolean));

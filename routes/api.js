@@ -1427,8 +1427,8 @@ router.get('/admin/works-list', async (req, res) => {
           工番名: String(row.工番名 || '').trim(),
           工番収支区分: row.工番収支区分,
           工番収支区分名: String(row.工番収支区分名 || '').trim(),
-          売上: parseFloat(row['売上(進行基準収益含む)']) || 0,
-          工番割合: parseFloat(row.工番割合) || 0,
+          売上: parseFloat(String(row['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0,
+          工番割合: parseFloat(String(row.工番割合 || '').replace(/,/g, '')) || 0,
         });
       }
     });
