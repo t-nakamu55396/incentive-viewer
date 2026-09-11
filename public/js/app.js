@@ -5471,7 +5471,7 @@ function renderWorkSearchResults(results) {
       <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${fmt2(row.売上)}</td>
       <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${fmt2(row.社内投資)}</td>
       <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${row.社員数}</td>
-      <td class="w-20 px-3 py-2 text-center text-sm">
+      <td class="w-28 px-3 py-2 text-center text-sm">
         <button type="button" class="inline-flex items-center gap-1 rounded px-3 py-1 text-xs font-bold text-slate-800 bg-slate-200 hover:bg-slate-300 transition" onclick="openWorkEditModal('${escapeHtml(row.工番)}')">
           ✏️ 編集
         </button>
