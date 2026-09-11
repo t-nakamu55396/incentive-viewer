@@ -1365,12 +1365,15 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
     const extractPath = paths.data;
     const extractAllPath = paths.extractAll;
 
-    const extractData = fs.existsSync(extractPath)
+    const extractResult = fs.existsSync(extractPath)
       ? await loadCsvObjects(extractPath)
-      : [];
-    const extractAllData = fs.existsSync(extractAllPath)
+      : { headers: [], records: [] };
+    const extractAllResult = fs.existsSync(extractAllPath)
       ? await loadCsvObjects(extractAllPath)
-      : [];
+      : { headers: [], records: [] };
+
+    const extractData = extractResult.records || [];
+    const extractAllData = extractAllResult.records || [];
 
     const workInfoFromAll = extractAllData.find(row => String(row.工番).trim() === String(workNo).trim());
     if (!workInfoFromAll) {
@@ -1402,12 +1405,15 @@ router.get('/admin/works-list', async (req, res) => {
     const checkNoPeriod = noPeriod === 'true';
     const checkIncludeAll = includeAll === 'true';
 
-    const extractData = fs.existsSync(extractPath)
+    const extractResult = fs.existsSync(extractPath)
       ? await loadCsvObjects(extractPath)
-      : [];
-    const extractAllData = fs.existsSync(extractAllPath)
+      : { headers: [], records: [] };
+    const extractAllResult = fs.existsSync(extractAllPath)
       ? await loadCsvObjects(extractAllPath)
-      : [];
+      : { headers: [], records: [] };
+
+    const extractData = extractResult.records || [];
+    const extractAllData = extractAllResult.records || [];
 
     const csvWorkNos = new Set(extractData.map(row => String(row.工番 || '').trim()).filter(Boolean));
 
