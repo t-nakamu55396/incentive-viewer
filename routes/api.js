@@ -1380,10 +1380,21 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
       return res.status(404).json({ ok: false, error: '工番が見つかりません' });
     }
 
+    // 社内投資を計算して追加
+    const 工番別合計時間 = parseFloat(String(workInfoFromAll.工番別合計時間 || '').replace(/,/g, '')) || 0;
+    const 売上 = parseFloat(String(workInfoFromAll['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0;
+    const 社内投資 = workInfoFromAll.工番収支区分 === '25' ? (工番別合計時間 * 3600) : 0;
+    const enrichedWorkInfo = {
+      ...workInfoFromAll,
+      売上,
+      工番別合計時間,
+      社内投資,
+    };
+
     const workRecords = extractData.filter(row => String(row.工番).trim() === String(workNo).trim());
 
     setNoCacheHeaders(res);
-    res.json({ ok: true, data: { workInfo: workInfoFromAll, records: workRecords } });
+    res.json({ ok: true, data: { workInfo: enrichedWorkInfo, records: workRecords } });
   } catch (err) {
     console.error('工番詳細取得エラー:', err);
     res.status(500).json({ ok: false, error: `工番詳細の取得に失敗しました: ${err.message}` });
@@ -1422,13 +1433,17 @@ router.get('/admin/works-list', async (req, res) => {
     extractAllData.forEach(row => {
       const no = String(row.工番 || '').trim();
       if (no && !workNoMap.has(no)) {
+        const 工番別合計時間 = parseFloat(String(row.工番別合計時間 || '').replace(/,/g, '')) || 0;
+        const 売上 = parseFloat(String(row['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0;
+        const 社内投資 = row.工番収支区分 === '25' ? (工番別合計時間 * 3600) : 0;
         workNoMap.set(no, {
           工番: no,
           工番名: String(row.工番名 || '').trim(),
           工番収支区分: row.工番収支区分,
           工番収支区分名: String(row.工番収支区分名 || '').trim(),
-          売上: parseFloat(String(row['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0,
-          工番割合: parseFloat(String(row.工番割合 || '').replace(/,/g, '')) || 0,
+          売上,
+          工番別合計時間,
+          社内投資,
         });
       }
     });
@@ -1483,7 +1498,6 @@ router.get('/admin/works-list', async (req, res) => {
 
     results = results.map(w => ({
       ...w,
-      社内投資: w.工番収支区分 === '25' ? (w.工番割合 * 3600) : 0,
       社員数: empCountMap.get(w.工番)?.size || 0,
     }));
 

@@ -2370,12 +2370,13 @@ async function openEditModal(employeeId) {
         if (detail.対象FLG === 0) {
           isTargetFromOverrides = false;  // 対象FLG=0 のデフォルト：対象外
         }
-        let reasonFromOverrides = '';     // デフォルト：空
+        // 【修復v4.2.0】CSV由来の対象外理由を取得（v3.4.0で設定された「20時間未満のため」等）
+        let reasonFromOverrides = detail['対象外理由'] || '';  // detail に設定された理由を優先取得
 
         if (employeeOverrides && employeeOverrides[employeeId]?.projects?.[workNo]) {
           const proj = employeeOverrides[employeeId].projects[workNo];
           isTargetFromOverrides = proj.isTarget !== false;
-          reasonFromOverrides = proj.reason || '';
+          reasonFromOverrides = proj.reason || reasonFromOverrides;  // 手修正が優先
         }
 
         const row = document.createElement('tr');
@@ -5468,8 +5469,8 @@ function renderWorkSearchResults(results) {
       <td class="min-w-[160px] px-2 py-2 text-sm text-slate-900">${escapeHtml(row.工番名)}</td>
       <td class="w-16 px-2 py-2 text-center text-sm text-slate-700">${escapeHtml(String(row.工番収支区分))}</td>
       <td class="min-w-[140px] px-2 py-2 text-sm text-slate-700">${escapeHtml(row.工番収支区分名)}</td>
-      <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${fmt2(row.売上)}</td>
-      <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${fmt2(row.社内投資)}</td>
+      <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${fmtInt(row.売上)}</td>
+      <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${fmtInt(row.社内投資)}</td>
       <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${row.社員数}</td>
       <td class="w-28 px-3 py-2 text-center text-sm">
         <button type="button" class="inline-flex items-center gap-1 rounded px-3 py-1 text-xs font-bold text-slate-800 bg-slate-200 hover:bg-slate-300 transition" onclick="openWorkEditModal('${escapeHtml(row.工番)}')">
@@ -5504,10 +5505,9 @@ async function openWorkEditModal(workNo) {
     document.getElementById('work-modal-type').textContent = escapeHtml(String(workInfo.工番収支区分));
     document.getElementById('work-modal-type-name').textContent = escapeHtml(workInfo.工番収支区分名);
     const revenue = parseFloat(String(workInfo['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0;
-    document.getElementById('work-modal-revenue').textContent = fmt2(revenue);
-    const 工番割合 = parseFloat(String(workInfo.工番割合 || '').replace(/,/g, '')) || 0;
-    const investment = workInfo.工番収支区分 === '25' ? (工番割合 * 3600) : 0;
-    document.getElementById('work-modal-investment').textContent = fmt2(investment);
+    document.getElementById('work-modal-revenue').textContent = fmtInt(revenue);
+    const investment = workInfo.社内投資 || 0;
+    document.getElementById('work-modal-investment').textContent = fmtInt(investment);
 
     const empIds = new Set(records.map(r => String(r.社員番号 || '').trim()).filter(Boolean));
     document.getElementById('work-modal-emp-count').textContent = String(empIds.size);
