@@ -30,7 +30,6 @@ function getCsvPaths(mode = 'public') {
     master: path.join(dir, '基準pt.csv'),
     shuukei: path.join(dir, '集計.csv'),
     extractAll: path.join(dir, '抽出データ(ALL).csv'),
-    comments: path.join(dir, '受賞者コメント.csv'),
   };
 }
 
@@ -111,34 +110,6 @@ function applyUserOverrides(ranking, employeeMaster = null, targetFlags = new Ma
   result = recalculateRanks(result);
 
   return result;
-}
-
-/**
- * 受賞者コメント.csv から社員番号 → コメント のマップを構築する。
- * @param {string} filePath
- * @returns {Map<string, string>} 社員番号 → 受賞者コメント
- */
-function loadWinnerComments(filePath) {
-  try {
-    if (!fs.existsSync(filePath)) {
-      console.log(`[受賞者コメント] ファイルが見つかりません: ${filePath}`);
-      return new Map();
-    }
-    const { records } = loadCsvObjects(filePath);
-    const map = new Map();
-    for (const record of records) {
-      const empId = String(record.社員番号 || '').trim();
-      const comment = String(record.受賞者コメント || '').trim();
-      if (empId && comment) {
-        map.set(empId, comment);
-      }
-    }
-    console.log(`[受賞者コメント] ${map.size}件のコメントを読み込みました`);
-    return map;
-  } catch (err) {
-    console.warn(`受賞者コメント.csv の読み込みに失敗（スキップします）:`, err.message);
-    return new Map();
-  }
 }
 
 /**
@@ -388,16 +359,6 @@ function reload(mode = 'draft') {
       console.warn(`${mode} の集計.csv の対象フラグ読み込みに失敗（フィルタリングなしで継続）:`, e.message);
     }
   }
-  // 受賞者コメント.csv を読み込む（ファイル無い場合は空Mapが返される）。
-  const commentsCsvPath = csvPaths.comments;
-  let winnerComments = new Map();
-  if (fs.existsSync(commentsCsvPath)) {
-    try {
-      winnerComments = loadWinnerComments(commentsCsvPath);
-    } catch (e) {
-      console.warn(`${mode} の受賞者コメント.csv 読み込みに失敗（受賞者コメント表示なしで継続）:`, e.message);
-    }
-  }
   // employee_master.json を読み込む（マスタ駆動型計算用）
   const employeeMaster = loadEmployeeMaster(masterJsonPath);
 
@@ -515,7 +476,7 @@ function reload(mode = 'draft') {
     console.log(`[${mode}] v3.4.0: allWorksWithHours が空です（抽出データ(ALL).csv の読み込み失敗？）`);
   }
 
-  let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, winnerComments, projectOverrides);
+  let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides);
 
   // 検索画面用：全社員情報（対象外も含む）を保存（applyUserOverrides 前）
   const rankingAllEmployees = ranking;
@@ -724,6 +685,7 @@ function publishDraft() {
       'quality_point_master.json',
       'scale_point_master.json',
       'award_master.json',
+      'awardee_info.json', // v4.1.0: 受賞者情報
     ];
     for (const masterFile of masterFiles) {
       const draftMasterPath = path.join(draftMasterDir, masterFile);

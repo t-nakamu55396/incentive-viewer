@@ -347,20 +347,29 @@
         <div id="view-ranking" class="view">
 
           <!-- 1. 写真＆重なりタイトル帯セクション -->
-          <section id="hero-banner" class="text-center bg-transparent" style="margin-bottom: 5rem;">
-            <div class="mx-auto max-w-4xl">
-              <!-- 参照画像 -->
-              <img
-                src="/img/掲載写真.jpg?v=1.0"
-                alt="開発インセンティブ写真"
-                class="block mx-auto h-auto max-w-full rounded-lg shadow-sm"
-              />
+          <!-- v4.1.0: 受賞者情報を管理画面から編集可能にする -->
+          <section id="hero-banner" class="text-center bg-transparent hidden" style="margin-bottom: 5rem;">
+            <div id="hero-banner-content" class="mx-auto max-w-4xl">
+              <!-- デフォルト表示（未設定時） -->
+              <div id="hero-default" class="visible">
+                <img
+                  src="/img/掲載写真.jpg?v=1.0"
+                  alt="開発インセンティブ写真"
+                  class="block mx-auto h-auto max-w-full rounded-lg shadow-sm"
+                />
+                <div class="relative z-10 mx-auto max-w-2xl rounded-lg shadow-2xl" style="background-color: #334155; border: 1px solid rgba(255, 255, 255, 0.1); margin-top: -2.25rem; padding: 1.25rem 1.5rem;">
+                  <p class="text-center text-xl font-extrabold text-amber-300 sm:text-3xl tracking-wider leading-snug">
+                    55期第1四半期 TOP3のみなさん<br> おめでとうございます！
+                  </p>
+                </div>
+              </div>
 
-              <!-- 写真の下端に少し重なるダークグレーのタイトル帯 -->
-              <div class="relative z-10 mx-auto max-w-2xl rounded-lg shadow-2xl" style="background-color: #334155; border: 1px solid rgba(255, 255, 255, 0.1); margin-top: -2.25rem; padding: 1.25rem 1.5rem;">
-                <p class="text-center text-xl font-extrabold text-amber-300 sm:text-3xl tracking-wider leading-snug">
-                  55期第1四半期 TOP3のみなさん<br> おめでとうございます！
-                </p>
+              <!-- 管理画面で設定された受賞者情報 -->
+              <div id="hero-custom" class="hidden relative">
+                <img id="hero-photo" src="" alt="ランキング背景" class="block mx-auto h-auto max-w-full rounded-lg shadow-sm" />
+                <div class="relative z-10 mx-auto max-w-2xl rounded-lg shadow-2xl" style="background-color: #334155; border: 1px solid rgba(255, 255, 255, 0.1); margin-top: -2.25rem; padding: 1.25rem 1.5rem;">
+                  <p id="hero-text" class="text-center text-xl font-extrabold text-amber-300 sm:text-3xl tracking-wider leading-snug"></p>
+                </div>
               </div>
             </div>
           </section>
@@ -369,6 +378,7 @@
           <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_12.5rem]">
             <!-- 左: 表彰台 ＋ 全ランキング -->
             <div class="min-w-0">
+
               <!-- 表彰台（トップ3）: タイトル帯と絶対にぶつからない絶妙な上部余白を設定 -->
               <section id="podium" class="mb-12 grid grid-cols-1 gap-5 sm:grid-cols-3 sm:items-end" style="padding-top: 2.5rem;"></section>
 
@@ -504,6 +514,9 @@
               </button>
               <button id="admin-tab-rules" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
                 📋 インセンティブルール編集
+              </button>
+              <button id="admin-tab-awardee" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
+                🏅 受賞者情報
               </button>
             </div>
           </div>
@@ -676,6 +689,12 @@
           <div id="admin-view-rules-edit" class="admin-sub-view hidden">
             <p class="text-sm text-slate-500 mb-6">ルール画面に表示されるセクションのON/OFF、テキスト内容を編集できます。</p>
             <div id="rules-edit-container">読み込み中...</div>
+          </div>
+
+          <!-- サブビュー5: 受賞者情報 -->
+          <div id="admin-view-awardee" class="admin-sub-view hidden">
+            <p class="text-sm text-slate-500 mb-6">ランキング一覧のトップに表示する写真・タイトル帯、表彰台の受賞者コメントを管理します。</p>
+            <div id="awardee-panel-container">読み込み中...</div>
           </div>
         </div>
 

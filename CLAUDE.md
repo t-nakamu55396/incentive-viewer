@@ -1573,6 +1573,85 @@ data/
     - 工番明細に 5 工番が初期表示されることを確認
     - 「開発作業外の工番を表示」チェック ON で 5 工番追加表示されることを確認
 
+### v4.2.0
+- **【要件①実装完了】受賞者情報管理機能の完全実装・CSV廃止**
+  - **背景と目的:**
+    - requirements_v4.txt の要件①「ランキング一覧画面のトップへ表示する写真とタイトル帯の文章、表彰台に表示する受賞者コメントをアップロードする機能」を完全実装
+    - 受賞者コメント.csv を廃止し、awardee_info.json で一元管理
+    - 管理画面から画像、テキスト、コメントをすべて管理可能
+  - **実装内容:**
+    1. **管理画面「受賞者情報」タブの実装**
+       - 📸 ランキング背景写真：アップロード・プレビュー（ファイルサイズ表示）・削除機能
+       - 📝 ランキング表上部タイトル帯テキスト：改行対応のテキストエリア
+       - 💬 表彰台の受賞者コメント：テーブル形式で表示・インライン編集・改行対応
+    2. **コメント管理の改良**
+       - 既存コメントを textarea でインライン編集可能（onchange で自動保存）
+       - 新規コメント追加時も改行対応（rows="3" の textarea）
+       - 社員名を employee_master.json から自動取得して表示
+       - 削除機能：確認ダイアログ表示後に対象行をテーブルから削除
+    3. **ランキング表示の改善**
+       - renderAwardeeInfoDisplay() で awardee_info.json を fetch、top3 に awardeeComment を設定
+       - renderPodiumComment() で awardeeComment を参照
+       - コメント未登録時は「🔜 Coming Soon...」を表示（登録予定を示唆）
+    4. **データ管理の一元化**
+       - 写真・タイトル・コメントを `data/draft/master/awardee_info.json` で管理
+       - draft/public で独立管理（下書き/本番分離を維持）
+       - 「この内容で本番公開する」で draft → public へ同期
+    5. **受賞者コメント.csv の廃止**
+       - ファイル削除：`data/draft/受賞者コメント.csv`, `data/public/受賞者コメント.csv`
+       - rankingService.js から CSV 読み込みロジック削除
+       - aggregate.js の buildRanking() から winnerComments パラメータ削除
+       - CSV 由来の「受賞者コメント」フィールド完全廃止
+  - **JSON スキーマ（awardee_info.json）**
+    ```json
+    {
+      "photo": {
+        "base64": "data:image/jpeg;base64,...",
+        "uploadedAt": "2026-09-11T12:00:00.000Z"
+      },
+      "title": {
+        "text": "2026年度 開発インセンティブ ランキング\n秋期レビュー",
+        "uploadedAt": "2026-09-11T12:00:00.000Z"
+      },
+      "comments": [
+        {
+          "employeeId": "00056025",
+          "comment": "今回トップ賞を受賞...\n引き続き頑張ります！",
+          "uploadedAt": "2026-09-11T12:00:00.000Z"
+        }
+      ]
+    }
+    ```
+  - **API エンドポイント**
+    - `GET /api/admin/awardee-info` - draft データ取得
+    - `POST /api/admin/awardee-info` - draft データ保存（photo/title/comments）
+    - `DELETE /api/admin/awardee-info/comment/:employeeId` - コメント削除（レガシー、使用不推奨）
+    - `GET /api/awardee-info` - 本番公開データ取得
+  - **UI/UX 改善**
+    - コメント入力時に改行が正しく保持・表示される（\n をクライアント側で <br> に変換）
+    - 社員番号から社員名を自動取得（API の /api/admin/draft-data から）
+    - コメント修正後、画面が元に戻らない（updateAwardeeComment で自動保存のみ）
+    - 削除確認時にダイアログ表示（誤操作防止）
+  - **実装ファイル**
+    - `public/index.html`: hero-banner, awardee-panel-container 追加
+    - `public/js/app.js`: renderAwardeeInfoDisplay(), renderAwardeeInfoPanel(), renderPodiumComment() 等 40+ 関数追加
+    - `routes/api.js`: 受賞者情報 API エンドポイント実装
+    - `src/rankingService.js`: CSV 読み込み処理削除、awardee_info.json 同期処理
+    - `src/scoring/aggregate.js`: winnerComments パラメータ削除
+  - **メリット**
+    - ✓ 受賞者情報の一元管理（CSV 廃止、JSON 統一）
+    - ✓ 管理画面から直感的に編集可能
+    - ✓ 改行を含むコメント入力対応
+    - ✓ coming soon 表示で登録予定を示唆
+    - ✓ draft/public 分離で安全な本番公開
+    - ✓ ファイル管理の簡潔化（CSV 1つ削除）
+  - **確認項目**
+    - ✅ 管理画面「受賞者情報」タブで社員名が正しく表示される
+    - ✅ コメント修正後に自動保存される（画面は変わらない）
+    - ✅ 改行を含むコメントが正しく表示・保存される
+    - ✅ 「変更を保存」ボタンで一括保存可能
+    - ✅ ランキング一覧の表彰台にコメント表示（未登録時は Coming Soon）
+
 ---
 
 ## 実装済み機能一覧（運用サポート）

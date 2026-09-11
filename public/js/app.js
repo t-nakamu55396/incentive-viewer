@@ -146,7 +146,7 @@ async function init() {
     const res = isAdminMode ? await adminFetch(apiUrl) : await fetch(apiUrl);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    render(data);
+    await render(data);
   } catch (err) {
     document.getElementById('meta').textContent = 'データの取得に失敗しました: ' + err.message;
   }
@@ -166,7 +166,7 @@ function applyDisplayConfig(cfg) {
   meta.textContent = [period, `対象 ${currentTotal} 名`].filter(Boolean).join('　|　');
 }
 
-function render(data) {
+async function render(data) {
   const ranking = data.ranking || [];
   // 一覧表示される有効な対象者の総数（対象外者は除外済み・FLG0表示者も算入）
   currentTotal = data.totalEmployees ?? ranking.length;
@@ -174,7 +174,15 @@ function render(data) {
   // タイトル・集計期間（管理画面から保存された設定を動的に表示）
   applyDisplayConfig(data.config || {});
 
-  renderPodium(ranking.slice(0, 3));
+  // top3 を固定参照（受賞者情報コメント設定用）
+  const top3 = ranking.slice(0, 3);
+
+  // 受賞者情報を取得・表示（v4.1.0）
+  // ここで top3 にコメントを設定する
+  await renderAwardeeInfoDisplay(top3);
+
+  // コメント設定完了後に表彰台を描画
+  renderPodium(top3);
   renderTable(ranking);
   renderRankingSummary(ranking, data.excludedEmployeesCount || 0);
   renderDepartments(data.departments || [], currentTotal);
@@ -687,7 +695,9 @@ function renderCriteria(quality, scale) {
 
 // ===== 表彰台コメント表示（テーマカラー適用） =====
 function renderPodiumComment(row, position = 1) {
-  const comment = row.受賞者コメント || row.winner_comment || '';
+  // v4.1.0: awardeeComment（管理画面で登録）のみを使用
+  // 受賞者コメント.csv は廃止し、管理画面での一元管理に移行
+  const comment = row.awardeeComment || '';
 
   const styleDefinitions = {
     1: {
@@ -713,8 +723,8 @@ function renderPodiumComment(row, position = 1) {
           <span style="font-size: 0.85rem;">💬</span>
           <span class="text-[11px] font-bold tracking-wider uppercase" style="color: ${styles.labelColor};">VOICE / 受賞者コメント</span>
         </div>
-        <p class="text-sm sm:text-base text-slate-400 leading-relaxed">
-          (コメントは登録されていません)
+        <p class="text-base sm:text-lg text-slate-400 leading-relaxed italic">
+          🔜 Coming Soon...
         </p>
       </div>`;
   }
@@ -3318,13 +3328,15 @@ function initAdminSubNav() {
   const tabImport = document.getElementById('admin-tab-import');
   const tabEdit = document.getElementById('admin-tab-edit');
   const tabRules = document.getElementById('admin-tab-rules');
+  const tabAwardee = document.getElementById('admin-tab-awardee');
   const viewMasters = document.getElementById('admin-view-masters');
   const viewImport = document.getElementById('admin-view-import');
   const viewEdit = document.getElementById('admin-view-edit');
   const viewRulesEdit = document.getElementById('admin-view-rules-edit');
+  const viewAwardee = document.getElementById('admin-view-awardee');
 
-  console.log('タブ要素:', { tabMasters: !!tabMasters, tabImport: !!tabImport, tabEdit: !!tabEdit, tabRules: !!tabRules });
-  console.log('ビュー要素:', { viewMasters: !!viewMasters, viewImport: !!viewImport, viewEdit: !!viewEdit, viewRulesEdit: !!viewRulesEdit });
+  console.log('タブ要素:', { tabMasters: !!tabMasters, tabImport: !!tabImport, tabEdit: !!tabEdit, tabRules: !!tabRules, tabAwardee: !!tabAwardee });
+  console.log('ビュー要素:', { viewMasters: !!viewMasters, viewImport: !!viewImport, viewEdit: !!viewEdit, viewRulesEdit: !!viewRulesEdit, viewAwardee: !!viewAwardee });
 
   if (!tabMasters || !tabImport || !tabEdit || !viewMasters || !viewImport || !viewEdit) {
     console.error('❌ 基本的なタブ/ビュー要素が見つかりません。初期化を中止');
@@ -3336,6 +3348,7 @@ function initAdminSubNav() {
     viewImport.classList.add('hidden');
     viewEdit.classList.add('hidden');
     if (viewRulesEdit) viewRulesEdit.classList.add('hidden');
+    if (viewAwardee) viewAwardee.classList.add('hidden');
   };
 
   const deactivateAllTabs = () => {
@@ -3348,6 +3361,10 @@ function initAdminSubNav() {
     if (tabRules) {
       tabRules.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-purple-500');
       tabRules.classList.add('text-slate-500', 'border-transparent');
+    }
+    if (tabAwardee) {
+      tabAwardee.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-rose-500');
+      tabAwardee.classList.add('text-slate-500', 'border-transparent');
     }
   };
 
@@ -3389,6 +3406,21 @@ function initAdminSubNav() {
     });
   } else {
     console.warn('⚠️  ルール編集タブまたはビューが見つかりません:', { tabRules, viewRulesEdit });
+  }
+
+  // 受賞者情報タブ（v4.1.0）
+  if (tabAwardee && viewAwardee) {
+    console.log('✅ 受賞者情報タブのイベントリスナーを設定しました');
+    tabAwardee.addEventListener('click', async () => {
+      console.log('🏅 受賞者情報タブをクリック');
+      deactivateAllTabs();
+      hideAllViews();
+      tabAwardee.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-rose-500');
+      viewAwardee.classList.remove('hidden');
+      await renderAwardeeInfoPanel();
+    });
+  } else {
+    console.warn('⚠️  受賞者情報タブまたはビューが見つかりません:', { tabAwardee, viewAwardee });
   }
 
   // 初期状態: マスタ変更タブを表示
@@ -4818,5 +4850,551 @@ async function restoreRulesBackup(filename) {
   } catch (err) {
     console.error('ルール復元エラー:', err);
     alert('復元処理中にエラーが発生しました: ' + err.message);
+  }
+}
+
+/**
+ * v4.1.0: hero-banner を受賞者情報で更新（管理者は draft、一般ユーザーは public）
+ */
+async function renderAwardeeInfoDisplay(top3) {
+  try {
+    // 管理者モード: draft データを取得、一般ユーザー: 公開データを取得
+    const apiUrl = isAdminMode ? '/api/admin/awardee-info' : '/api/awardee-info';
+    const res = isAdminMode ? await adminFetch(apiUrl) : await fetch(apiUrl);
+    if (!res.ok) {
+      console.warn('受賞者情報取得失敗:', res.status);
+      return;
+    }
+
+    const result = await res.json();
+    const awardeeInfo = result.data || { photo: null, title: null, comments: [] };
+
+    const heroBanner = document.getElementById('hero-banner');
+    const heroDefault = document.getElementById('hero-default');
+    const heroCustom = document.getElementById('hero-custom');
+
+    // 写真またはタイトルのいずれかがある場合のみ hero-banner を表示
+    if (awardeeInfo.photo || awardeeInfo.title) {
+      if (awardeeInfo.photo) {
+        const img = document.getElementById('hero-photo');
+        img.src = awardeeInfo.photo.base64;
+      }
+      if (awardeeInfo.title) {
+        const titleEl = document.getElementById('hero-text');
+        if (titleEl) {
+          // 改行を <br> に変換
+          const textWithBreaks = awardeeInfo.title.text.replace(/\r\n|\n/g, '<br>');
+          titleEl.innerHTML = textWithBreaks;
+        }
+      }
+
+      // デフォルトを非表示、カスタムを表示、hero-banner 全体を表示
+      if (heroDefault) heroDefault.classList.add('hidden');
+      if (heroCustom) heroCustom.classList.remove('hidden');
+      if (heroBanner) heroBanner.classList.remove('hidden');
+    } else {
+      // 未設定時は hero-banner 全体を非表示にする
+      if (heroBanner) heroBanner.classList.add('hidden');
+    }
+
+    // 表彰台にコメントを反映（top3 の受賞者コメント）
+    if (awardeeInfo.comments && awardeeInfo.comments.length > 0 && top3 && top3.length > 0) {
+      top3.forEach(emp => {
+        // 社員番号フィールド（両方対応）
+        const empId = emp.employeeId || emp['社員番号'];
+        if (empId) {
+          const comment = awardeeInfo.comments.find(c => c.employeeId === empId);
+          if (comment) {
+            emp.awardeeComment = comment.comment;
+          }
+        }
+      });
+    }
+  } catch (err) {
+    console.error('受賞者情報表示エラー:', err);
+    // エラーでも表示は続行（軽微なエラー）
+  }
+}
+
+/**
+ * v4.1.0: 受賞者情報管理パネルを描画する
+ */
+async function renderAwardeeInfoPanel() {
+  const container = document.getElementById('awardee-panel-container');
+  if (!container) return;
+
+  try {
+    // 社員データを事前に取得（社員名マッピング用）
+    const draftDataRes = await adminFetch('/api/admin/draft-data');
+    let empNameMap = new Map();
+    if (draftDataRes.ok) {
+      const draftData = await draftDataRes.json();
+      if (draftData.allEmployees && Array.isArray(draftData.allEmployees)) {
+        draftData.allEmployees.forEach(emp => {
+          empNameMap.set(emp.社員番号, emp.社員名 || '不明');
+        });
+      }
+    }
+
+    // draft 受賞者情報を取得
+    const res = await adminFetch('/api/admin/awardee-info');
+    if (!res.ok) {
+      throw new Error(`受賞者情報取得エラー: ${res.status}`);
+    }
+
+    const result = await res.json();
+    const awardeeInfo = result.data || { photo: null, title: null, comments: [] };
+
+    // デバッグログ
+    console.log('🏅 受賞者情報API取得:', {
+      hasPhoto: !!awardeeInfo.photo,
+      hasTitle: !!awardeeInfo.title,
+      commentsCount: awardeeInfo.comments?.length || 0,
+      empNameMapSize: empNameMap.size
+    });
+
+    let html = `
+      <div class="space-y-6">
+        <!-- 写真アップロードセクション -->
+        <section class="glass-card p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-2">📸 ランキング背景写真</h3>
+          <p class="text-xs text-slate-500 mb-4">ランキング一覧の最上部に表示される背景写真。</p>
+
+          <div class="space-y-3">
+            ${awardeeInfo.photo ? `
+              <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                <p class="text-sm text-slate-600">✅ 写真が登録されています</p>
+                <p class="text-xs text-slate-500 mt-1">サイズ: ${(awardeeInfo.photo.base64.length / 1024).toFixed(1)} KB</p>
+              </div>
+              <button type="button" onclick="deleteAwardeePhoto()" class="px-3 py-2 bg-red-500 text-white text-sm rounded hover:bg-red-600 transition">
+                写真を削除
+              </button>
+            ` : `
+              <p class="text-sm text-slate-500">未登録</p>
+              <input type="file" id="photo-input" accept="image/*" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+              <button type="button" onclick="uploadAwardeePhoto()" class="px-4 py-2 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 transition">
+                写真をアップロード
+              </button>
+            `}
+          </div>
+        </section>
+
+        <!-- タイトル帯テキストセクション -->
+        <section class="glass-card p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-2">📝 ランキング表上部タイトル帯テキスト</h3>
+          <p class="text-xs text-slate-500 mb-4">写真の上に表示されるテキスト（例：「2026年度 開発インセンティブ ランキング」）</p>
+
+          <div class="space-y-3">
+            <textarea id="title-input" placeholder="タイトル帯テキストを入力（改行対応）" rows="3"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400 font-sans resize-none">${awardeeInfo.title ? awardeeInfo.title.text : ''}</textarea>
+
+            ${awardeeInfo.title ? `
+              <button type="button" onclick="deleteAwardeeTitle()" class="px-3 py-2 bg-red-500 text-white text-sm rounded hover:bg-red-600 transition">
+                タイトルを削除
+              </button>
+            ` : ''}
+          </div>
+        </section>
+
+        <!-- 受賞者コメント管理セクション -->
+        <section class="glass-card p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-2">💬 表彰台の受賞者コメント</h3>
+          <p class="text-xs text-slate-500 mb-4">表彰台に表示される受賞者のコメント。社員番号ごとに登録できます。</p>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="bg-slate-100">
+                  <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">社員番号</th>
+                  <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">社員名</th>
+                  <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700">コメント</th>
+                  <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700 w-20">操作</th>
+                </tr>
+              </thead>
+              <tbody id="comments-tbody" class="divide-y divide-slate-200">
+    `;
+
+    // 既存コメント表示
+    if (awardeeInfo.comments && awardeeInfo.comments.length > 0) {
+      for (const comment of awardeeInfo.comments) {
+        const empId = comment.employeeId;
+        // empNameMap から社員名を取得（事前に読み込み済み）
+        const empName = empNameMap.get(empId) || '不明';
+
+        html += `
+          <tr>
+            <td class="border border-slate-200 px-3 py-2">${escapeHtml(empId)}</td>
+            <td class="border border-slate-200 px-3 py-2">${escapeHtml(empName)}</td>
+            <td class="border border-slate-200 px-3 py-2 p-0">
+              <textarea id="comment-text-${empId}" class="w-full border-0 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none" rows="2" onchange="updateAwardeeComment('${empId}')">${escapeHtml(comment.comment)}</textarea>
+            </td>
+            <td class="border border-slate-200 px-3 py-2 text-center whitespace-nowrap">
+              <button type="button" onclick="deleteAwardeeComment('${empId}')" class="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition">
+                削除
+              </button>
+            </td>
+          </tr>
+        `;
+      }
+    }
+
+    html += `
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-4 p-4 border-t border-slate-200">
+            <p class="text-xs font-semibold text-slate-600 mb-3">新しいコメントを追加</p>
+            <div class="grid grid-cols-1 gap-3">
+              <input type="text" id="new-comment-emp-id" placeholder="社員番号（D999/99999999形式）"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400" />
+              <textarea id="new-comment-text" placeholder="コメント本文（改行対応）"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none" rows="3"></textarea>
+              <button type="button" onclick="addAwardeeComment()" class="px-4 py-2 bg-emerald-500 text-white text-sm font-semibold rounded hover:bg-emerald-600 transition">
+                追加
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 保存ボタン -->
+        <div class="flex gap-3">
+          <button type="button" onclick="saveAwardeeInfo()" class="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition">
+            💾 変更を保存
+          </button>
+          <button type="button" onclick="publishAwardeeInfo()" class="px-6 py-3 bg-gradient-to-r from-amber-500 to-amber-600 text-white font-semibold rounded-lg hover:brightness-105 transition">
+            🚀 この内容で本番公開する
+          </button>
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = html;
+  } catch (err) {
+    console.error('受賞者情報パネル描画エラー:', err);
+    container.innerHTML = `<div class="text-red-600 text-sm">❌ 読み込みエラー: ${err.message}</div>`;
+  }
+}
+
+/**
+ * 受賞者情報をサーバーに保存する
+ */
+async function saveAwardeeInfo() {
+  try {
+    // 写真は既にアップロード済み
+    // タイトル取得
+    const titleInput = document.getElementById('title-input');
+    const title = titleInput ? titleInput.value.trim() : null;
+
+    // コメント取得
+    const tbody = document.getElementById('comments-tbody');
+    const commentRows = tbody ? Array.from(tbody.querySelectorAll('tr')) : [];
+    const comments = commentRows.map(row => {
+      const cells = row.querySelectorAll('td');
+      // cells[2] は textarea を含むセル
+      const textarea = cells[2]?.querySelector('textarea');
+      return {
+        employeeId: cells[0]?.textContent?.trim() || '',
+        comment: textarea?.value?.trim() || '',
+      };
+    }).filter(c => c.employeeId && c.comment);
+
+    const res = await adminFetch('/api/admin/awardee-info', {
+      method: 'POST',
+      body: JSON.stringify({ title, comments }),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert('❌ 保存に失敗しました');
+      return;
+    }
+
+    alert('✅ 受賞者情報を保存しました。');
+    await renderAwardeeInfoPanel();
+  } catch (err) {
+    console.error('保存エラー:', err);
+    alert('❌ エラーが発生しました: ' + err.message);
+  }
+}
+
+/**
+ * 写真をアップロード
+ */
+async function uploadAwardeePhoto() {
+  const fileInput = document.getElementById('photo-input');
+  if (!fileInput || !fileInput.files[0]) {
+    alert('📸 ファイルを選択してください');
+    return;
+  }
+
+  const file = fileInput.files[0];
+  if (!file.type.startsWith('image/')) {
+    alert('❌ 画像ファイルを選択してください');
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert('❌ ファイルサイズが大きすぎます（5MB以下）');
+    return;
+  }
+
+  try {
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const base64 = e.target.result;
+
+      const res = await adminFetch('/api/admin/awardee-info', {
+        method: 'POST',
+        body: JSON.stringify({ photo: base64 }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert('❌ アップロードに失敗しました');
+        return;
+      }
+
+      alert('✅ 写真をアップロードしました。');
+      await renderAwardeeInfoPanel();
+    };
+    reader.readAsDataURL(file);
+  } catch (err) {
+    console.error('アップロードエラー:', err);
+    alert('❌ エラーが発生しました: ' + err.message);
+  }
+}
+
+/**
+ * 写真を削除
+ */
+async function deleteAwardeePhoto() {
+  if (!confirm('📸 背景写真を削除してもよろしいですか？')) return;
+
+  try {
+    const res = await adminFetch('/api/admin/awardee-info', {
+      method: 'POST',
+      body: JSON.stringify({ photo: null }),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert('❌ 削除に失敗しました');
+      return;
+    }
+
+    alert('✅ 写真を削除しました。');
+    await renderAwardeeInfoPanel();
+  } catch (err) {
+    console.error('削除エラー:', err);
+    alert('❌ エラーが発生しました: ' + err.message);
+  }
+}
+
+/**
+ * タイトルを削除
+ */
+async function deleteAwardeeTitle() {
+  if (!confirm('📝 タイトル帯テキストを削除してもよろしいですか？')) return;
+
+  try {
+    const res = await adminFetch('/api/admin/awardee-info', {
+      method: 'POST',
+      body: JSON.stringify({ title: null }),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert('❌ 削除に失敗しました');
+      return;
+    }
+
+    alert('✅ タイトルを削除しました。');
+    await renderAwardeeInfoPanel();
+  } catch (err) {
+    console.error('削除エラー:', err);
+    alert('❌ エラーが発生しました: ' + err.message);
+  }
+}
+
+/**
+ * コメントを追加
+ */
+async function addAwardeeComment() {
+  const empIdInput = document.getElementById('new-comment-emp-id');
+  const commentInput = document.getElementById('new-comment-text');
+
+  const empId = empIdInput?.value?.trim() || '';
+  const comment = commentInput?.value?.trim() || '';
+
+  if (!empId || !comment) {
+    alert('⚠️  社員番号とコメントを入力してください');
+    return;
+  }
+
+  try {
+    // 既存コメント取得
+    const res = await adminFetch('/api/admin/awardee-info');
+    if (!res.ok) throw new Error('既存データ取得失敗');
+
+    const data = await res.json();
+    const awardeeInfo = data.data || { photo: null, title: null, comments: [] };
+
+    // 重複チェック
+    const existing = awardeeInfo.comments.find(c => c.employeeId === empId);
+    if (existing) {
+      alert('⚠️  この社員番号はすでに登録されています');
+      return;
+    }
+
+    // 新コメント追加
+    awardeeInfo.comments.push({ employeeId: empId, comment });
+
+    // デバッグログ
+    console.log('💾 コメント送信準備:', {
+      empId,
+      comment,
+      commentsArray: awardeeInfo.comments,
+      bodyToSend: { comments: awardeeInfo.comments }
+    });
+
+    // 保存
+    const saveRes = await adminFetch('/api/admin/awardee-info', {
+      method: 'POST',
+      body: JSON.stringify({ comments: awardeeInfo.comments }),
+    });
+
+    const saveData = await saveRes.json();
+    console.log('💾 API レスポンス:', { status: saveRes.status, data: saveData });
+
+    if (!saveRes.ok || !saveData.ok) {
+      alert('❌ 保存に失敗しました');
+      console.error('保存エラー詳細:', saveData);
+      return;
+    }
+
+    alert('✅ コメントを追加しました。');
+    console.log('🔄 renderAwardeeInfoPanel() を再度呼び出します...');
+    await renderAwardeeInfoPanel();
+    console.log('🔄 renderAwardeeInfoPanel() 完了');
+  } catch (err) {
+    console.error('追加エラー:', err);
+    alert('❌ エラーが発生しました: ' + err.message);
+  }
+}
+
+/**
+ * コメントを更新（テキストエリアのonchangeから呼び出し）
+ */
+async function updateAwardeeComment(employeeId) {
+  try {
+    const textarea = document.getElementById(`comment-text-${employeeId}`);
+    if (!textarea) return;
+    const newComment = textarea.value.trim();
+
+    // 既存コメント取得
+    const res = await adminFetch('/api/admin/awardee-info');
+    if (!res.ok) throw new Error('既存データ取得失敗');
+
+    const result = await res.json();
+    const awardeeInfo = result.data || { photo: null, title: null, comments: [] };
+
+    // 該当するコメントを更新
+    const commentIndex = awardeeInfo.comments.findIndex(c => c.employeeId === employeeId);
+    if (commentIndex >= 0) {
+      awardeeInfo.comments[commentIndex].comment = newComment;
+      awardeeInfo.comments[commentIndex].uploadedAt = new Date().toISOString();
+    }
+
+    // 保存
+    const saveRes = await adminFetch('/api/admin/awardee-info', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(awardeeInfo)
+    });
+
+    if (!saveRes.ok) {
+      throw new Error(`保存失敗: ${saveRes.status}`);
+    }
+
+    console.log(`✅ 社員番号 ${employeeId} のコメントを更新しました（自動保存）`);
+    // 保存成功時は画面を更新しない（ユーザーの編集を継続できるように）
+  } catch (err) {
+    console.error('更新エラー:', err);
+    alert('❌ コメント更新に失敗しました: ' + err.message);
+    // エラー時のみ renderAwardeeInfoPanel() で画面をリロード
+    await renderAwardeeInfoPanel();
+  }
+}
+
+/**
+ * コメントを削除
+ */
+async function deleteAwardeeComment(employeeId) {
+  if (!confirm(`💬 社員番号 ${employeeId} のコメントを削除してもよろしいですか？`)) return;
+
+  try {
+    // 既存コメント取得
+    const res = await adminFetch('/api/admin/awardee-info');
+    if (!res.ok) throw new Error('既存データ取得失敗');
+
+    const data = await res.json();
+    const awardeeInfo = data.data || { photo: null, title: null, comments: [] };
+
+    // コメント削除
+    awardeeInfo.comments = awardeeInfo.comments.filter(c => c.employeeId !== employeeId);
+
+    // 保存
+    const saveRes = await adminFetch('/api/admin/awardee-info', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(awardeeInfo)
+    });
+
+    if (!saveRes.ok) {
+      alert('❌ 削除に失敗しました');
+      return;
+    }
+
+    // テーブルから該当行を削除
+    const rows = document.querySelectorAll(`tr`);
+    for (const row of rows) {
+      const cell = row.querySelector('td');
+      if (cell && cell.textContent === employeeId) {
+        row.remove();
+        break;
+      }
+    }
+    console.log(`✅ 社員番号 ${employeeId} のコメントを削除しました`);
+  } catch (err) {
+    console.error('削除エラー:', err);
+    alert('❌ エラーが発生しました: ' + err.message);
+  }
+}
+
+/**
+ * 受賞者情報を本番公開する
+ */
+async function publishAwardeeInfo() {
+  const confirmed = confirm('🚀 このタイミングで受賞者情報を本番公開してもよろしいですか？');
+  if (!confirmed) return;
+
+  try {
+    // publishDraft API を呼び出し（既存の公開処理）
+    const res = await adminFetch('/api/admin/publish', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert('❌ 公開に失敗しました: ' + (data.error || '不明なエラー'));
+      return;
+    }
+
+    alert('✅ 受賞者情報を本番公開しました！');
+  } catch (err) {
+    console.error('公開エラー:', err);
+    alert('❌ エラーが発生しました: ' + err.message);
   }
 }

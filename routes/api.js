@@ -1144,4 +1144,163 @@ router.post('/admin/masters/:type', (req, res) => {
   }
 });
 
+/** 受賞者情報（下書き）を取得する */
+router.get('/admin/awardee-info', (req, res) => {
+  try {
+    const masterDir = path.join(DRAFT_DATA_DIR, 'master');
+    if (!fs.existsSync(masterDir)) {
+      fs.mkdirSync(masterDir, { recursive: true });
+    }
+
+    const filepath = path.join(masterDir, 'awardee_info.json');
+
+    let awardeeInfo = {
+      photo: null,
+      title: null,
+      comments: []
+    };
+
+    if (fs.existsSync(filepath)) {
+      const content = fs.readFileSync(filepath, 'utf8');
+      awardeeInfo = JSON.parse(content);
+    }
+
+    res.json({ ok: true, data: awardeeInfo });
+  } catch (err) {
+    console.error('受賞者情報取得エラー:', err);
+    res.status(500).json({ ok: false, error: `受賞者情報の取得に失敗しました: ${err.message}` });
+  }
+});
+
+/** 受賞者情報（下書き）を保存する */
+router.post('/admin/awardee-info', (req, res) => {
+  try {
+    const masterDir = path.join(DRAFT_DATA_DIR, 'master');
+    if (!fs.existsSync(masterDir)) {
+      fs.mkdirSync(masterDir, { recursive: true });
+    }
+
+    const { photo, title, comments } = req.body || {};
+
+    // デバッグログ
+    console.log('💾 POST /api/admin/awardee-info 受信:', {
+      hasPhoto: !!photo,
+      hasTitle: !!title,
+      hasComments: !!comments,
+      commentsArray: comments,
+      commentsLength: comments?.length || 0
+    });
+
+    // 既存データを読み込む
+    const filepath = path.join(masterDir, 'awardee_info.json');
+    let awardeeInfo = {
+      photo: null,
+      title: null,
+      comments: []
+    };
+
+    if (fs.existsSync(filepath)) {
+      const content = fs.readFileSync(filepath, 'utf8');
+      awardeeInfo = JSON.parse(content);
+    }
+
+    // 写真を更新
+    if (photo !== undefined) {
+      if (photo === null) {
+        awardeeInfo.photo = null;
+      } else {
+        awardeeInfo.photo = {
+          base64: photo,
+          uploadedAt: new Date().toISOString()
+        };
+      }
+    }
+
+    // タイトルを更新
+    if (title !== undefined) {
+      if (title === null || title.trim() === '') {
+        awardeeInfo.title = null;
+      } else {
+        awardeeInfo.title = {
+          text: title,
+          uploadedAt: new Date().toISOString()
+        };
+      }
+    }
+
+    // コメントを更新
+    if (comments !== undefined && Array.isArray(comments)) {
+      awardeeInfo.comments = comments
+        .filter(c => c.employeeId && c.comment && c.comment.trim())
+        .map(c => ({
+          employeeId: c.employeeId,
+          comment: c.comment,
+          uploadedAt: new Date().toISOString()
+        }));
+    }
+
+    // ファイル保存
+    fs.writeFileSync(filepath, JSON.stringify(awardeeInfo, null, 2), 'utf8');
+    console.log('✅ 受賞者情報を保存しました');
+
+    res.json({ ok: true, data: awardeeInfo });
+  } catch (err) {
+    console.error('受賞者情報保存エラー:', err);
+    res.status(500).json({ ok: false, error: `受賞者情報の保存に失敗しました: ${err.message}` });
+  }
+});
+
+/** 受賞者コメントを削除する */
+router.delete('/admin/awardee-info/comment/:employeeId', (req, res) => {
+  try {
+    const { employeeId } = req.params;
+    const masterDir = path.join(DRAFT_DATA_DIR, 'master');
+    const filepath = path.join(masterDir, 'awardee_info.json');
+
+    if (!fs.existsSync(filepath)) {
+      return res.json({ ok: true, message: 'コメントは存在しません' });
+    }
+
+    const content = fs.readFileSync(filepath, 'utf8');
+    const awardeeInfo = JSON.parse(content);
+
+    // コメントを削除
+    awardeeInfo.comments = awardeeInfo.comments.filter(c => c.employeeId !== employeeId);
+
+    // ファイル保存
+    fs.writeFileSync(filepath, JSON.stringify(awardeeInfo, null, 2), 'utf8');
+    console.log(`✅ 社員番号 ${employeeId} のコメントを削除しました`);
+
+    res.json({ ok: true, data: awardeeInfo });
+  } catch (err) {
+    console.error('コメント削除エラー:', err);
+    res.status(500).json({ ok: false, error: `コメント削除に失敗しました: ${err.message}` });
+  }
+});
+
+/** 受賞者情報（公開用）を取得する */
+router.get('/awardee-info', (req, res) => {
+  try {
+    const masterDir = path.join(PUBLIC_DATA_DIR, 'master');
+    const filepath = path.join(masterDir, 'awardee_info.json');
+
+    let awardeeInfo = {
+      photo: null,
+      title: null,
+      comments: []
+    };
+
+    if (fs.existsSync(filepath)) {
+      const content = fs.readFileSync(filepath, 'utf8');
+      awardeeInfo = JSON.parse(content);
+    }
+
+    setNoCacheHeaders(res);
+    res.json({ ok: true, data: awardeeInfo });
+  } catch (err) {
+    console.error('受賞者情報取得エラー:', err);
+    res.status(500).json({ ok: false, error: `受賞者情報の取得に失敗しました: ${err.message}` });
+  }
+});
+
 module.exports = router;
