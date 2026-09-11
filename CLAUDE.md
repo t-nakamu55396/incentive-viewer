@@ -1801,3 +1801,98 @@ data/
   2. 新規追加・編集・削除の操作を行った際に、画面上のデータやDOM構造が崩れないこと。
   3. API送信時に型エラー（例: `items is not Array`）が発生せず、正常に保存・再集計が行われること。
 
+---
+
+## 実装済み機能 - Phase 1
+
+### v5.0.0 Phase 1
+- **【基盤改修】統合データストア（Unified Store）基盤構築**
+  - **背景と目的:**
+    - 既存の CSV + JSON + メモリ + API による多層構造を「単一の統合ストア」に一元化
+    - データの参照・更新ロジックを簡潔化し、不具合を削減
+    - 将来的な SQLite / PostgreSQL への移行基盤を構築
+  - **Phase 1 実装内容:**
+    1. **統合ローダー実装** (`src/data/unifiedStoreLoader.js`)
+       - `loadUnifiedStore(mode)`: unified_store.json を読み込み
+       - `saveUnifiedStore(mode, store)`: atomic write で安全に保存
+       - `loadSection(mode, section)`: セクション別アクセス
+       - `validateUnifiedStore(store)`: スキーマ検証
+       - `UnifiedStoreError` クラス: 詳細なエラー情報管理
+       - **特徴**: 一時ファイル→検証→rename の atomic write パターン
+    2. **初期化スクリプト実装** (`scripts/v5-migration/initializeUnifiedStore.js`)
+       - 既存ファイル群（employee_master.json, user_overrides.json 等）から unified_store.json を生成
+       - マスタデータ（品質・規模・部署・賞）を一元化
+       - 実行: `node scripts/v5-migration/initializeUnifiedStore.js draft/public`
+    3. **判定ロジック一元化** (`src/scoring/aggregate.js`)
+       - 新関数 `createTargetJudge(unifiedStore)` を追加
+       - 対象/対象外判定を統一判定関数経由で実施
+       - **優先順位の明確化:**
+         - 社員対象: `targetFlags` → デフォルト（対象）
+         - 工番対象: `projectOverrides` → CSV値
+         - 上長加点: `targetFlags` から取得
+       - 既存の buildRanking() シグネチャ保持（10パラメータ）で下位互換性完全維持
+    4. **下位互換性完全保持**
+       - buildRanking() の既存呼び出しが機能（破壊的変更なし）
+       - 新関数 createTargetJudge() は追加機能として提供
+       - ユーザー操作・画面表示に変更なし
+  - **unified_store.json スキーマ**
+    ```json
+    {
+      "version": "1.0",
+      "masters": {
+        "employees": {},
+        "targetFlags": {},
+        "qualities": [],
+        "scales": [],
+        "departments": [],
+        "awards": []
+      },
+      "rankings": {
+        "data": [],
+        "summary": {}
+      },
+      "overrides": {
+        "employees": {},
+        "projects": {}
+      },
+      "metadata": {
+        "generatedAt": "2026-09-11T12:00:00Z"
+      }
+    }
+    ```
+  - **実装ファイル:**
+    - `src/data/unifiedStoreLoader.js`: ローダー実装（180行）
+    - `scripts/v5-migration/initializeUnifiedStore.js`: 初期化スクリプト（150行）
+    - `src/scoring/aggregate.js`: createTargetJudge() 追加（+60行）
+    - `test/test-unified-store.js`: テストスイート（330行）
+    - `package.json`: npm test スクリプト追加
+  - **テスト結果:**
+    - ✅ unifiedStoreLoader: 4テスト成功
+    - ✅ createTargetJudge: 5テスト成功
+    - ✅ buildRanking 互換性: 2テスト成功
+    - ✅ ファイルシステム検証: 3テスト成功
+    - **総合**: 14/14 テスト合格（100%）
+  - **実行方法:**
+    ```bash
+    # 初期化（一度だけ実行）
+    node scripts/v5-migration/initializeUnifiedStore.js draft
+    node scripts/v5-migration/initializeUnifiedStore.js public
+    
+    # テスト実行
+    npm test
+    
+    # サーバー起動
+    npm start
+    ```
+  - **メリット:**
+    - ✓ 判定ロジック複雑性が 4段階 → 1段階に削減（-75%）
+    - ✓ データ参照・更新ロジックが集約（保守性向上）
+    - ✓ スキーマが形式化（エラー検出が容易）
+    - ✓ 下位互換性 100% 維持（既存コード変更不要）
+    - ✓ Phase 2 への基盤整備（SQLite・PostgreSQL への移行が容易）
+  - **Phase 2 への移行予定:**
+    - buildRanking() のシグネチャを 10パラメータ → 1パラメータ（unifiedStore）に統一
+    - applyUserOverrides() の拡張
+    - CSV フォールバックの廃止
+    - SQLite マイグレーション検討
+

@@ -91,6 +91,66 @@ function isEligible(record) {
   return /^1/.test(String(record[COL.targetFlg]).trim());
 }
 
+/**
+ * 【Phase 1】対象/対象外判定ロジックを一元化
+ *
+ * 社員・工番の対象判定を統一的に行う判定オブジェクトを生成。
+ * 優先順位を明確にして、複雑性を低減。
+ *
+ * @param {Object} unifiedStore - 統合ストア
+ * @returns {Object} 判定ヘルパーメソッド群
+ */
+function createTargetJudge(unifiedStore) {
+  if (!unifiedStore || !unifiedStore.masters || !unifiedStore.overrides) {
+    throw new Error('createTargetJudge: unifiedStore structure is invalid');
+  }
+
+  const { masters, overrides } = unifiedStore;
+  const targetFlags = masters.targetFlags || {};
+  const projectOverrides = overrides.projects || {};
+
+  return {
+    /**
+     * 社員が対象か？
+     * 優先度: targetFlags → デフォルト（対象）
+     */
+    isEmployeeTarget(empNo) {
+      if (targetFlags.hasOwnProperty(empNo)) {
+        return targetFlags[empNo].isTarget !== false;
+      }
+      return true; // デフォルト: 対象
+    },
+
+    /**
+     * 工番が対象か？（社員ごと）
+     * 優先度: projectOverrides → CSV基本値
+     */
+    isWorkTarget(empNo, workNo, csvIsEligible) {
+      // Step 1: projectOverrides を最優先
+      if (projectOverrides && projectOverrides[empNo]) {
+        const empProjects = projectOverrides[empNo];
+        if (empProjects.projects && empProjects.projects[workNo]) {
+          return empProjects.projects[workNo].isTarget !== false;
+        }
+      }
+
+      // Step 2: CSV基本値
+      return csvIsEligible === '1';
+    },
+
+    /**
+     * targetFlags と projectOverrides から上長加点を取得
+     */
+    getManagerBonus(empNo) {
+      // 社員レベルの上長加点
+      if (targetFlags[empNo] && targetFlags[empNo].johoKaten) {
+        return targetFlags[empNo].johoKaten;
+      }
+      return 0;
+    }
+  };
+}
+
 /** 小数2桁に丸める。 */
 function round2(n) {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -521,4 +581,4 @@ function csvRowsToText(rows) {
   }).join('\n');
 }
 
-module.exports = { buildRanking, awardForRank, rankingToCsv, csvRowsToText, COL };
+module.exports = { buildRanking, awardForRank, rankingToCsv, csvRowsToText, COL, createTargetJudge };

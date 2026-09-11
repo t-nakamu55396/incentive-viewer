@@ -1,0 +1,36 @@
+{
+  "version": "1.0",
+  "generatedAt": "2026-09-11T05:40:35.210Z",
+  "lastModifiedAt": "2026-09-11T05:40:35.211Z",
+  "masters": {
+    "employees": {},
+    "targetFlags": {},
+    "qualities": [],
+    "scales": [],
+    "departments": [],
+    "awards": []
+  },
+  "rankings": {
+    "byEmpNo": {}
+  },
+  "overrides": {
+    "employees": {},
+    "projects": {}
+  },
+  "metadata": {
+    "source": "initializeUnifiedStore()",
+    "mode": "public",
+    "csvInputs": {
+      "extractData": "2026-09-11T05:40:35.211Z",
+      "extractAll": "2026-09-11T05:40:35.211Z"
+    },
+    "statistics": {
+      "totalEmployees": 0,
+      "targetEmployees": 0,
+      "totalWorks": 343,
+      "targetWorks": 0,
+      "outOfScopeWorks": 0,
+      "processTimeMs": 0
+    }
+  }
+}

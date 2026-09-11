@@ -8,7 +8,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "build:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/tailwind.css --minify",
-    "watch:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/tailwind.css --watch"
+    "watch:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/tailwind.css --watch",
+    "test": "node test/test-unified-store.js"
   },
   "keywords": [],
   "author": "",
