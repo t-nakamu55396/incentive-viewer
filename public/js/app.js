@@ -5524,7 +5524,7 @@ async function openWorkEditModal(workNo) {
       const empName = emp?.社員名 || escapeHtml(row.社員名 || '？');
       const deptCd = emp?.部署CD || row.部署コード || '—';
       const hours = parseFloat(row.時間) || 0;
-      const対工期 = row.対工期 ? escapeHtml(String(row.対工期).trim()) : '—';
+      const 対工期 = row.対工期 ? escapeHtml(String(row.対工期).trim()) : '—';
 
       // 対象外フラグ判定
       const override = employeeOverrides?.[empId];
