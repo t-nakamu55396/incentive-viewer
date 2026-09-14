@@ -810,6 +810,29 @@ router.post('/admin/employee-master/update', async (req, res) => {
       }
     }
 
+    // 【重要】employee_master.json を直接更新（buildRanking が参照するため）
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      const masterPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+
+      if (fs.existsSync(masterPath)) {
+        const master = JSON.parse(fs.readFileSync(masterPath, 'utf-8'));
+        if (master.employees && master.employees[normalizedEmpNo]) {
+          // target_type を更新
+          master.employees[normalizedEmpNo].target_type = targetType;
+          // out_of_scope_reason を更新（対象外の場合のみ）
+          master.employees[normalizedEmpNo].out_of_scope_reason = targetType === '対象外' ? (outOfScopeReason || '') : '';
+          // 更新を保存
+          fs.writeFileSync(masterPath, JSON.stringify(master, null, 2), 'utf-8');
+          console.log(`[更新] employee_master.json を更新しました: ${normalizedEmpNo} → target_type: ${targetType}`);
+        }
+      }
+    } catch (masterErr) {
+      console.error('[警告] employee_master.json の更新に失敗:', masterErr.message);
+      // 警告のみ（employee_master.json の更新失敗は unified_store 更新済みなので継続）
+    }
+
     // 再集計処理
     try {
       recalculateDraft();

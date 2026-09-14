@@ -990,13 +990,14 @@ function workSection(label, items) {
 }
 
 /**
- * 対象外案件の箇条書きセクション（無ければ空文字）。品質／不備ツールチップ共通。
- * 抽出データ(ALL).csv に載るが、抽出データ.csv で対象FLG=1 でない工番を一覧表示する。
+ * 【v5.0.2修復】対象外案件の箇条書きセクション（無ければ空文字）。
+ * details から 対象FLG === 0（対象外工番）を抽出して表示。
  */
 function outOfScopeBlock(row) {
-  if (!Array.isArray(row.対象外案件) || !row.対象外案件.length) return '';
-  const items = row.対象外案件.map(
-    (w) => `・${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)}`
+  const outOfScopeItems = (row.details || []).filter(d => d.対象FLG === 0);
+  if (!Array.isArray(outOfScopeItems) || !outOfScopeItems.length) return '';
+  const items = outOfScopeItems.map(
+    (w) => `・${escapeHtml(w.工番)} / ${escapeHtml(w.案件名)}`
   );
   const lis = items.map((t) => `<li class="leading-relaxed">${t}</li>`).join('');
   return `
@@ -1007,7 +1008,9 @@ function outOfScopeBlock(row) {
 function tipQuality(row) {
   const lead =
     `【品質】対工期進捗率の平均<b class="text-gold">${fmtPct(row.平均対工期)}</b>⇒<b class="text-gold">${fmtPt(row.品質)}</b>pt`;
-  const items = row.details.map(
+  // 【v5.0.2修復】対象工番（対象FLG === 1）のみを表示
+  const targetItems = (row.details || []).filter(d => d.対象FLG === 1);
+  const items = targetItems.map(
     (d) =>
       `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対工期：${fmtPct(d.対工期)}`
   );
@@ -1019,13 +1022,15 @@ function tipQuality(row) {
 }
 
 function tipProductivity(row) {
+  // 【v5.0.2修復】対象工番（対象FLG === 1）のみを計算
+  const targetDetails = (row.details || []).filter(d => d.対象FLG === 1);
   const avg = (key) => {
-    const vals = row.details.map((d) => d[key]).filter((v) => v != null);
+    const vals = targetDetails.map((d) => d[key]).filter((v) => v != null);
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   };
   const lead =
     `【生産性】「収益対応時間<span class="text-sky-300 font-semibold">${fmtPt(avg('収益対応時間'))}</span>時間÷総労働時間<span class="text-sky-300 font-semibold">${fmtPt(avg('総労働時間'))}</span>時間」 ⇒<span class="text-sky-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
-  const items = row.details.map(
+  const items = targetDetails.map(
     (d) =>
       `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対応時間：${fmtHours(d.算出対象時間)}`
   );
@@ -1036,10 +1041,12 @@ function tipProductivity(row) {
 }
 
 function tipRevenue(row) {
-  const totalRevenue = row.details.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
+  // 【v5.0.2修復】対象工番（対象FLG === 1）のみを計算・表示
+  const targetDetails = (row.details || []).filter(d => d.対象FLG === 1);
+  const totalRevenue = targetDetails.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
   const lead =
     `【収益力】収益金額合計<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt`;
-  const items = row.details.map(
+  const items = targetDetails.map(
     (d) =>
       `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 収益金額：${fmtYen(d.収益金額)}`
   );
@@ -1053,20 +1060,23 @@ function tipTotal(row) {
   // サブタイトル
   const lead = `<b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんの合計 <b class="text-amber-300">${fmtPt(row.合計)}pt</b> の内訳です。`;
 
+  // 【v5.0.2修復】対象工番（対象FLG === 1）のみを使用
+  const targetDetails = (row.details || []).filter(d => d.対象FLG === 1);
+
   // ========== 品質 ==========
   const qualityText =
     `・【品質】対工期進捗率の平均<span class="text-amber-300 font-semibold">${fmtPct(row.平均対工期)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.品質)}</span>pt`;
 
   // ========== 生産性 ==========
   const avg = (key) => {
-    const vals = row.details.map((d) => d[key]).filter((v) => v != null);
+    const vals = targetDetails.map((d) => d[key]).filter((v) => v != null);
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   };
   const productivityText =
     `・【生産性】「収益対応時間<span class="text-amber-300 font-semibold">${fmtPt(avg('収益対応時間'))}</span>時間÷総労働時間<span class="text-amber-300 font-semibold">${fmtPt(avg('総労働時間'))}</span>時間」 ⇒<span class="text-amber-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
 
   // ========== 収益力 ==========
-  const totalRevenue = row.details.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
+  const totalRevenue = targetDetails.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
   const revenueText =
     `・【収益力】収益金額合計<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt`;
 
@@ -1080,7 +1090,7 @@ function tipTotal(row) {
 
   // ========== 案件明細リストの統合表示 ==========
   // [対象案件]セクション
-  const targetItems = row.details.map(
+  const targetItems = targetDetails.map(
     (d) =>
       `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対工期：${fmtPct(d.対工期)} / 対応時間：${fmtHours(d.算出対象時間)} / 収益金額：${fmtYen(d.収益金額 || 0)}`
   );
@@ -1110,20 +1120,28 @@ function tipTotal(row) {
  * 対象外案件ごとの「対象外理由」を表示する。
  */
 function tipDeficiency(row) {
-  // 対象外案件のリスト表示（対象外理由を含む）
+  // 【v5.0.2修復】details から 対象FLG === 0 の対象外案件を抽出
   let outOfScopeItemsHtml = '';
-  if (Array.isArray(row.対象外案件) && row.対象外案件.length > 0) {
-    const items = row.対象外案件.map((w) => {
-      const reasonText = w.対象外理由 && String(w.対象外理由).trim()
-        ? escapeHtml(w.対象外理由)
-        : '対象外の工番作業';
-      return `・${escapeHtml(w.工番)} / ${escapeHtml(w.工番名)} / 対象外理由：${reasonText}`;
+  const outOfScopeItems = (row.details || []).filter(d => d.対象FLG === 0);
+  if (Array.isArray(outOfScopeItems) && outOfScopeItems.length > 0) {
+    const items = outOfScopeItems.map((w) => {
+      return `・${escapeHtml(w.工番)} / ${escapeHtml(w.案件名)}`;
     });
     outOfScopeItemsHtml = workSection('[対象外案件・開発作業以外]', items);
   }
 
+  // 【v5.0.4修復】employee_master.json から対象外理由を取得
+  let reasonText = '';
+  const emp = allEmployeesData ? allEmployeesData.find(e => e.社員番号 === row.社員番号) : null;
+  if (emp && emp.out_of_scope_reason) {
+    reasonText = `<p class="leading-relaxed text-slate-300 mt-2">
+      <span class="text-amber-200">対象外理由:</span> ${escapeHtml(emp.out_of_scope_reason)}
+    </p>`;
+  }
+
   const body =
     `<p class="leading-relaxed text-slate-200"><b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんはインセンティブ支給無しです。</p>` +
+    reasonText +
     outOfScopeItemsHtml;
   return tipShell('インセンティブ支給無し', 'bg-amber-400', body);
 }
@@ -1958,8 +1976,8 @@ async function performSearch() {
         // 部署CDと部署名：複数のキー名に対応（フォールバック構造）
         const deptCd = emp['部署CD'] || emp.dept_cd || emp.deptCode || emp.department_code || '—';
         const deptName = emp['部署名'] || emp.dept_name || emp.deptName || emp.department_name || '—';
-        const invalidReason = emp['不備理由'] || '';
         const hasModification = emp.hasModification ? '✏️' : '';
+        // 【v5.0.4修復】不備理由フィールド廃止（employee_master.json の out_of_scope_reason を使用）
 
         // ✅ API から返されたデータは既に overrides が適用済み
         // 対象区分から直接判定（API で設定された値を優先使用）
@@ -2217,12 +2235,12 @@ async function openEditModal(employeeId) {
     managerBonus.value = emp['上長加点'] || 0;
   }
 
-  // 対象外理由を設定（Phase 3 改修）【v4.0.0 修正】
+  // 対象外理由を設定（Phase 3 改修）【v5.0.4修復: employee_master.json から取得】
   const reasonEl = document.getElementById('modal-reason');
   if (reasonEl) {
-    // 対象外社員の場合、不備理由を設定
+    // 対象外社員の場合、employee_master.json の out_of_scope_reason を設定
     if (emp['不備']) {
-      reasonEl.value = emp['不備理由'] || '';
+      reasonEl.value = emp.out_of_scope_reason || emp['対象外理由'] || '';
       reasonEl.disabled = false; // 編集可能
     } else {
       reasonEl.value = '';
@@ -2325,7 +2343,14 @@ async function openEditModal(employeeId) {
         const reasonFromOverrides = detail['対象外理由'] || '';
 
         const row = document.createElement('tr');
-        row.className = isTargetFromOverrides ? 'hover:bg-blue-50/30 modal-project-row' : 'bg-slate-50 hover:bg-slate-100/50 modal-project-row';
+        // 【v5.0.0修復】ALL由来工番（isFromAllData === true）には .all-only-row クラスを追加（初期表示時に非表示）
+        // CSV登録工番（対象FLG=0含む）は初期状態で表示
+        const isAllOnly = detail.isFromAllData === true;
+        const rowClass = isAllOnly
+          ? 'bg-slate-50 hover:bg-slate-100/50 modal-project-row all-only-row'
+          : (isTargetFromOverrides ? 'hover:bg-blue-50/30 modal-project-row' : 'bg-slate-50 hover:bg-slate-100/50 modal-project-row');
+        row.className = rowClass;
+        if (isAllOnly) row.style.display = 'none';  // 初期状態：ALL由来工番は非表示
         row.innerHTML = `
           <td class="px-3 py-2 text-sm font-mono text-slate-700">${escapeHtml(workNo)}</td>
           <td class="px-3 py-2 text-sm text-slate-700">${escapeHtml(projectName)}</td>
@@ -2368,62 +2393,11 @@ async function openEditModal(employeeId) {
       });
     }
 
-    // 対象外案件を表示（初期状態は非表示）
-    if (emp.対象外案件 && emp.対象外案件.length > 0) {
-      emp.対象外案件.forEach((outOfScope, idx) => {
-        const detailCount = (emp.details && emp.details.length) || 0;
-        const workNo = String(outOfScope.工番 || '—').trim();
-        const projectName = String(outOfScope.工番名 || '—').trim();
-        const outOfScopeReason = String(outOfScope.対象外理由 || '—').trim();
-
-        const checkboxId = `project-target-out-${idx}`;
-        const reasonId = `project-reason-out-${idx}`;
-
-        const row = document.createElement('tr');
-        row.className = 'bg-slate-50 hover:bg-slate-100/50 modal-project-row all-only-row';
-        row.setAttribute('data-all-only', 'true');
-        row.style.display = 'none';  // 初期状態：非表示
-        row.innerHTML = `
-          <td class="px-3 py-2 text-sm font-mono text-slate-600">${escapeHtml(workNo)}</td>
-          <td class="px-3 py-2 text-sm text-slate-600">${escapeHtml(projectName)}</td>
-          <td class="px-3 py-2 text-right text-sm text-slate-600">—</td>
-          <td class="px-3 py-2 text-right text-sm text-slate-600">—</td>
-          <td class="px-3 py-2 text-right text-sm font-semibold text-slate-600">—</td>
-          <td class="px-3 py-2 text-center">
-            <label class="inline-flex items-center gap-1.5 cursor-pointer">
-              <input type="checkbox" id="${checkboxId}" class="project-target-check w-4 h-4 text-green-600 cursor-pointer"
-                data-work-no="${escapeHtml(workNo)}">
-              <span class="text-xs text-slate-600 font-medium">対象外</span>
-            </label>
-          </td>
-          <td class="px-3 py-2">
-            <input type="text" id="${reasonId}" class="project-reason-input w-full px-2 py-1 text-sm border border-slate-200 rounded bg-white text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-200"
-              data-work-no="${escapeHtml(workNo)}"
-              value="${escapeHtml(outOfScopeReason)}"
-              placeholder="理由を入力">
-          </td>
-        `;
-
-        projectsBody.appendChild(row);
-
-        const checkbox = row.querySelector(`#${checkboxId}`);
-        const reasonInput = row.querySelector(`#${reasonId}`);
-        const label = row.querySelector(`label`);
-
-        checkbox.addEventListener('change', () => {
-          // チェック状態を反転：チェックあり（対象）→ 理由disabled、チェックなし（対象外）→ 理由enabled
-          reasonInput.disabled = checkbox.checked;
-          if (!checkbox.checked) {
-            reasonInput.focus();
-          }
-          // ラベルテキストを動的に更新（テキストのみ、記号なし）
-          label.querySelector('span').textContent = checkbox.checked ? '対象' : '対象外';
-        });
-      });
-    }
+    // 【v5.0.0修復】ALL由来工番（isIncludedInScoring === false）も details に含まれるため、対象外案件配列は廃止
+    // 既存の details 表示ロジック（2297-2369）で全案件を自動処理
 
     // 工番がない場合のプレースホルダー
-    if ((!emp.details || emp.details.length === 0) && (!emp.対象外案件 || emp.対象外案件.length === 0)) {
+    if (!emp.details || emp.details.length === 0) {
       const emptyRow = document.createElement('tr');
       emptyRow.innerHTML = `
         <td colspan="7" class="px-3 py-4 text-center text-sm text-slate-500">
@@ -5466,32 +5440,54 @@ async function openWorkEditModal(workNo) {
     });
 
     tbody.innerHTML = sortedRecords.map((row, idx) => {
-      const empId = String(row.社員番号).trim();
-      const emp = allEmployeesData.find(e => String(e.社員番号).trim() === empId);
+      const empId = String(row.社員番号 || '').trim();
+      const emp = allEmployeesData.find(e => String(e.社員番号 || '').trim() === empId);
       const empName = emp?.社員名 || escapeHtml(row.社員名 || '？');
       const deptCd = emp?.部署CD || row.部署コード || '—';
-      const hours = parseFloat(row.時間) || 0;
-      const 対工期 = row.対工期 ? escapeHtml(String(row.対工期).trim()) : '—';
 
-      // ✅ 対象外フラグ判定：emp.details から取得
-      // employeeOverrides は不要（API が既に overrides を適用済み）
-      const detail = emp?.details?.find(d => String(d.工番).trim() === String(workNo).trim());
-      const isTarget = detail ? detail.対象 !== false : true;  // detail に対象FLG が含まれているはず
+      // 【v5.0.0修復】工番明細は details のみから取得（isIncludedInScoring フラグで区別）
+      const detail = emp?.details?.find(d => String(d.工番 || '').trim() === String(workNo).trim());
+
+      // 時間の取得（優先順: detail.算出対象時間 > detail.時間 > row.時間 > 0）
+      const rawHours = detail?.算出対象時間 ?? detail?.時間 ?? row.時間 ?? 0;
+      const hours = parseFloat(rawHours) || 0;
+
+      // 対工期の取得（数値型チェック）
+      const rawTaiKoki = detail?.対工期;
+      const taiKokiText = (rawTaiKoki !== null && rawTaiKoki !== undefined && !isNaN(Number(rawTaiKoki)))
+        ? `${Number(rawTaiKoki).toFixed(2)}%`
+        : '—';
+
+      // 品質ptの取得（数値型チェック）
+      const rawQualityPt = detail?.品質pt;
+      const qualityPtText = (rawQualityPt !== null && rawQualityPt !== undefined && !isNaN(Number(rawQualityPt)))
+        ? fmtPt(rawQualityPt)
+        : '—';
+
+      // 対象外フラグ判定
+      const isTarget = detail ? detail.対象FLG !== 0 : true;
+
+      // オーバーライド理由の取得
+      const projectStatus = emp?.projectStatuses?.find(p => String(p.workNo || '').trim() === String(workNo).trim());
+      const reasonText = projectStatus?.reason || detail?.対象外理由 || '';
 
       return `
         <tr class="hover:bg-slate-50 transition">
           <td class="px-2 py-2 text-center font-medium text-slate-900">${escapeHtml(empId)}</td>
-          <td class="px-2 py-2 text-slate-900">${empName}</td>
+          <td class="px-2 py-2 text-slate-900">${escapeHtml(empName)}</td>
           <td class="px-2 py-2 text-center text-slate-700">${escapeHtml(deptCd)}</td>
           <td class="px-2 py-2 text-right text-slate-900">${fmt2(hours)}</td>
           <td class="px-2 py-2 text-center">
-            <input type="checkbox" class="work-modal-target-check w-4 h-4" data-emp-id="${escapeHtml(empId)}" data-work-no="${escapeHtml(workNo)}" ${isTarget ? 'checked' : ''} />
+            <input type="checkbox" class="work-modal-target-check w-4 h-4 text-green-600 cursor-pointer"
+              data-emp-id="${escapeHtml(empId)}" data-work-no="${escapeHtml(workNo)}" ${isTarget ? 'checked' : ''} />
           </td>
           <td class="px-2 py-2 text-slate-700">
-            <input type="text" class="work-modal-reason-input w-full px-2 py-1 border border-slate-300 rounded text-xs" data-emp-id="${escapeHtml(empId)}" data-work-no="${escapeHtml(workNo)}" placeholder="理由" value="${escapeHtml(projectStatus?.reason || '')}" />
+            <input type="text" class="work-modal-reason-input w-full px-2 py-1 border border-slate-300 rounded text-xs"
+              data-emp-id="${escapeHtml(empId)}" data-work-no="${escapeHtml(workNo)}"
+              placeholder="理由" value="${escapeHtml(reasonText)}" ${isTarget ? 'disabled' : ''} />
           </td>
-          <td class="px-2 py-2 text-right text-slate-700">${対工期}</td>
-          <td class="px-2 py-2 text-right text-slate-900">—</td>
+          <td class="px-2 py-2 text-right text-slate-700">${taiKokiText}</td>
+          <td class="px-2 py-2 text-right text-slate-900 font-semibold">${qualityPtText}</td>
         </tr>
       `;
     }).join('');

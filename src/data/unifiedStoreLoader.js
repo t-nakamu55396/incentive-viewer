@@ -199,8 +199,8 @@ function validateUnifiedStore(store) {
     }
   }
 
-  // マスタセクションの検証
-  const requiredMasters = ['employees', 'targetFlags', 'qualities', 'scales', 'departments', 'awards'];
+  // 【v5.0.3修復】マスタセクションの検証：employees は削除（employee_master.json が真実のソース）
+  const requiredMasters = ['targetFlags', 'qualities', 'scales', 'departments', 'awards'];
   for (const master of requiredMasters) {
     if (!store.masters.hasOwnProperty(master)) {
       throw new UnifiedStoreError(

@@ -1896,3 +1896,43 @@ data/
     - CSV フォールバックの廃止
     - SQLite マイグレーション検討
 
+### v5.0.4
+- **【修復】不備理由の完全廃止・employee_master.json への統一**
+  - **背景と目的:**
+    - 集計.csv アップロード機能の廃止に伴い、集計.csv の「不備理由」は意味がなくなった
+    - rankingToCsv() で自動生成される集計.csv には不備理由列が含まれない
+    - loadDeficiencyReasons() は常に空の結果を返していた
+    - 対象外理由を employee_master.json の `out_of_scope_reason` に一元化
+  - **実装内容:**
+    1. **buildRanking() から「不備理由」フィールド削除**
+       - aggregate.js Line 594 の「不備理由」フィールドを削除
+       - パラメータから `reasons` を削除（10パラメータ → 9パラメータ）
+    2. **rankingService.js で不備理由の読み込み処理削除**
+       - loadDeficiencyReasons() インポート削除
+       - reasons 変数の初期化・読み込み処理削除
+       - buildRanking() 呼び出しから reasons パラメータ削除
+    3. **allEmployees に `out_of_scope_reason` を追加**
+       - allEmployees 構築時に `out_of_scope_reason` フィールドを追加（Line 627）
+       - 詳細編集モーダルで社員の対象外理由を表示可能に
+    4. **ツールチップの改善**
+       - tipDeficiency() で employee_master.json から `out_of_scope_reason` を取得・表示
+       - ツールチップに対象外理由を表示（「対象外理由: 維持メンテ要員のため」）
+    5. **詳細編集モーダルの修正**
+       - openEditModal() で emp.out_of_scope_reason を参照
+       - 「ランキング集計対象外理由」フィールドに自動入力
+  - **実装ファイル:**
+    - `src/scoring/aggregate.js`: buildRanking() シグネチャ修正、「不備理由」フィールド削除
+    - `src/rankingService.js`: reasons 削除、allEmployees に out_of_scope_reason 追加
+    - `public/js/app.js`: tipDeficiency(), openEditModal() 修正
+  - **テスト結果:**
+    - ✅ buildRanking() 構文エラーなし
+    - ✅ rankingService.js 構文エラーなし
+    - ✅ サーバー起動成功
+    - ✅ allEmployees に out_of_scope_reason が含まれることを確認
+    - ✅ 対象外社員の理由が正しく表示（「維持メンテ要員のため」等）
+  - **メリット:**
+    - ✓ 不要なデータ処理が削除され、コードが簡潔化
+    - ✓ データソースが一元化（employee_master.json）
+    - ✓ ツールチップで対象外理由が明確に表示
+    - ✓ 詳細編集モーダルで対象外理由が正しく入力される
+

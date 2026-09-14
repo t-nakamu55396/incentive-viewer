@@ -169,30 +169,229 @@ function round2(n) {
  *
  * @param {Array<Object>} records 抽出データのレコード配列
  * @param {{quality:Array, scale:Array, departments:Map}} masters
- * @param {Map<string,string>} [reasons] 社員番号→不備理由（集計.csv 由来）
  * @param {Set<string>} [excludedIds] 集計.csv「対象外者」セクションの社員番号（FLG問わず完全除外）
  * @param {Map<string,Array<{工番:string,工番名:string}>>} [allWorks] 社員番号→全工番リスト（抽出データ(ALL).csv 由来）
  * @param {Map<string,string>} [aiRatings] 社員番号→AI評価テキスト（AI評価.csv 由来。社員名ホバー表示用）
  * @param {Set<string>} [validEmployeeIds] 集計.csv の有効社員番号（このSetに含まれる社員のみ処理対象）
- * @param {Map<string,string>} [outOfScopeReasons] 工番→対象外理由（抽出データ.csv 由来）
- * @param {Object} [employeeMaster] employee_master.json（{employees: {emp_no: {target_type, ...}}}）
+ * @param {Map<string,Map>} [outOfScopeReasons] 工番→対象外理由（抽出データ.csv 由来）
+ * @param {Object} [employeeMaster] employee_master.json（{employees: {emp_no: {target_type, out_of_scope_reason, ...}}}）
  * @param {Map<string,Map>} [projectOverrides] 社員番号→{工番→{isTarget, reason}}（user_overrides.json 由来、工番別フラグ）
- * @returns {Array<Object>} 合計降順・順位付きのランキング
+ * @returns {Array<Object>} 合計降順・順位付きのランキング（「不備理由」フィールド廃止、v5.0.4）
  */
-function buildRanking(records, masters, reasons = new Map(), excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map(), employeeMaster = null, projectOverrides = null) {
+function buildRanking(records, masters, excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map(), employeeMaster = null, projectOverrides = null, allWorksWithHours = null) {
+  // 【v5.0.3修復】employeeOverrides パラメータ削除 → employee_master.json が真実のソース
+  // 【v5.0.4修復】reasons パラメータ削除 → 不備理由廃止、employee_master.json の out_of_scope_reason を使用
   const byEmployee = new Map();
 
+  // 【v5.0.2修復】取得元統一：allWorksWithHours をベースに全工番を処理
+  // records を recordsMap に変換（対象FLG・計算値参照用）
+  const recordsMap = new Map();
   for (const rec of records) {
+    const empId = String(rec[COL.empId]).trim();
+    const workNo = String(rec[COL.workNo]).trim();
+    if (empId && workNo) {
+      const key = `${empId}|${workNo}`;
+      recordsMap.set(key, rec);
+    }
+  }
+
+  // allWorksWithHours が存在する場合：ALL.csv ベースでループ
+  if (allWorksWithHours && allWorksWithHours instanceof Map && allWorksWithHours.size > 0) {
+    for (const [empId, worksMap] of allWorksWithHours.entries()) {
+      if (!empId || !worksMap || !(worksMap instanceof Map)) continue;
+
+      // 【v5.0.3修復】社員対象判定の一元化：employee_master.json のみ参照
+      let isExcluded = false;
+
+      // employee_master.json が唯一の真実のソース
+      if (employeeMaster && employeeMaster.employees && employeeMaster.employees[empId]) {
+        const masterEmp = employeeMaster.employees[empId];
+        // target_type === "対象外" の場合のみ除外（その他は対象）
+        if (masterEmp.target_type === '対象外') {
+          isExcluded = true;
+        }
+      } else if (excludedIds.has(empId)) {
+        // employee_master に未登録の場合のみ excludedIds をチェック（後方互換性）
+        isExcluded = true;
+      }
+
+      if (isExcluded) continue;
+
+      // 有効社員リスト確認
+      if (validEmployeeIds.size > 0 && !validEmployeeIds.has(empId)) continue;
+
+      // 社員枠の作成
+      if (!byEmployee.has(empId)) {
+        let deptCd = '';
+        let empName = '';
+        let skillPosition = '';
+
+        if (employeeMaster?.employees?.[empId]) {
+          const masterEmp = employeeMaster.employees[empId];
+          deptCd = masterEmp.dept_cd || '';
+          empName = masterEmp.emp_name || '';
+          skillPosition = masterEmp.skill_position || '';
+        }
+
+        byEmployee.set(empId, {
+          部署CD: deptCd,
+          社員番号: empId,
+          社員名: empName,
+          スキルポジション: skillPosition,
+          _qualityPts: [],
+          _productivityVals: [],
+          _progressVals: [],
+          _revenueAmounts: [],
+          _hasEligible: false,
+          details: [],
+        });
+      }
+
+      const emp = byEmployee.get(empId);
+
+      // 工番ごとのループ
+      for (const [workNo, workInfo] of worksMap.entries()) {
+        const workNo_str = String(workNo).trim();
+        const rec = recordsMap.get(`${empId}|${workNo_str}`);
+
+        // 対象FLG判定：CSV から取得、なければ ALL由来（デフォルト対象）
+        let finalIsTarget = true;
+        if (rec) {
+          finalIsTarget = isEligible(rec);
+        }
+
+        // projectOverrides で上書き
+        if (projectOverrides && projectOverrides instanceof Map) {
+          const empProjects = projectOverrides.get(empId);
+          if (empProjects?.projects?.[workNo_str] !== undefined) {
+            finalIsTarget = empProjects.projects[workNo_str].isTarget !== false;
+          }
+        }
+
+        // 対象外工番：表示用値のみ計算
+        if (!finalIsTarget) {
+          let projectName = workInfo.工番名 || '';
+          let progress = null;
+          let qTier = { pt: null, label: '—' };
+          let prod = null;
+          let amount = null;
+          let sTier = { pt: null, label: '—' };
+          const hours = parseNumber(workInfo.時間) || null;
+
+          // rec がある場合（CSV登録）は計算値を取得
+          if (rec) {
+            projectName = String(rec[COL.project]).trim() || projectName;
+            const rawProgress = rec[COL.progress];
+            progress = parsePercent(rawProgress);
+            if (!Number.isFinite(progress) && String(rawProgress == null ? '' : rawProgress).trim() === '') {
+              progress = 0;
+            }
+            qTier = qualityTier(progress, masters.quality);
+            prod = parsePercent(rec[COL.productivity]);
+            amount = parseNumber(rec[COL.revenue]);
+            sTier = scaleTier(amount, masters.scale);
+          }
+
+          emp.details.push({
+            案件名: projectName,
+            工番: workNo_str,
+            対工期: Number.isFinite(progress) ? progress : null,
+            品質pt: qTier.pt,
+            品質範囲: qTier.label,
+            算出対象時間: hours,
+            総労働時間: hours,
+            収益対応時間: rec ? parseNumber(rec[COL.revenueHours]) || null : null,
+            生産性: Number.isFinite(prod) ? prod : null,
+            収益金額: Number.isFinite(amount) ? amount : null,
+            規模範囲: sTier.label,
+            収益力pt: sTier.pt,
+            対象FLG: 0,
+            isIncludedInScoring: false,
+            isFromAllData: !rec,  // rec がない = ALL由来のみ
+          });
+          continue;
+        }
+
+        // 対象工番：ポイント計算
+        if (!rec) {
+          // ALL由来のみで対象FLG=1 の場合（通常はない）
+          continue;
+        }
+
+        emp._hasEligible = true;
+
+        const rawProgress = rec[COL.progress];
+        let progress = parsePercent(rawProgress);
+        if (!Number.isFinite(progress) && String(rawProgress == null ? '' : rawProgress).trim() === '') {
+          progress = 0;
+        }
+        const qTier = qualityTier(progress, masters.quality);
+        if (Number.isFinite(progress)) {
+          emp._qualityPts.push(qTier.pt);
+          emp._progressVals.push(progress);
+        }
+
+        const prod = parsePercent(rec[COL.productivity]);
+        if (Number.isFinite(prod)) {
+          emp._productivityVals.push(prod);
+        }
+
+        const amount = parseNumber(rec[COL.revenue]);
+        if (Number.isFinite(amount)) {
+          emp._revenueAmounts.push(amount);
+        }
+
+        const calcHours = parseNumber(rec[COL.calcHours]);
+        const totalHours = parseNumber(rec[COL.totalHours]);
+        const revenueHours = parseNumber(rec[COL.revenueHours]);
+        const sTier = scaleTier(amount, masters.scale);
+
+        let projectName = String(rec[COL.project]).trim();
+        const worksForEmp = allWorks.get(emp.社員番号);
+        if (worksForEmp) {
+          const workRecord = worksForEmp.find(w => String(w.工番).trim() === workNo_str);
+          if (workRecord) {
+            projectName = workRecord.工番名;
+          }
+        }
+
+        emp.details.push({
+          案件名: projectName,
+          工番: workNo_str,
+          対工期: Number.isFinite(progress) ? progress : null,
+          品質pt: qTier.pt,
+          品質範囲: qTier.label,
+          算出対象時間: Number.isFinite(calcHours) ? calcHours : null,
+          総労働時間: Number.isFinite(totalHours) ? totalHours : null,
+          収益対応時間: Number.isFinite(revenueHours) ? revenueHours : null,
+          生産性: Number.isFinite(prod) ? prod : null,
+          収益金額: Number.isFinite(amount) ? amount : null,
+          規模範囲: sTier.label,
+          収益力pt: sTier.pt,
+          対象FLG: 1,
+          isIncludedInScoring: true,
+          isFromAllData: false,  // CSV登録
+        });
+      }
+    }
+  } else {
+    // === フォールバック：records ベース（後方互換性） ===
+    for (const rec of records) {
     const empId = String(rec[COL.empId]).trim();
     if (!empId) continue;
 
-    // 対象外判定（優先順位: employeeMaster > excludedIds > 有効社員リスト）
+    // 【v5.0.3修復】対象外判定の一元化：employee_master.json のみ参照
     let isExcluded = false;
+
+    // employee_master.json が唯一の真実のソース
     if (employeeMaster && employeeMaster.employees && employeeMaster.employees[empId]) {
-      // employee_master.json から target_type を判定（新・マスタ駆動型）
-      isExcluded = employeeMaster.employees[empId].target_type === '対象外';
+      const masterEmp = employeeMaster.employees[empId];
+      // target_type === "対象外" の場合のみ除外（その他は対象）
+      if (masterEmp.target_type === '対象外') {
+        isExcluded = true;
+      }
     } else if (excludedIds.has(empId)) {
-      // 従来の excludedIds から判定（後方互換性）
+      // employee_master に未登録の場合のみ excludedIds をチェック（後方互換性）
       isExcluded = true;
     }
 
@@ -345,6 +544,7 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       対象FLG: 1,  // 【v4.1.0】対象FLG=1 を明示
     });
   }
+  }
 
   const ranking = [];
   for (const emp of byEmployee.values()) {
@@ -372,59 +572,8 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
     const 平均対工期 = !不備 && emp._progressVals.length ? round2(mean(emp._progressVals)) : null;
     const 品質範囲 = qualityTier(平均対工期 == null ? NaN : 平均対工期, masters.quality).label;
 
-    // 【修復v3.4.0】対象外案件の構築ロジック修復（社員ごとに理由を管理）
-    // 【v4.1.0 修復】対象外案件の条件を ALL由来のみに限定
-    // 対象外案件 = 抽出データ(ALL).csv に載るが、抽出データ.csv に登録されていない工番のみ
-    // → CSV登録工番（対象FLG=1,0 問わず）は初期表示、ALL由来のみをチェック ON で表示
-    const eligibleNos = new Set(emp.details.map((d) => String(d.工番).trim()));
-
-    // 【新規】CSV登録工番（対象FLG問わず）を取得
-    const csvRegisteredNos = new Set();
-    for (const rec of records) {
-      if (String(rec[COL.empId]).trim() === emp.社員番号) {
-        csvRegisteredNos.add(String(rec[COL.workNo]).trim());
-      }
-    }
-
-    // Step 1: allWorks（抽出データ(ALL).csv）から、ALL由来のみの工番を取得
-    let 対象外案件 = (allWorks.get(emp.社員番号) || []).filter(
-      (w) => !csvRegisteredNos.has(String(w.工番).trim())  // CSV未登録 = ALL由来のみ
-    ).map((w) => {
-      // outOfScopeReasons から社員ごと、工番ごとの理由を取得
-      let 対象外理由 = '';
-      if (outOfScopeReasons instanceof Map && outOfScopeReasons.has(emp.社員番号)) {
-        const empReasonsMap = outOfScopeReasons.get(emp.社員番号);
-        if (empReasonsMap instanceof Map) {
-          対象外理由 = empReasonsMap.get(String(w.工番).trim()) || '';
-        }
-      }
-      return {
-        工番: w.工番,
-        工番名: w.工番名,
-        対象外理由,
-      };
-    });
-
-    // Step 2: user_overrides で isTarget=false の工番も対象外案件に追加
-    if (projectOverrides) {
-      const empProjects = projectOverrides.get(emp.社員番号);
-      if (empProjects?.projects) {
-        for (const [workNo, proj] of Object.entries(empProjects.projects)) {
-          if (proj.isTarget === false && eligibleNos.has(workNo)) {
-            // details に含まれているが、user_overrides で対象外に設定された工番
-            // 対象外案件に追加
-            const detail = emp.details.find(d => String(d.工番).trim() === workNo);
-            if (detail && !対象外案件.find(o => o.工番 === workNo)) {
-              対象外案件.push({
-                工番: workNo,
-                工番名: detail.案件名,
-                対象外理由: proj.reason || '',
-              });
-            }
-          }
-        }
-      }
-    }
+    // 【v5.0.2修復】対象外案件配列は廃止（details に統合）
+    // all案件が allWorksWithHours ベースで統一管理されるため、個別の対象外案件配列は不要
 
     ranking.push({
       部署CD: emp.部署CD,
@@ -442,8 +591,6 @@ function buildRanking(records, masters, reasons = new Map(), excludedIds = new S
       平均対工期,
       品質範囲,
       不備,
-      不備理由: 不備 ? (reasons.get(emp.社員番号) || '') : '',
-      対象外案件,
       aiEvaluation: aiRatings.get(emp.社員番号) || '',
       details: emp.details,
     });

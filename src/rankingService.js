@@ -4,7 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
 const { loadMastersAuto, validateMastersJson } = require('./data/masters');
-const { loadDeficiencyReasons, loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations, loadTargetFlags } = require('./data/shuukei');
+// 【v5.0.4修復】loadDeficiencyReasons 削除（不備理由廃止）
+const { loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations, loadTargetFlags } = require('./data/shuukei');
 const { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours } = require('./data/extractAll');
 const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
@@ -303,17 +304,16 @@ function reload(mode = 'draft') {
     // ⚠️ 警告のみ（エラーではなく継続）
   }
 
-  // 集計.csv は無くても動作させる（不備理由・対象外者除外が無効になるだけ）。
-  let reasons = new Map();
+  // 集計.csv は無くても動作させる（対象外者除外・有効社員フィルタリングが無効になるだけ）。
+  // 【v5.0.4修復】不備理由は廃止（employee_master.json の out_of_scope_reason を使用）
   let excluded = new Set();
   let validEmployeeIds = new Set(); // 有効な社員番号（集計.csv の社員マスタ）
   if (fs.existsSync(shuukeiCsvPath)) {
     try {
-      reasons = loadDeficiencyReasons(shuukeiCsvPath);
       excluded = loadExcludedEmployees(shuukeiCsvPath);
       validEmployeeIds = loadValidEmployeeIds(shuukeiCsvPath);
     } catch (e) {
-      console.warn(`${mode} の集計.csv の読み込みに失敗（不備理由・対象外者除外・有効社員フィルタリングなしで継続）:`, e.message);
+      console.warn(`${mode} の集計.csv の読み込みに失敗（対象外者除外・有効社員フィルタリングなしで継続）:`, e.message);
     }
   }
   // 抽出データ(ALL).csv は無くても動作させる（対象外案件の表示が無効になるだけ）。
@@ -491,7 +491,9 @@ function reload(mode = 'draft') {
     console.log(`[${mode}] v3.4.0: allWorksWithHours が空です（抽出データ(ALL).csv の読み込み失敗？）`);
   }
 
-  let ranking = buildRanking(records, masters, reasons, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides);
+  // 【v5.0.3修復】employee_master.json が唯一の真実のソース → employeeOverrides パラメータ削除
+  // 【v5.0.4修復】reasons パラメータ削除（不備理由廃止、employee_master.json の out_of_scope_reason を使用）
+  let ranking = buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours);
 
   // 検索画面用：全社員情報（対象外も含む）を保存（applyUserOverrides 前）
   const rankingAllEmployees = ranking;
@@ -622,7 +624,8 @@ function reload(mode = 'draft') {
         '評価合計': recalculatedTotal,     // 画面表示用の評価合計（例: 142.87）
         '対象区分': isTarget ? '対象' : '対象外',
         '不備': !isTarget,
-        '不備理由': deficiencyReason,
+        // 【v5.0.4修復】out_of_scope_reason を allEmployees に含める（詳細編集モーダル表示用）
+        'out_of_scope_reason': deficiencyReason,
       };
 
       // Step 2: 工番明細を含める（モーダル表示用）
