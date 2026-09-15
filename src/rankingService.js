@@ -46,6 +46,12 @@ const DRAFT_MASTER_CSV = path.join(DRAFT_DATA_DIR, '基準pt.csv');
 const DRAFT_SHUUKEI_CSV = path.join(DRAFT_DATA_DIR, '集計.csv');
 const DRAFT_EXTRACT_ALL_CSV = path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv');
 
+// 【v3.0】部署マスタファイルのパス定義
+function getDepartmentMasterPath(mode = 'public') {
+  const dir = mode === 'public' ? PUBLIC_DATA_DIR : DRAFT_DATA_DIR;
+  return path.join(dir, 'master', 'department_master.json');
+}
+
 // draft/public のキャッシュ
 let cachePublic = null;
 let cacheDraft = null;
@@ -364,6 +370,23 @@ function reload(mode = 'draft') {
     : masterJsonPath;
   const employeeMaster = loadEmployeeMaster(employeeMasterPath);
 
+  // 【v3.0】department_master.json を読み込む（社員属性の部署名参照用）
+  const departmentMasterPath = getDepartmentMasterPath(mode);
+  let departmentMaster = null;
+  if (fs.existsSync(departmentMasterPath)) {
+    try {
+      const raw = fs.readFileSync(departmentMasterPath, 'utf8');
+      departmentMaster = JSON.parse(raw);
+      console.log(`[${mode}] department_master.json を読み込みました: ${departmentMaster.items?.length || 0} 件の部署`);
+    } catch (err) {
+      console.warn(`[${mode}] department_master.json の読み込みに失敗（プレースホルダーテキストで対応）: ${err.message}`);
+      departmentMaster = { items: [] };  // 空の配列で継続
+    }
+  } else {
+    console.warn(`[${mode}] department_master.json が見つかりません（${departmentMasterPath}）。プレースホルダーテキストで対応します`);
+    departmentMaster = { items: [] };
+  }
+
   // v2.18.1: employee_master.json の全対象者を validEmployeeIds に追加
   // これにより、集計.csv に記載されていない対象者も集計対象に含める
   if (employeeMaster && employeeMaster.employees) {
@@ -482,11 +505,12 @@ function reload(mode = 'draft') {
   }
 
   // 【Phase 1 v6.0.0】buildRanking() の旧形式呼び出し（後方互換性維持）
-  // 新形式: buildRanking(records, masters, unifiedStore, employeeMaster)
-  // 旧形式: buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides)
+  // 新形式: buildRanking(records, masters, unifiedStore, employeeMaster, departmentMaster)
+  // 旧形式: buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster)
   // → buildRanking() 内で arguments.length と型判別により自動選択
   // 【重要】projectOverrides は workNo キーの Map（unified_store.overrides.projects 由来）
-  let ranking = buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides);
+  // 【v3.0】departmentMaster（12番目）を追加：社員属性の部署名参照用
+  let ranking = buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster);
 
   // 【デバッグ】buildRanking() の出力を確認
   const debugEmp = ranking.find(r => r.社員番号 === '00055396');

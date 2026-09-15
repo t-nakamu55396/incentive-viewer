@@ -36,6 +36,76 @@ const COL = {
 };
 
 /**
+ * 【v3.0】社員・部署マスタ未登録時のプレースホルダーテキスト
+ * マスタが存在しない場合、これらのテキストを属性値として設定し、ランキング表で表示
+ */
+const PLACEHOLDER = {
+  EMPLOYEE_NOT_REGISTERED: '社員マスタ未登録',
+  DEPARTMENT_NOT_REGISTERED: '部署マスタ未登録',
+  UNKNOWN_DEPT_CD: '？'
+};
+
+/**
+ * 【v3.0】社員属性を参照（employee_master.json 必須）
+ * マスタに存在しない場合はプレースホルダーテキストを返す
+ *
+ * @param {string} empId - 社員番号
+ * @param {string} attrName - 属性名 ('emp_name' | 'dept_cd' | 'skill_position')
+ * @param {Object} employeeMaster - employee_master.json
+ * @returns {string} 属性値（未登録の場合はプレースホルダーテキスト）
+ */
+function getEmployeeAttribute(empId, attrName, employeeMaster) {
+  if (!employeeMaster?.employees?.[empId]) {
+    // マスタ未登録時はプレースホルダーを返す
+    if (attrName === 'emp_name') {
+      console.info(`[INFO] 社員番号 ${empId} が employee_master.json に存在しません → "${PLACEHOLDER.EMPLOYEE_NOT_REGISTERED}" を使用`);
+      return PLACEHOLDER.EMPLOYEE_NOT_REGISTERED;
+    }
+    // emp_name 以外の属性は空文字列（内部用）
+    return '';
+  }
+
+  const masterEmp = employeeMaster.employees[empId];
+  const fieldMap = {
+    'emp_name': 'emp_name',
+    'dept_cd': 'dept_cd',
+    'skill_position': 'skill_position'
+  };
+
+  const val = masterEmp[fieldMap[attrName]];
+  return String(val || '').trim();
+}
+
+/**
+ * 【v3.0】部署コードから部署名を参照（department_master.json から逆参照）
+ * マスタに存在しない場合はプレースホルダーテキストを返す
+ *
+ * @param {string} deptCd - 部署コード
+ * @param {Object} departmentMaster - department_master.json
+ * @returns {string} 部署名（未登録の場合はプレースホルダーテキスト）
+ */
+function getDepartmentName(deptCd, departmentMaster) {
+  if (!deptCd) {
+    console.warn(`[WARNING] 部署コードが空です`);
+    return PLACEHOLDER.UNKNOWN_DEPT_CD;
+  }
+
+  if (!departmentMaster?.items) {
+    return PLACEHOLDER.DEPARTMENT_NOT_REGISTERED;
+  }
+
+  // items 配列から deptCd で検索
+  const deptItem = departmentMaster.items.find(d => d.deptCd === deptCd);
+  if (deptItem?.deptName) {
+    return deptItem.deptName;
+  }
+
+  // マスタに存在しない場合はプレースホルダーを返す
+  console.info(`[INFO] 部署コード ${deptCd} が department_master.json に存在しません → "${PLACEHOLDER.DEPARTMENT_NOT_REGISTERED}" を使用`);
+  return PLACEHOLDER.DEPARTMENT_NOT_REGISTERED;
+}
+
+/**
  * 上長加点を取得（v5.0.6 以降は unified_store から取得）
  * @param {string} empId - 社員番号
  * @param {Object} employeeOverrides - unified_store.overrides.employees
@@ -152,19 +222,21 @@ function round2(n) {
  * 生データ＋マスターから社員別ランキングを生成する。
  *
  * 【Phase 1 改修 v6.0.0】ハイブリッドデータモデルに基づくシグネチャ統一:
- * - buildRanking(records, masters, unifiedStore, employeeMaster)
- * - ベースデータ（CSV、社員マスタ）と差分データ（unified_store）を分離
+ * - buildRanking(records, masters, unifiedStore, employeeMaster, departmentMaster)
+ * - ベースデータ（CSV、社員マスタ、部署マスタ）と差分データ（unified_store）を分離
  * - projectOverrides 参照を workNo キー統一（工番→社員の階層固定）
+ * - 【v3.0】社員・部署マスタ未登録時もプレースホルダーテキストで表示
  *
  * @param {Array<Object>} records 抽出データのレコード配列
  * @param {{quality:Array, scale:Array, departments:Map}} masters マスタデータ（品質、規模）
  * @param {Object|null} [unifiedStore] 統合ストア（overrides セクション含む、nullの場合オーバーライドなし）
  * @param {Object|null} [employeeMaster] employee_master.json（{employees: {emp_no: {target_type, ...}}}）
+ * @param {Object|null} [departmentMaster] department_master.json（{items: [{deptCd, deptName}]}）
  * @returns {Array<Object>} 合計降順・順位付きのランキング
  *
  * 【後方互換性】古い呼び出し形式も一部対応（詳細は実装部参照）
  */
-function buildRanking(records, masters, unifiedStore = null, employeeMaster = null) {
+function buildRanking(records, masters, unifiedStore = null, employeeMaster = null, departmentMaster = null) {
   // 【Phase 1】古い呼び出し形式の互換性処理（transitional）
   // 新形式: buildRanking(records, masters, unifiedStore, employeeMaster)
   // 旧形式: buildRanking(records, masters, excludedIds, allWorks, ..., employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides)
@@ -180,8 +252,9 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
   let allWorks = new Map();  // 古い形式用（新形式では使用されない）
   let employeeOverridesObj = {};  // 古い形式用（getManagerBonus で使用）
   let aiRatingsMap = new Map();  // 古い形式用（v5.0.4で廃止予定、レガシー対応）
+  let departmentMasterObj = departmentMaster;  // 【v3.0】新形式で渡された場合
   if (arguments.length > 4) {
-    // 旧形式: (records, masters, excludedIds, allWorks, aiRatings, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides)
+    // 旧形式: (records, masters, excludedIds, allWorks, aiRatings, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster)
     const excludedIds = arguments[2];
     allWorks = arguments[3];
     const aiRatings = arguments[4];
@@ -191,6 +264,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     const projectOverrides = arguments[8];
     const allWorksWithHours = arguments[9];
     employeeOverridesObj = arguments[10] || {};  // getManagerBonus で使用
+    departmentMasterObj = arguments[11] || null;  // 【v3.0】departmentMaster（旧形式の12番目）
 
     if (aiRatings instanceof Map) {
       aiRatingsMap = aiRatings;
@@ -254,21 +328,23 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       // 有効社員リスト確認（古い形式の互換性）
       if (validEmployeeIdsSet.size > 0 && !validEmployeeIdsSet.has(empId)) continue;
 
-      // 社員枠の作成
+      // 【v3.0】社員枠の作成：getEmployeeAttribute() + getDepartmentName() で参照
       if (!byEmployee.has(empId)) {
-        let deptCd = '';
-        let empName = '';
-        let skillPosition = '';
+        const empName = getEmployeeAttribute(empId, 'emp_name', employeeMasterObj);
+        let deptCd = getEmployeeAttribute(empId, 'dept_cd', employeeMasterObj);
+        const skillPosition = getEmployeeAttribute(empId, 'skill_position', employeeMasterObj);
 
-        if (employeeMasterObj?.employees?.[empId]) {
-          const masterEmp = employeeMasterObj.employees[empId];
-          deptCd = masterEmp.dept_cd || '';
-          empName = masterEmp.emp_name || '';
-          skillPosition = masterEmp.skill_position || '';
+        // 【v3.0】社員マスタ未登録の場合は部署CDをプレースホルダーに設定
+        if (!deptCd && empName === PLACEHOLDER.EMPLOYEE_NOT_REGISTERED) {
+          deptCd = PLACEHOLDER.UNKNOWN_DEPT_CD;
         }
+
+        // 部署マスタから部署名を参照
+        const deptName = getDepartmentName(deptCd, departmentMaster);
 
         byEmployee.set(empId, {
           部署CD: deptCd,
+          部署名: deptName,  // ← 新規追加
           社員番号: empId,
           社員名: empName,
           スキルポジション: skillPosition,
@@ -487,24 +563,24 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     if (validEmployeeIdsSet.size > 0 && !validEmployeeIdsSet.has(empId)) continue;
 
     // 社員枠を初回出現時に作成（対象FLG=0 のみの社員も行として残すため、
-    // 対象判定の前に枠を確保する）。基本情報はその社員の最初の行から採用。
-    // 【改修】マスタ優先・フォールバック対応: employeeMaster から社員属性を参照
+    // 【v3.0】社員枠の作成：getEmployeeAttribute() + getDepartmentName() で参照
+    // マスタにない社員はプレースホルダーテキストで表示
     if (!byEmployee.has(empId)) {
-      // 社員属性情報の初期値（CSV から取得）
-      let deptCd = String(rec[COL.dept]).trim();
-      let empName = String(rec[COL.empName]).trim();
-      let skillPosition = String(rec[COL.position]).trim();
+      const empName = getEmployeeAttribute(empId, 'emp_name', employeeMasterObj);
+      let deptCd = getEmployeeAttribute(empId, 'dept_cd', employeeMasterObj);
+      const skillPosition = getEmployeeAttribute(empId, 'skill_position', employeeMasterObj);
 
-      // employeeMaster から優先的に取得（存在すれば上書き）
-      if (employeeMasterObj?.employees?.[empId]) {
-        const masterEmp = employeeMasterObj.employees[empId];
-        if (masterEmp.dept_cd) deptCd = masterEmp.dept_cd;
-        if (masterEmp.emp_name) empName = masterEmp.emp_name;
-        if (masterEmp.skill_position) skillPosition = masterEmp.skill_position;
+      // 【v3.0】社員マスタ未登録の場合は部署CDをプレースホルダーに設定
+      if (!deptCd && empName === PLACEHOLDER.EMPLOYEE_NOT_REGISTERED) {
+        deptCd = PLACEHOLDER.UNKNOWN_DEPT_CD;
       }
+
+      // 部署マスタから部署名を参照
+      const deptName = getDepartmentName(deptCd, departmentMaster);
 
       byEmployee.set(empId, {
         部署CD: deptCd,
+        部署名: deptName,  // ← 新規追加
         社員番号: empId,
         社員名: empName,
         スキルポジション: skillPosition,
