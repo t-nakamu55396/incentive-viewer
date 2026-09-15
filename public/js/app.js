@@ -5591,12 +5591,19 @@ async function openWorkEditModal(workNo) {
         ? fmtPt(rawQualityPt)
         : '—';
 
-      // 対象外フラグ判定
-      const isTarget = detail ? detail.対象FLG !== 0 : true;
+      // 対象外フラグ判定（優先順: projectStatus.isTarget > detail.対象FLG > row.対象FLG > true）
+      const projectStatus = emp?.projectStatuses?.find(p => String(p.workNo || '').trim() === String(workNo).trim());
+      let isTarget = true;
+      if (projectStatus && projectStatus.isTarget !== undefined) {
+        isTarget = projectStatus.isTarget;
+      } else if (detail && detail.対象FLG !== undefined) {
+        isTarget = detail.対象FLG !== 0;
+      } else if (row && row.対象FLG !== undefined) {
+        isTarget = String(row.対象FLG).trim() === '1';
+      }
 
       // オーバーライド理由の取得
-      const projectStatus = emp?.projectStatuses?.find(p => String(p.workNo || '').trim() === String(workNo).trim());
-      const reasonText = projectStatus?.reason || detail?.対象外理由 || '';
+      const reasonText = projectStatus?.reason || detail?.対象外理由 || row?.対象外理由 || '';
 
       return `
         <tr class="hover:bg-slate-50 transition">
