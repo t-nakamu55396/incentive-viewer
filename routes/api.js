@@ -1391,8 +1391,12 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
       }
     }
 
-    // 工番に紐付く社員の詳細情報を取得
-    let workRecords = extractData.filter(row => String(row.工番).trim() === String(workNo).trim());
+    // 工番に紐付く社員の詳細情報を取得（CSV と ALL 両方から取得）
+    let csvRecords = extractData.filter(row => String(row.工番).trim() === String(workNo).trim());
+    let allRecords = extractAllData.filter(row => String(row.工番).trim() === String(workNo).trim());
+
+    // CSV登録工番の場合はCSVから、ALL由来工番の場合はALLから取得
+    let workRecords = csvRecords.length > 0 ? csvRecords : allRecords;
 
     // 【v5.0.5修復】employee_master.json に登録されている社員のみを保持
     // 社員名と部署も employee_master.json から参照
