@@ -278,6 +278,19 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
           let sTier = { pt: null, label: '—' };
           const hours = parseNumber(workInfo.時間) || null;
 
+          // 対象外理由を取得
+          let outOfScopeReason = '';
+          if (rec) {
+            outOfScopeReason = String(rec['対象外理由'] || '').trim();
+          }
+          // rec がない場合は outOfScopeReasons マップから検索
+          if (!outOfScopeReason && outOfScopeReasons instanceof Map) {
+            const empReasons = outOfScopeReasons.get(empId);
+            if (empReasons instanceof Map) {
+              outOfScopeReason = empReasons.get(workNo_str) || '';
+            }
+          }
+
           // rec がある場合（CSV登録）は計算値を取得
           if (rec) {
             projectName = String(rec[COL.project]).trim() || projectName;
@@ -290,6 +303,19 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
             prod = parsePercent(rec[COL.productivity]);
             amount = parseNumber(rec[COL.revenue]);
             sTier = scaleTier(amount, masters.scale);
+          }
+
+          // 【v5.0.6新規】projectOverrides から対工期を取得（上書き）
+          if (projectOverrides && projectOverrides instanceof Map) {
+            const empProjects = projectOverrides.get(workNo_str);
+            if (empProjects && empProjects[empId]) {
+              const projectData = empProjects[empId];
+              if (projectData.progress !== undefined && projectData.progress !== null) {
+                progress = parseNumber(projectData.progress);
+                // 対工期が変更されたため、品質pt も再計算
+                qTier = qualityTier(progress, masters.quality);
+              }
+            }
           }
 
           emp.details.push({
@@ -306,6 +332,7 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
             規模範囲: sTier.label,
             収益力pt: sTier.pt,
             対象FLG: 0,
+            対象外理由: outOfScopeReason,
             isIncludedInScoring: false,
             isFromAllData: !rec,  // rec がない = ALL由来のみ
           });
@@ -314,7 +341,28 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
 
         // 対象工番：ポイント計算
         if (!rec) {
-          // ALL由来のみで対象FLG=1 の場合（通常はない）
+          // ALL由来のみで対象FLG=1 の場合：表示用のみ追加（ポイント計算なし）
+          // 【v5.0.5修復】ALL由来工番のデフォルトは「対象外」（対象FLG=0）に設定
+          // 詳細編集モーダルで「開発作業外の工番を表示」時に表示される工番は、
+          // 初期状態では「対象外」チェック OFF の状態で表示される
+          emp.details.push({
+            案件名: workInfo.工番名 || '',
+            工番: workNo_str,
+            対工期: null,
+            品質pt: null,
+            品質範囲: '—',
+            算出対象時間: parseNumber(workInfo.時間) || null,
+            総労働時間: parseNumber(workInfo.時間) || null,
+            収益対応時間: null,
+            生産性: null,
+            収益金額: null,
+            規模範囲: '—',
+            収益力pt: null,
+            対象FLG: 0,  // ALL由来のデフォルト：対象外
+            対象外理由: '開発作業外の工番',
+            isIncludedInScoring: false,
+            isFromAllData: true,  // ALL由来のみ
+          });
           continue;
         }
 
@@ -325,6 +373,18 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
         if (!Number.isFinite(progress) && String(rawProgress == null ? '' : rawProgress).trim() === '') {
           progress = 0;
         }
+
+        // 【v5.0.6新規】projectOverrides から対工期を取得（上書き）
+        if (projectOverrides && projectOverrides instanceof Map) {
+          const empProjects = projectOverrides.get(workNo_str);
+          if (empProjects && empProjects[empId]) {
+            const projectData = empProjects[empId];
+            if (projectData.progress !== undefined && projectData.progress !== null) {
+              progress = parseNumber(projectData.progress);
+            }
+          }
+        }
+
         const qTier = qualityTier(progress, masters.quality);
         if (Number.isFinite(progress)) {
           emp._qualityPts.push(qTier.pt);
@@ -466,6 +526,9 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
         }
       }
 
+      // 【修復】対象外理由を取得（v3.4.0で自動設定された「20時間未満のため」等）
+      const outOfScopeReason = String(rec['対象外理由'] || '').trim();
+
       emp.details.push({
         案件名: projectName,
         工番: workNo,
@@ -480,6 +543,7 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
         規模範囲: '—',
         収益力pt: null,
         対象FLG: 0,  // 【v4.1.0】対象FLG=0 を明示
+        対象外理由: outOfScopeReason,  // 【修復】v3.4.0の自動設定値を含める
       });
       continue;
     }

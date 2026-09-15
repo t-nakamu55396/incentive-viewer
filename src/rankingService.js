@@ -358,7 +358,11 @@ function reload(mode = 'draft') {
     }
   }
   // employee_master.json を読み込む（マスタ駆動型計算用）
-  const employeeMaster = loadEmployeeMaster(masterJsonPath);
+  // ファイルパスを正確に指定（ディレクトリではなくファイルパスを渡す）
+  const employeeMasterPath = fs.existsSync(path.join(masterJsonPath, 'employee_master.json'))
+    ? path.join(masterJsonPath, 'employee_master.json')
+    : masterJsonPath;
+  const employeeMaster = loadEmployeeMaster(employeeMasterPath);
 
   // v2.18.1: employee_master.json の全対象者を validEmployeeIds に追加
   // これにより、集計.csv に記載されていない対象者も集計対象に含める
@@ -468,25 +472,9 @@ function reload(mode = 'draft') {
         }
 
         debugModifiedRecords.push(modRecord);
-
-        // 【AUTO-FILTER ログ】デバッグ用：修正内容を詳細ログ出力
-        console.log(`[AUTO-FILTER] 社員: ${empId}, 工番: ${workNo}, 時間: ${hours}h ➔ 対象外 (${modRecord.reasonSet ? '20時間未満のため' : '20時間以下'})`);
       }
     }
 
-    console.log(`[${mode}] 抽出データ.csv のデフォルト値設定を適用しました（時間 <= 20）: ${debugModifiedRecords.length}件修正`);
-
-    // 修正内容の詳細ログ出力（デバッグ支援）
-    if (debugModifiedRecords.length > 0) {
-      const first5 = debugModifiedRecords.slice(0, 5);
-      console.log(`[${mode}] 修正内容（先頭5件）:`);
-      first5.forEach(mod => {
-        console.log(`  - 社員: ${mod.empId}, 工番: ${mod.workNo}, 時間: ${mod.hours}h, 対象FLG: ${mod.before} → ${mod.after}, 理由設定: ${mod.reasonSet ? '有' : '無'}`);
-      });
-      if (debugModifiedRecords.length > 5) {
-        console.log(`  - 他 ${debugModifiedRecords.length - 5} 件...`);
-      }
-    }
   } else {
     console.log(`[${mode}] v3.4.0: allWorksWithHours が空です（抽出データ(ALL).csv の読み込み失敗？）`);
   }
@@ -494,6 +482,18 @@ function reload(mode = 'draft') {
   // 【v5.0.3修復】employee_master.json が唯一の真実のソース → employeeOverrides パラメータ削除
   // 【v5.0.4修復】reasons パラメータ削除（不備理由廃止、employee_master.json の out_of_scope_reason を使用）
   let ranking = buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours);
+
+  // 【デバッグ】buildRanking() の出力を確認
+  const debugEmp = ranking.find(r => r.社員番号 === '00055396');
+  if (debugEmp && debugEmp.details) {
+    const outOfScope = debugEmp.details.filter(d => d.対象FLG === 0);
+    const withReason = outOfScope.filter(d => d.対象外理由);
+    console.log(`[rankingService] buildRanking後: 社員 00055396 の対象外工番${outOfScope.length}件、うち対象外理由あり${withReason.length}件`);
+    outOfScope.slice(0, 1).forEach(d => {
+      console.log(`[rankingService] 第1件: 工番=${d.工番}, キー=${Object.keys(d).join(', ')}`);
+      console.log(`[rankingService] 対象外理由=${d.対象外理由 ? '✓ 「' + d.対象外理由 + '」' : '✗ なし'}`);
+    });
+  }
 
   // 検索画面用：全社員情報（対象外も含む）を保存（applyUserOverrides 前）
   const rankingAllEmployees = ranking;
@@ -637,10 +637,6 @@ function reload(mode = 'draft') {
       return result;
     });
 
-  // 【修復】allEmployees 構築時に overrides を適用済み
-  if (debugKatenCount > 0) {
-    console.log(`[${mode}] 【修復】手修正された上長加点: ${debugKatenCount} 件（allEmployees に正しく反映されました）`);
-  }
 
   const newCache = {
     ranking,
@@ -769,6 +765,13 @@ function publishDraft() {
   const publicMasterJson = path.join(PUBLIC_DATA_DIR, 'employee_master.json');
   if (fs.existsSync(draftMasterJson)) {
     fs.copyFileSync(draftMasterJson, publicMasterJson);
+  }
+
+  // unified_store.json もコピー（v5.0.0 - 対象外理由の統一化）
+  const draftStoreJson = path.join(DRAFT_DATA_DIR, 'unified_store.json');
+  const publicStoreJson = path.join(PUBLIC_DATA_DIR, 'unified_store.json');
+  if (fs.existsSync(draftStoreJson)) {
+    fs.copyFileSync(draftStoreJson, publicStoreJson);
   }
 
   // マスタJSONファイル群（draft/master/ → public/master/）をコピー
