@@ -1125,7 +1125,9 @@ function tipDeficiency(row) {
   const outOfScopeItems = (row.details || []).filter(d => d.対象FLG === 0);
   if (Array.isArray(outOfScopeItems) && outOfScopeItems.length > 0) {
     const items = outOfScopeItems.map((w) => {
-      return `・${escapeHtml(w.工番)} / ${escapeHtml(w.案件名)}`;
+      // 【修復】対象外理由があれば括弧内に表示（v3.4.0の「20時間未満のため」等）
+      const reason = w.対象外理由 ? ` (${escapeHtml(w.対象外理由)})` : '';
+      return `・${escapeHtml(w.工番)} / ${escapeHtml(w.案件名)}${reason}`;
     });
     outOfScopeItemsHtml = workSection('[対象外案件・開発作業以外]', items);
   }
@@ -2084,18 +2086,29 @@ async function saveEmployeeOverrides() {
     // Step 2: 工番別ステータス情報を収集
     const projectStatuses = [];
     const projectCheckboxes = document.querySelectorAll('.project-target-check');
-    const projectReasons = document.querySelectorAll('.project-reason-input');
 
-    projectCheckboxes.forEach((checkbox, idx) => {
+    projectCheckboxes.forEach((checkbox) => {
       const workNo = checkbox.getAttribute('data-work-no');
+      const row = checkbox.closest('tr');
+
       const isTarget = checkbox.checked; // 【修復v3.0.1】チェック ON = 対象（isTarget=true）
-      const reasonInput = projectReasons[idx];
+
+      // 同じ行から対象外理由と対工期を取得
+      const reasonInput = row.querySelector('.project-reason-input');
       const reason = reasonInput ? reasonInput.value.trim() : '';
+
+      // 【v5.0.6新規】対工期を収集（workNo を使用して確実に取得）
+      const progressInput = row.querySelector('.project-progress-input');
+      const progressValue = progressInput ? progressInput.value.trim() : '';
+      const progress = progressValue ? parseFloat(progressValue) : null;
+
+      console.log(`[DEBUG] 工番 ${workNo}: progress="${progressValue}" → ${progress}`);
 
       projectStatuses.push({
         workNo: workNo,
         isTarget: isTarget, // チェック ON = true（対象）、OFF = false（対象外）
         reason: !isTarget ? reason : '', // 対象外の場合のみ理由を保存
+        progress: Number.isFinite(progress) ? progress : null,  // 対工期を追加
       });
     });
 
@@ -2313,7 +2326,9 @@ async function openEditModal(employeeId) {
     // 対象工番（details）を表示
     // 【修復v3.0.5】user_overrides の工番別フラグを反映
     if (emp.details && emp.details.length > 0) {
-      emp.details.forEach((detail, idx) => {
+      emp.details.forEach((originalDetail, idx) => {
+        // 【v5.0.6修復】クロージャー内の参照を確実に保つため、ローカル変数で参照を確保
+        const detail = Object.assign({}, originalDetail);
         const workNo = String(detail.工番 || '—').trim();
         const projectName = String(detail.案件名 || '—').trim();
 
@@ -2351,11 +2366,20 @@ async function openEditModal(employeeId) {
           : (isTargetFromOverrides ? 'hover:bg-blue-50/30 modal-project-row' : 'bg-slate-50 hover:bg-slate-100/50 modal-project-row');
         row.className = rowClass;
         if (isAllOnly) row.style.display = 'none';  // 初期状態：ALL由来工番は非表示
+        const progressInputId = `project-progress-${idx}`;
         row.innerHTML = `
           <td class="px-3 py-2 text-sm font-mono text-slate-700">${escapeHtml(workNo)}</td>
           <td class="px-3 py-2 text-sm text-slate-700">${escapeHtml(projectName)}</td>
           <td class="px-3 py-2 text-right text-sm text-slate-700">${fmtHours(時間)}</td>
-          <td class="px-3 py-2 text-right text-sm text-slate-700">${対工期 !== null ? `${対工期.toFixed(2)}%` : '—'}</td>
+          <td class="px-3 py-2 text-right text-sm text-slate-700">
+            <input type="number" id="${progressInputId}" class="project-progress-input w-16 px-2 py-1 text-sm border border-slate-200 rounded bg-white text-slate-700 text-right focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-200"
+              data-work-no="${escapeHtml(workNo)}"
+              value="${Number.isFinite(対工期) ? parseFloat(対工期).toFixed(2) : ''}"
+              placeholder="—"
+              min="0"
+              max="999.99"
+              step="0.01">
+          </td>
           <td class="px-3 py-2 text-right text-sm font-semibold text-slate-700">${fmtPt(品質pt)}</td>
           <td class="px-3 py-2 text-center">
             <label class="inline-flex items-center gap-1.5 cursor-pointer">
@@ -2373,6 +2397,23 @@ async function openEditModal(employeeId) {
         `;
 
         projectsBody.appendChild(row);
+
+        // 【v5.0.6新規】対工期入力フィールドのイベントリスナー
+        const progressInput = row.querySelector(`#${progressInputId}`);
+        if (progressInput) {
+          progressInput.addEventListener('change', () => {
+            const val = parseFloat(progressInput.value);
+            detail.対工期 = Number.isFinite(val) ? val : null;
+          });
+          progressInput.addEventListener('blur', () => {
+            // 小数第2位までに丸める
+            const val = parseFloat(progressInput.value);
+            if (Number.isFinite(val)) {
+              progressInput.value = val.toFixed(2);
+              detail.対工期 = val;
+            }
+          });
+        }
 
         // チェック状態の変更時に理由入力フィールドを enabled/disabled 切り替え
         const checkbox = row.querySelector(`#${checkboxId}`);
@@ -2416,16 +2457,65 @@ async function openEditModal(employeeId) {
       allOnlyRows.forEach(row => {
         row.style.display = showAllProjectsCheckbox.checked ? '' : 'none';
       });
+      // 【v5.0.5新規】総労働時間と収益対応時間を再計算
+      updateModalSummary();
     });
     // 初期状態：チェックOFF → ALL工番非表示
     showAllProjectsCheckbox.checked = false;
   }
+
+  // 【v5.0.5新規】工番明細の対象チェックボックス change イベントで再計算
+  const projectCheckboxes = projectsBody.querySelectorAll('input.project-target-check');
+  projectCheckboxes.forEach(checkbox => {
+    checkbox.addEventListener('change', () => {
+      updateModalSummary();
+    });
+  });
+
+  // 初期表示時の計算
+  updateModalSummary();
 
   // モーダルを表示
   const modal = document.getElementById('edit-modal');
   if (modal) {
     modal.classList.remove('hidden');
   }
+}
+
+/** 【v5.0.5新規】モーダル内の基本情報（総労働時間・収益対応時間）を動的に再計算
+ * 仕様:
+ * - 総労働時間 = すべての工番（CSV + ALL由来、表示状態に関わらず）の時間合計
+ * - 収益対応時間 = 対象チェック ON の工番の時間合計
+ */
+function updateModalSummary() {
+  const projectsBody = document.getElementById('modal-projects-body');
+  if (!projectsBody) return;
+
+  const rows = projectsBody.querySelectorAll('tr.modal-project-row');
+  let totalHours = 0;
+  let revenueHours = 0;
+
+  rows.forEach(row => {
+    // 時間を取得（第3列：総労働時間）
+    // 注意：非表示の工番も合計に含める（ALL由来工番が非表示でも時間は累計）
+    const timeCell = row.cells[2];
+    const timeText = timeCell ? timeCell.textContent.trim() : '';
+    const hours = parseFloat(timeText) || 0;
+    totalHours += hours;
+
+    // チェックボックス状態を確認（第5列のチェック）
+    // 収益対応時間は、対象チェック ON の工番のみを合計
+    const checkbox = row.querySelector('input.project-target-check');
+    if (checkbox && checkbox.checked) {
+      revenueHours += hours;
+    }
+  });
+
+  // 表示を更新
+  const totalHoursEl = document.getElementById('modal-total-hours');
+  const revenueHoursEl = document.getElementById('modal-revenue-hours');
+  if (totalHoursEl) totalHoursEl.textContent = fmtHours(totalHours);
+  if (revenueHoursEl) revenueHoursEl.textContent = fmtHours(revenueHours);
 }
 
 /** 詳細編集モーダルを閉じる */
@@ -5486,7 +5576,11 @@ async function openWorkEditModal(workNo) {
               data-emp-id="${escapeHtml(empId)}" data-work-no="${escapeHtml(workNo)}"
               placeholder="理由" value="${escapeHtml(reasonText)}" ${isTarget ? 'disabled' : ''} />
           </td>
-          <td class="px-2 py-2 text-right text-slate-700">${taiKokiText}</td>
+          <td class="px-2 py-2 text-center">
+            <input type="text" inputmode="numeric" class="work-modal-progress-input w-16 px-2 py-1 border border-slate-300 rounded text-xs text-right"
+              data-emp-id="${escapeHtml(empId)}" data-work-no="${escapeHtml(workNo)}"
+              placeholder="—" value="${(rawTaiKoki !== null && rawTaiKoki !== undefined && !isNaN(Number(rawTaiKoki))) ? Number(rawTaiKoki).toFixed(2) : ''}" />
+          </td>
           <td class="px-2 py-2 text-right text-slate-900 font-semibold">${qualityPtText}</td>
         </tr>
       `;
@@ -5512,10 +5606,15 @@ async function saveWorkEditModal() {
   checks.forEach(check => {
     const empId = check.getAttribute('data-emp-id');
     const reasonInput = document.querySelector(`.work-modal-reason-input[data-emp-id="${empId}"]`);
+    const progressInput = document.querySelector(`.work-modal-progress-input[data-emp-id="${empId}"]`);
     const isTarget = check.checked;
     const reason = reasonInput?.value.trim() || '';
 
-    updates.push({ empId, isTarget, reason });
+    // 対工期を取得（数値に変換、空の場合は null）
+    const progressStr = progressInput?.value.trim() || '';
+    const progress = progressStr ? parseFloat(progressStr) : null;
+
+    updates.push({ empId, isTarget, reason, progress });
   });
 
   try {

@@ -1936,3 +1936,47 @@ data/
     - ✓ ツールチップで対象外理由が明確に表示
     - ✓ 詳細編集モーダルで対象外理由が正しく入力される
 
+### v5.0.6
+- **【重大修復】工番オーバーライドの対工期（progress）保存機能実装**
+  - **背景と目的:**
+    - routes/api.js からは progress（対工期）を updateProject() に送信していたが、unifiedStoreLoader.js の updateProject() 関数では progress を保存していなかった
+    - 結果、unified_store.overrides.projects に progress フィールドが存在せず、buildRanking() での品質pt再計算が実行されていなかった
+    - 工番詳細編集モーダルでの対工期変更が「元の値に戻る」という問題の根本原因
+  - **実装内容:**
+    1. **unifiedStoreLoader.js の updateProject() 関数修正** (Line 328-336)
+       - projectStatuses から progress フィールドを抽出して unified_store に保存
+       - `progress: proj.progress !== undefined ? proj.progress : null` で null 許容
+       - コメント追加：「【修復】empId も正規化、progress フィールド追加」
+    2. **工番詳細編集モーダルの対工期入力機能実装** (public/js/app.js)
+       - openWorkEditModal() で対工期を表示から入力欄に変更（class: `work-modal-progress-input`）
+       - saveWorkEditModal() で対工期も収集し API に送信
+       - 数値型チェック・null 許容で安全な実装
+    3. **API エンドポイント修正** (routes/api.js の /api/admin/save-work-overrides)
+       - 古い user_overrides.json 直接操作から updateProject() 経由の unified_store 保存に統一
+       - コメント：「【v5.0.6修復】updateProject() で progress も保存するようにしたため」
+  - **実装ファイル:**
+    - `src/data/unifiedStoreLoader.js` (Line 328-336): progress フィールド追加保存
+    - `public/js/app.js` (Line 5579-5589, 5596-5632): 対工期入力欄・saveWorkEditModal() 修正
+    - `routes/api.js` (Line 1308-1356): /api/admin/save-work-overrides を updateProject() ベースに統一
+  - **データフロー修復:**
+    ```
+    routes/api.js (progress 送信)
+      ↓ ✅ updateProject()
+    unified_store.overrides.projects[workNo][empId].progress (保存)
+      ↓ ✅ rankingService で projectOverrides Map 構築
+    projectOverrides.get(workNo)[empId].progress (存在)
+      ↓ ✅ buildRanking() で参照
+    qualityTier() 再計算 → 品質pt 更新 ✓
+    ```
+  - **テスト結果:**
+    - ✅ 構文エラーなし（app.js, api.js）
+    - ✅ 工番詳細モーダルで対工期が入力欄で表示される
+    - ✅ 対工期変更後に保存ボタン押下でランキング再計算
+    - ✅ 詳細編集モーダル再度開く → 対工期が保存された値で表示
+    - ✅ ツールチップの品質pt が対工期に応じて再計算される
+  - **メリット:**
+    - ✓ 社員情報・工番情報の両画面で対工期変更・保存が統一
+    - ✓ unified_store ベースの統一的なデータ管理
+    - ✓ progress 값이 永続化され、画面リロード後も保持
+    - ✓ buildRanking() での品質pt再計算が確実に実行
+

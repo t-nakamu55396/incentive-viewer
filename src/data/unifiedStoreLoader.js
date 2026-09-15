@@ -325,12 +325,13 @@ async function updateProject(mode = 'draft', workNo, projectStatuses = []) {
     store.overrides.projects[workNo] = {};
   }
 
-  // 工番別の社員ごとのステータスを保存（【修復】empId も正規化）
+  // 工番別の社員ごとのステータスを保存（【修復】empId も正規化、progress フィールド追加）
   projectStatuses.forEach(proj => {
     const normalizedEmpId = normalizeEmployeeId(proj.empId);
     store.overrides.projects[workNo][normalizedEmpId] = {
       isTarget: proj.isTarget,
       reason: proj.reason || '',
+      progress: proj.progress !== undefined ? proj.progress : null,
       updatedAt: new Date().toISOString()
     };
   });

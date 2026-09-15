@@ -801,7 +801,13 @@ router.post('/admin/employee-master/update', async (req, res) => {
         // 工番ごとに保存（工番→社員→ステータス）
         for (const proj of projectStatuses) {
           const workNo = proj.workNo;
-          await updateProject('draft', workNo, [{ empId: normalizedEmpNo, isTarget: proj.isTarget, reason: proj.reason }]);
+          // 【v5.0.6新規】対工期（progress）も保存
+          await updateProject('draft', workNo, [{
+            empId: normalizedEmpNo,
+            isTarget: proj.isTarget,
+            reason: proj.reason,
+            progress: proj.progress  // 対工期を追加
+          }]);
         }
         console.log(`[Phase 2] 社員 ${normalizedEmpNo} の工番ステータス ${projectStatuses.length} 件を unified_store に保存しました`);
       } catch (err) {
@@ -1300,7 +1306,7 @@ router.get('/awardee-info', (req, res) => {
 
 /**
  * POST /api/admin/save-work-overrides
- * 工番別のデータ（対象/対象外、理由）を user_overrides.json に保存
+ * 工番別のデータ（対象/対象外、理由、対工期）を unified_store に保存
  */
 router.post('/admin/save-work-overrides', async (req, res) => {
   try {
@@ -1310,33 +1316,9 @@ router.post('/admin/save-work-overrides', async (req, res) => {
       return res.status(400).json({ ok: false, error: '無効なリクエスト' });
     }
 
-    const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
-    let overrides = {};
-
-    if (fs.existsSync(overridesPath)) {
-      const content = fs.readFileSync(overridesPath, 'utf-8');
-      overrides = JSON.parse(content);
-    }
-
-    updates.forEach(({ empId, isTarget, reason }) => {
-      if (!overrides[empId]) {
-        overrides[empId] = { projectStatuses: [] };
-      }
-      if (!overrides[empId].projectStatuses) {
-        overrides[empId].projectStatuses = [];
-      }
-
-      const existing = overrides[empId].projectStatuses.find(p => p.workNo === workNo);
-      if (existing) {
-        existing.isTarget = isTarget;
-        existing.reason = reason;
-      } else {
-        overrides[empId].projectStatuses.push({ workNo, isTarget, reason });
-      }
-    });
-
-    fs.writeFileSync(overridesPath, JSON.stringify(overrides, null, 2));
-    console.log(`[draft] 工番 ${workNo} のオーバーライドを保存しました`);
+    // 【v5.0.6修復】updateProject() で progress も保存するようにしたため、unified_store 経由で保存
+    await updateProject('draft', workNo, updates);
+    console.log(`[draft] 工番 ${workNo} のオーバーライド ${updates.length} 件を保存しました`);
 
     // 再集計を実行
     await recalculateDraft();
@@ -1386,7 +1368,36 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
       社内投資,
     };
 
-    const workRecords = extractData.filter(row => String(row.工番).trim() === String(workNo).trim());
+    // 【v5.0.5修復】employee_master.json を読み込んで社員情報を参照
+    let employeeMaster = {};
+    const masterPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+    if (fs.existsSync(masterPath)) {
+      try {
+        const masterData = JSON.parse(fs.readFileSync(masterPath, 'utf-8'));
+        employeeMaster = masterData.employees || {};
+      } catch (err) {
+        console.warn('employee_master.json の読み込みエラー:', err.message);
+      }
+    }
+
+    // 工番に紐付く社員の詳細情報を取得
+    let workRecords = extractData.filter(row => String(row.工番).trim() === String(workNo).trim());
+
+    // 【v5.0.5修復】employee_master.json に登録されている社員のみを保持
+    // 社員名と部署も employee_master.json から参照
+    workRecords = workRecords.filter(row => {
+      const empId = String(row.社員番号 || '').trim();
+      return employeeMaster[empId]; // employee_master.json に存在する社員のみ
+    }).map(row => {
+      const empId = String(row.社員番号 || '').trim();
+      const masterEmp = employeeMaster[empId] || {};
+      return {
+        ...row,
+        社員名: masterEmp.emp_name || row.社員名,  // employee_master.json を優先
+        部署CD: masterEmp.dept_cd || row.部署CD,    // employee_master.json を優先
+        部署名: row.部署名, // 部署名は CSV から
+      };
+    });
 
     setNoCacheHeaders(res);
     res.json({ ok: true, data: { workInfo: enrichedWorkInfo, records: workRecords } });
