@@ -903,14 +903,24 @@ function renderTable(ranking) {
     const totalCls = row.不備
       ? 'text-slate-400'
       : 'text-gold-dark hover:brightness-110';
+
+    // 【v3.0】社員・部署マスタ未登録時の色分け表示
+    const isEmpNotRegistered = row.社員名 === '社員マスタ未登録';
+    const isDeptNotRegistered = row.部署名 === '部署マスタ未登録';
+    const isUnknownDeptCd = row.部署CD === '？';
+
+    const deptNameCls = isDeptNotRegistered ? 'bg-red-50 text-red-600 font-semibold' : (row.不備 ? 'text-slate-500' : 'text-slate-800');
+    const deptCdCls = isUnknownDeptCd ? 'text-red-600 font-semibold' : 'text-slate-400';
+    const empNameCls = isEmpNotRegistered ? 'bg-red-50 text-red-600 font-semibold' : nameCls;
+
     tr.innerHTML = `
       <td class="px-4 py-3">${rankBadge(row.順位)}</td>
       <td class="px-4 py-3">
-        <div class="font-medium ${row.不備 ? 'text-slate-500' : 'text-slate-800'}">${escapeHtml(row.部署名)}</div>
-        <div class="text-xs text-slate-400">${escapeHtml(row.部署CD)}</div>
+        <div class="font-medium px-2 py-1 rounded ${deptNameCls}">${escapeHtml(row.部署名)}</div>
+        <div class="text-xs px-2 py-1 ${deptCdCls}">${escapeHtml(row.部署CD)}</div>
       </td>
       <td class="px-4 py-3 font-mono text-slate-600">${escapeHtml(row.社員番号)}</td>
-      <td class="px-4 py-3 font-medium ${nameCls}">${escapeHtml(row.社員名)}</td>
+      <td class="px-4 py-3 font-medium px-2 py-1 rounded ${empNameCls}">${escapeHtml(row.社員名)}</td>
       <td class="px-4 py-3">${awardBadge(row)}</td>
       <td class="px-4 py-3 text-slate-600">${escapeHtml(row.スキルポジション)}</td>
       <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="品質">${fmt2(row.品質)}</td>
