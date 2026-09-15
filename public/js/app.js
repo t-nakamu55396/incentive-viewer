@@ -5576,9 +5576,8 @@ async function openWorkEditModal(workNo) {
       // 【v5.0.0修復】工番明細は details のみから取得（isIncludedInScoring フラグで区別）
       const detail = emp?.details?.find(d => String(d.工番 || '').trim() === String(workNo).trim());
 
-      // 時間の取得（優先順: detail.算出対象時間 > detail.時間 > row.時間 > 0）
-      const rawHours = detail?.算出対象時間 ?? detail?.時間 ?? row.時間 ?? 0;
-      const hours = parseFloat(rawHours) || 0;
+      // 【v5.0.7修復】時間は API から返された row.時間 を使用（API側で統一処理済み）
+      const hours = row.時間 || 0;
 
       // 対工期の取得（数値型チェック）
       const rawTaiKoki = detail?.対工期;
