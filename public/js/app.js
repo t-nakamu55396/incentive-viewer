@@ -5570,7 +5570,8 @@ async function openWorkEditModal(workNo) {
       const empId = String(row.社員番号 || '').trim();
       const emp = allEmployeesData.find(e => String(e.社員番号 || '').trim() === empId);
       const empName = emp?.社員名 || escapeHtml(row.社員名 || '？');
-      const deptCd = emp?.部署CD || row.部署コード || '—';
+      // 【v5.0.7修復】部署CDはAPI から返された値（employee_master.json から取得済み）を優先使用
+      const deptCd = row.部署CD || row.部署コード || emp?.部署CD || '—';
 
       // 【v5.0.0修復】工番明細は details のみから取得（isIncludedInScoring フラグで区別）
       const detail = emp?.details?.find(d => String(d.工番 || '').trim() === String(workNo).trim());
