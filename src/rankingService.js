@@ -485,15 +485,6 @@ function reload(mode = 'draft') {
 
   // 【デバッグ】buildRanking() の出力を確認
   const debugEmp = ranking.find(r => r.社員番号 === '00055396');
-  if (debugEmp && debugEmp.details) {
-    const outOfScope = debugEmp.details.filter(d => d.対象FLG === 0);
-    const withReason = outOfScope.filter(d => d.対象外理由);
-    console.log(`[rankingService] buildRanking後: 社員 00055396 の対象外工番${outOfScope.length}件、うち対象外理由あり${withReason.length}件`);
-    outOfScope.slice(0, 1).forEach(d => {
-      console.log(`[rankingService] 第1件: 工番=${d.工番}, キー=${Object.keys(d).join(', ')}`);
-      console.log(`[rankingService] 対象外理由=${d.対象外理由 ? '✓ 「' + d.対象外理由 + '」' : '✗ なし'}`);
-    });
-  }
 
   // 検索画面用：全社員情報（対象外も含む）を保存（applyUserOverrides 前）
   const rankingAllEmployees = ranking;
