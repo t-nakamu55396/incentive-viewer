@@ -1403,7 +1403,14 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
     workRecords = workRecords.map(row => {
       const empId = String(row.社員番号 || '').trim();
       const masterEmp = employeeMaster[empId] || {};
-      const hours = parseFloat(String(row.時間 || row.算出対象時間 || '').replace(/,/g, '')) || 0;
+      // 時間を明示的に取得（row.時間が ALL CSV のカラム）
+      const times = [
+        row.時間,           // ALL CSV のカラム「時間」
+        row.作業時間,        // 別形式の時間カラム
+        row.算出対象時間     // 計算済み時間
+      ];
+      const rawHours = times.find(t => t !== undefined && t !== null && t !== '');
+      const hours = parseFloat(String(rawHours || '').replace(/,/g, '')) || 0;
       return {
         ...row,
         社員名: masterEmp.emp_name || row.社員名,  // employee_master.json を優先
