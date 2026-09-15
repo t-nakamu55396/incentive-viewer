@@ -1398,18 +1398,15 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
     // CSV登録工番の場合はCSVから、ALL由来工番の場合はALLから取得
     let workRecords = csvRecords.length > 0 ? csvRecords : allRecords;
 
-    // 【v5.0.5修復】employee_master.json に登録されている社員のみを保持
-    // 社員名と部署も employee_master.json から参照
-    workRecords = workRecords.filter(row => {
-      const empId = String(row.社員番号 || '').trim();
-      return employeeMaster[empId]; // employee_master.json に存在する社員のみ
-    }).map(row => {
+    // 【v5.0.6修復】すべての社員を返す（employee_master.json でフィルタリングしない）
+    // 社員名と部署は employee_master.json から優先的に参照、なければ CSV 値を使用
+    workRecords = workRecords.map(row => {
       const empId = String(row.社員番号 || '').trim();
       const masterEmp = employeeMaster[empId] || {};
       return {
         ...row,
         社員名: masterEmp.emp_name || row.社員名,  // employee_master.json を優先
-        部署CD: masterEmp.dept_cd || row.部署CD,    // employee_master.json を優先
+        部署CD: masterEmp.dept_cd || row.部署コード || row.部署CD,    // employee_master.json を優先
         部署名: row.部署名, // 部署名は CSV から
       };
     });
