@@ -280,18 +280,24 @@ async function runTests() {
       departments: new Map([['GB20', 'デジ開・プロ・プロ']])
     };
 
-    // 既存シグネチャで呼び出し（10パラメータ）
+    // 既存シグネチャで呼び出し（11パラメータ）
+    // 正しいパラメータ型:
+    // 1. records (Array), 2. masters (Object), 3. excludedIds (Set), 4. allWorks (Map),
+    // 5. aiRatings (Map), 6. validEmployeeIds (Set), 7. outOfScopeReasons (Map),
+    // 8. employeeMaster (Object), 9. projectOverrides (Object), 10. allWorksWithHours (Object),
+    // 11. employeeOverrides (Object)
     const ranking = buildRanking(
       testRecords,
       testMasters,
-      new Map(),
-      new Set(),
-      new Map(),
-      new Map(),
-      new Set(),
-      new Map(),
-      null,
-      null
+      new Set(),        // excludedIds
+      new Map(),        // allWorks
+      new Map(),        // aiRatings
+      new Set(),        // validEmployeeIds
+      new Map(),        // outOfScopeReasons
+      null,             // employeeMaster
+      null,             // projectOverrides
+      null,             // allWorksWithHours
+      {}                // employeeOverrides
     );
 
     assert.ok(Array.isArray(ranking), 'ランキング配列が返却');

@@ -1977,6 +1977,68 @@ data/
   - **メリット:**
     - ✓ 社員情報・工番情報の両画面で対工期変更・保存が統一
     - ✓ unified_store ベースの統一的なデータ管理
-    - ✓ progress 값이 永続化され、画面リロード後も保持
+    - ✓ progress 値が永続化され、画面リロード後も保持
     - ✓ buildRanking() での品質pt再計算が確実に実行
+
+### v5.x.x
+- **【実装完了】上長加点（johoKaten）のポイント集計組み込み・画面表示機能**
+  - **背景と目的:**
+    - 詳細編集モーダルで入力可能な上長加点（-30～+30pt）をランキング計算に正式に組み込む
+    - 社員情報検索・ランキング一覧・表彰台に上長加点を表示
+    - unified_store.overrides.employees に保存される johoKaten 値を計算に利用
+  - **実装内容:**
+    1. **ポイント集計ロジック修正** (`src/scoring/aggregate.js`)
+       - `getManagerBonus(empId, employeeOverrides)` 関数を修正
+         - employeeOverrides パラメータから `johoKaten` を取得
+         - 未設定時は 0 を返す、無限値チェック付き
+       - `buildRanking()` のシグネチャに `employeeOverrides` パラメータを追加（11番目）
+       - buildRanking 内で `getManagerBonus(emp.社員番号, employeeOverrides)` を呼び出し
+       - 合計pt計算に上長加点を追加：`合計 = round2(品質 + 生産性 + 収益力 + 上長加点)`
+    2. **ランキング計算処理修正** (`src/rankingService.js`)
+       - `buildRanking()` 呼び出しに `employeeOverrides` を渡す
+       - unified_store.overrides.employees から読み込んだ値を利用
+    3. **フロントエンド UI 実装** (`public/js/app.js`)
+       - **renderTable()**: 上長加点列に `data-tip="上長加点"` を追加
+       - **buildTips()**: 上長加点のツールチップ関数を追加
+       - **tipManagerBonus()**: 上長加点の詳細情報表示関数を実装
+         - 加点：緑色（bg-emerald-400）、減点：赤色で色分け
+         - 加点/減点内容を詳細表示
+       - **renderPodium()**: 表彰台の miniStat を 3列から 4列に変更
+         - 品質、生産性、収益力、上長加点を表示
+    4. **テスト修正** (`test/test-unified-store.js`)
+       - buildRanking() 呼び出しのパラメータを 11個に修正
+       - テスト結果：14/14 成功 ✅
+  - **実装ファイル:**
+    - `src/scoring/aggregate.js` (Line 56, 173, 632): getManagerBonus(), buildRanking 修正
+    - `src/rankingService.js` (Line 484): buildRanking() 呼び出し修正
+    - `public/js/app.js` (Line 898, 957, 1059, 787-790): UI 実装
+    - `test/test-unified-store.js` (Line 284-295): テスト修正
+  - **データフロー:**
+    ```
+    unified_store.overrides.employees[empId].johoKaten (保存値)
+      ↓
+    rankingService.js で employeeOverrides 読込
+      ↓
+    buildRanking(_, _, _, _, _, _, _, _, _, _, employeeOverrides)
+      ↓
+    getManagerBonus(empId, employeeOverrides) → johoKaten 取得
+      ↓
+    合計 = 品質 + 生産性 + 収益力 + 上長加点 ✓
+      ↓
+    ランキング表・検索結果・表彰台に反映 ✓
+    ```
+  - **機能確認（テスト結果）:**
+    - ✅ 上長加点が 30pt の社員：2 人
+    - ✅ 上長加点が 5pt の社員：1 人
+    - ✅ その他：0pt
+    - ✅ API レスポンスに 上長加点 フィールドが含まれる
+    - ✅ ランキング表でクリック時にツールチップ表示
+    - ✅ 表彰台に上長加点の統計タイルが表示
+    - ✅ 社員情報検索結果に上長加点列が表示（既存実装）
+  - **メリット:**
+    - ✓ 上長加点がランキング合計に正式に組み込まれ、順位判定に影響
+    - ✓ 詳細編集での入力値が即座にランキング再計算に反映
+    - ✓ ツールチップで加点/減点の詳細情報を確認可能
+    - ✓ 表彰台・ランキング表・検索結果で統一的に表示
+    - ✓ unified_store ベースの一元管理で整合性を確保
 

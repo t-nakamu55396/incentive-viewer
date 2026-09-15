@@ -780,10 +780,11 @@ function renderPodium(top3) {
       <div class="mt-2 flex justify-center">${awardBadge(row, true, isFirst)}</div>
       <p class="mt-4 cursor-help ${totalSize} font-extrabold ${m.grad} medal-text" data-count="${row.合計}" data-tip="合計">0.00</p>
       <p class="text-[11px] uppercase tracking-widest text-slate-400">評価ポイント合計</p>
-      <div class="mt-4 grid grid-cols-3 gap-2 text-xs">
+      <div class="mt-4 grid grid-cols-4 gap-2 text-xs">
         ${miniStat('品質', row.品質)}
         ${miniStat('生産性', row.生産性)}
         ${miniStat('収益力', row.収益力)}
+        ${miniStat('上長加点', row.上長加点)}
       </div>
       ${renderPodiumComment(row, row.順位)}
     `; 
@@ -895,7 +896,7 @@ function renderTable(ranking) {
       <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="品質">${fmt2(row.品質)}</td>
       <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="生産性">${fmt2(row.生産性)}</td>
       <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="収益力">${fmt2(row.収益力)}</td>
-      <td class="px-4 py-3 text-right tabular-nums text-slate-500">${fmt2(row.上長加点)}</td>
+      <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="上長加点">${fmt2(row.上長加点)}</td>
       <td class="cursor-help px-4 py-3 text-right text-base font-bold tabular-nums ${totalCls}" data-tip="合計">${fmt2(row.合計)}</td>`;
 
     // 不備社員は全指標のホバーで「不備理由」を表示。それ以外は指標ごとの内訳を表示。
@@ -955,6 +956,7 @@ function buildTips(row) {
     品質: tipQuality(row),
     生産性: tipProductivity(row),
     収益力: tipRevenue(row),
+    上長加点: tipManagerBonus(row),
     合計: tipTotal(row),
   };
 }
@@ -1054,6 +1056,19 @@ function tipRevenue(row) {
     `<p class="leading-relaxed text-slate-200">${lead}</p>` +
     workSection('[対象案件]', items);
   return tipShell('収益力ポイント', 'bg-amber-400', body);
+}
+
+function tipManagerBonus(row) {
+  const bonus = row.上長加点 || 0;
+  let body = `<div class="text-slate-100">${escapeHtml(row.社員名)} さんの上長加点は <b class="text-emerald-300 font-semibold">${fmtPt(bonus)}pt</b> です。</div>`;
+  if (bonus === 0) {
+    body += `<div class="text-slate-400 text-xs mt-2">加点が設定されていません</div>`;
+  } else if (bonus > 0) {
+    body += `<div class="text-emerald-300 text-xs mt-2">${fmtPt(bonus)}pt の加点が適用されています</div>`;
+  } else {
+    body += `<div class="text-rose-300 text-xs mt-2">${fmtPt(bonus)}pt の減点が適用されています</div>`;
+  }
+  return tipShell('上長加点', 'bg-emerald-400', body);
 }
 
 function tipTotal(row) {

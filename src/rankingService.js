@@ -479,9 +479,10 @@ function reload(mode = 'draft') {
     console.log(`[${mode}] v3.4.0: allWorksWithHours が空です（抽出データ(ALL).csv の読み込み失敗？）`);
   }
 
-  // 【v5.0.3修復】employee_master.json が唯一の真実のソース → employeeOverrides パラメータ削除
+  // 【v5.0.3修復】employee_master.json が唯一の真実のソース
   // 【v5.0.4修復】reasons パラメータ削除（不備理由廃止、employee_master.json の out_of_scope_reason を使用）
-  let ranking = buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours);
+  // 【v5.x.x修復】employeeOverrides で上長加点を計算に含める
+  let ranking = buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides);
 
   // 【デバッグ】buildRanking() の出力を確認
   const debugEmp = ranking.find(r => r.社員番号 === '00055396');

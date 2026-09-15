@@ -36,25 +36,17 @@ const COL = {
 };
 
 /**
- * 上長加点を取得する関数（マージポイント）。
- *
- * 現状: 常に 0 を返す（集計時には上長加点が適用されない）
- *
- * 将来実装予定:
- * - user_overrides.json から社員ごとの上長加点（johoKaten, -30～+30）を読み込む
- * - 例: function getManagerBonus(empId) {
- *   return overrides.employees[empId]?.johoKaten ?? 0;
- * }
- *
- * 注意:
- * - v2.15.0 以降は buildRanking() 実行後、applyUserOverrides() で上長加点が上書きされるため、
- *   この関数の戻り値は集計時には使用されない
- * - 上長加点の最終値は applyUserOverrides() 内で user_overrides.json から直接適用される
- *   （行: rankingService.js の line 73-75）
- * - この関数は将来的な拡張や互換性維持のために保持
+ * 上長加点を取得（v5.0.6 以降は unified_store から取得）
+ * @param {string} empId - 社員番号
+ * @param {Object} employeeOverrides - unified_store.overrides.employees
+ * @returns {number} 上長加点（-30～+30、未設定は 0）
  */
-function getManagerBonus(/* empId */) {
-  return 0;
+function getManagerBonus(empId, employeeOverrides = {}) {
+  if (!empId || !employeeOverrides) return 0;
+  const emp = employeeOverrides[empId];
+  if (!emp) return 0;
+  const bonus = emp.johoKaten ?? 0;
+  return Number.isFinite(bonus) ? bonus : 0;
 }
 
 /**
@@ -178,7 +170,7 @@ function round2(n) {
  * @param {Map<string,Map>} [projectOverrides] 社員番号→{工番→{isTarget, reason}}（user_overrides.json 由来、工番別フラグ）
  * @returns {Array<Object>} 合計降順・順位付きのランキング（「不備理由」フィールド廃止、v5.0.4）
  */
-function buildRanking(records, masters, excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map(), employeeMaster = null, projectOverrides = null, allWorksWithHours = null) {
+function buildRanking(records, masters, excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map(), employeeMaster = null, projectOverrides = null, allWorksWithHours = null, employeeOverrides = null) {
   // 【v5.0.3修復】employeeOverrides パラメータ削除 → employee_master.json が真実のソース
   // 【v5.0.4修復】reasons パラメータ削除 → 不備理由廃止、employee_master.json の out_of_scope_reason を使用
   const byEmployee = new Map();
@@ -629,7 +621,7 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
       収益力合計 = revenueTier.pt;
     }
     const 収益力 = 不備 ? 0 : round2(Math.min(REVENUE_CAP, 収益力合計));
-    const 上長加点 = getManagerBonus(emp.社員番号);
+    const 上長加点 = getManagerBonus(emp.社員番号, employeeOverrides);
     const 合計 = round2(品質 + 生産性 + 収益力 + 上長加点);
 
     // 品質の平均対工期と、その値が該当するマスタ範囲（ツールチップ文章用）
