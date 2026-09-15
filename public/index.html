@@ -494,10 +494,17 @@
         <!-- ===== ビュー4: 管理（マスタ編集・社員情報修正） ===== -->
         <div id="view-admin" class="view hidden">
           <div class="mb-6">
-            <h2 class="text-lg font-bold text-slate-900">データ管理</h2>
-            <p class="text-xs text-slate-500">
-              マスタデータの編集と登録情報の修正ができます。下記のタブから作業を選択してください。
-            </p>
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">データ管理</h2>
+                <p class="text-xs text-slate-500">
+                  マスタデータの編集と登録情報の修正ができます。下記のタブから作業を選択してください。
+                </p>
+              </div>
+              <button id="unified-publish-btn" type="button" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-2 text-sm font-bold text-white shadow-glow transition hover:brightness-105 disabled:opacity-60 flex-shrink-0">
+                <span>🚀</span> 本番へ公開
+              </button>
+            </div>
           </div>
 
           <!-- サブナビゲーション（管理画面内タブ切替） -->
@@ -606,20 +613,6 @@
             <div class="dz-alert" data-kind="employee-master" hidden></div>
           </section>
 
-          <!-- 公開確認セクション -->
-          <section class="glass-card mb-6 p-6 border-2 border-amber-200 bg-amber-50/50">
-            <h3 class="text-base font-bold text-slate-900">本番公開管理</h3>
-            <p class="mt-1 text-xs text-slate-500">
-              アップロード済みのCSVは「下書き」として保存されます。以下のボタンで本番公開へ反映させてください。
-            </p>
-            <div class="mt-4">
-              <button id="publish-btn" type="button"
-                class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-6 py-3 text-sm font-bold text-white shadow-glow transition hover:brightness-105 disabled:opacity-60">
-                <span>🚀</span> この内容で本番公開する
-              </button>
-            </div>
-            <div class="dz-alert" id="publish-alert" hidden></div>
-          </section>
           </div>
 
           <!-- サブビュー3: 社員情報検索-->

@@ -248,8 +248,8 @@ function initPrintButton() {
 
 /** 本番公開ボタンの初期化 */
 function initPublishButton() {
-  const publishBtn = document.getElementById('publish-btn');
-  const publishAlert = document.getElementById('publish-alert');
+  // 【統一実装】統一の公開ボタン（データ管理タイトル右端）
+  const publishBtn = document.getElementById('unified-publish-btn');
   if (!publishBtn) return;
 
   publishBtn.addEventListener('click', async () => {
@@ -268,13 +268,11 @@ function initPublishButton() {
 
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        showAlert(publishAlert, 'error', '<b>公開に失敗しました。</b>', data.errors || ['不明なエラー']);
+        alert('❌ 公開に失敗しました: ' + (data.error || '不明なエラー'));
         return;
       }
 
-      showAlert(publishAlert, 'success', '<b>本番公開が完了しました。</b>', [
-        `公開対象社員数: ${data.totalEmployees} 名`,
-      ]);
+      alert('✅ 本番公開が完了しました！\n公開対象社員数: ' + data.totalEmployees + ' 名');
 
       // 一般ユーザーの画面を最新化
       await refreshData();
@@ -5128,9 +5126,6 @@ async function renderAwardeeInfoPanel() {
           <button type="button" onclick="saveAwardeeInfo()" class="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition">
             💾 変更を保存
           </button>
-          <button type="button" onclick="publishAwardeeInfo()" class="px-6 py-3 bg-gradient-to-r from-amber-500 to-amber-600 text-white font-semibold rounded-lg hover:brightness-105 transition">
-            🚀 この内容で本番公開する
-          </button>
         </div>
       </div>
     `;
@@ -5438,32 +5433,8 @@ async function deleteAwardeeComment(employeeId) {
   }
 }
 
-/**
- * 受賞者情報を本番公開する
- */
-async function publishAwardeeInfo() {
-  const confirmed = confirm('🚀 このタイミングで受賞者情報を本番公開してもよろしいですか？');
-  if (!confirmed) return;
-
-  try {
-    // publishDraft API を呼び出し（既存の公開処理）
-    const res = await adminFetch('/api/admin/publish', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    });
-
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
-      alert('❌ 公開に失敗しました: ' + (data.error || '不明なエラー'));
-      return;
-    }
-
-    alert('✅ 受賞者情報を本番公開しました！');
-  } catch (err) {
-    console.error('公開エラー:', err);
-    alert('❌ エラーが発生しました: ' + err.message);
-  }
-}
+// 【統一実装】publishAwardeeInfo() は削除
+// すべてのタブから initPublishButton() で統一的に処理
 
 /**
  * 工番情報を検索する（v4.3.0）
