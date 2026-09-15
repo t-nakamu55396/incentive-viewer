@@ -1478,16 +1478,28 @@ router.get('/admin/works-list', async (req, res) => {
       }
     });
 
-    // 社員数カウント
-    const empCountMap = new Map();
+    // 社員数カウント（CSV と ALL 両方から取得、ALL 由来は ALL から優先）
+    const csvEmpCountMap = new Map();
     extractData.forEach(row => {
       const no = String(row.工番 || '').trim();
       const empId = String(row.社員番号 || '').trim();
       if (no && empId) {
-        if (!empCountMap.has(no)) {
-          empCountMap.set(no, new Set());
+        if (!csvEmpCountMap.has(no)) {
+          csvEmpCountMap.set(no, new Set());
         }
-        empCountMap.get(no).add(empId);
+        csvEmpCountMap.get(no).add(empId);
+      }
+    });
+
+    const allEmpCountMap = new Map();
+    extractAllData.forEach(row => {
+      const no = String(row.工番 || '').trim();
+      const empId = String(row.社員番号 || '').trim();
+      if (no && empId) {
+        if (!allEmpCountMap.has(no)) {
+          allEmpCountMap.set(no, new Set());
+        }
+        allEmpCountMap.get(no).add(empId);
       }
     });
 
@@ -1515,7 +1527,7 @@ router.get('/admin/works-list', async (req, res) => {
 
     results = results.map(w => ({
       ...w,
-      社員数: empCountMap.get(w.工番)?.size || 0,
+      社員数: (csvEmpCountMap.get(w.工番)?.size || allEmpCountMap.get(w.工番)?.size || 0),
     }));
 
     setNoCacheHeaders(res);

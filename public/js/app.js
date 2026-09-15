@@ -125,7 +125,29 @@ async function adminFetch(url, options = {}) {
     headers['Content-Type'] = 'application/json';
   }
 
-  return fetch(url, { ...options, headers });
+  // リトライロジック（最大3回、指数バックオフ）
+  const maxRetries = 3;
+  let lastError;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const response = await fetch(url, { ...options, headers, timeout: 30000 });
+      return response;
+    } catch (error) {
+      lastError = error;
+      // ネットワークエラー（接続リセット等）のみリトライ
+      const isNetworkError = error.message.includes('Failed to fetch') ||
+                             error.message.includes('ERR_CONNECTION_RESET') ||
+                             error.message.includes('ERR_NETWORK');
+      if (!isNetworkError || attempt === maxRetries) {
+        throw error;
+      }
+      // 指数バックオフで待機（1秒 → 2秒 → 4秒）
+      const waitMs = Math.pow(2, attempt - 1) * 1000;
+      console.warn(`[adminFetch] リトライ ${attempt}/${maxRetries}、${waitMs}ms 後に再試行...`, error);
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+  }
+  throw lastError;
 }
 
 async function init() {
