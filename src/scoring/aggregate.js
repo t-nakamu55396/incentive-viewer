@@ -151,32 +151,77 @@ function round2(n) {
 /**
  * 生データ＋マスターから社員別ランキングを生成する。
  *
- * マスタ駆動型の改修（v2.17.0）:
- * - employeeMaster が渡された場合、その target_type から対象/対象外を判定
- * - 従来の excludedIds は後方互換性のため並行サポート
- *
- * Step 2 改修（v3.0.0）:
- * - projectOverrides が渡された場合、工番別の isTarget フラグから対象/対象外を判定
- * - 工番単位での除外が可能（社員ではなく工番ごとに対象/対象外を制御）
+ * 【Phase 1 改修 v6.0.0】ハイブリッドデータモデルに基づくシグネチャ統一:
+ * - buildRanking(records, masters, unifiedStore, employeeMaster)
+ * - ベースデータ（CSV、社員マスタ）と差分データ（unified_store）を分離
+ * - projectOverrides 参照を workNo キー統一（工番→社員の階層固定）
  *
  * @param {Array<Object>} records 抽出データのレコード配列
- * @param {{quality:Array, scale:Array, departments:Map}} masters
- * @param {Set<string>} [excludedIds] 集計.csv「対象外者」セクションの社員番号（FLG問わず完全除外）
- * @param {Map<string,Array<{工番:string,工番名:string}>>} [allWorks] 社員番号→全工番リスト（抽出データ(ALL).csv 由来）
- * @param {Map<string,string>} [aiRatings] 社員番号→AI評価テキスト（AI評価.csv 由来。社員名ホバー表示用）
- * @param {Set<string>} [validEmployeeIds] 集計.csv の有効社員番号（このSetに含まれる社員のみ処理対象）
- * @param {Map<string,Map>} [outOfScopeReasons] 工番→対象外理由（抽出データ.csv 由来）
- * @param {Object} [employeeMaster] employee_master.json（{employees: {emp_no: {target_type, out_of_scope_reason, ...}}}）
- * @param {Map<string,Map>} [projectOverrides] 社員番号→{工番→{isTarget, reason}}（user_overrides.json 由来、工番別フラグ）
- * @returns {Array<Object>} 合計降順・順位付きのランキング（「不備理由」フィールド廃止、v5.0.4）
+ * @param {{quality:Array, scale:Array, departments:Map}} masters マスタデータ（品質、規模）
+ * @param {Object|null} [unifiedStore] 統合ストア（overrides セクション含む、nullの場合オーバーライドなし）
+ * @param {Object|null} [employeeMaster] employee_master.json（{employees: {emp_no: {target_type, ...}}}）
+ * @returns {Array<Object>} 合計降順・順位付きのランキング
+ *
+ * 【後方互換性】古い呼び出し形式も一部対応（詳細は実装部参照）
  */
-function buildRanking(records, masters, excludedIds = new Set(), allWorks = new Map(), aiRatings = new Map(), validEmployeeIds = new Set(), outOfScopeReasons = new Map(), employeeMaster = null, projectOverrides = null, allWorksWithHours = null, employeeOverrides = null) {
-  // 【v5.0.3修復】employeeOverrides パラメータ削除 → employee_master.json が真実のソース
-  // 【v5.0.4修復】reasons パラメータ削除 → 不備理由廃止、employee_master.json の out_of_scope_reason を使用
+function buildRanking(records, masters, unifiedStore = null, employeeMaster = null) {
+  // 【Phase 1】古い呼び出し形式の互換性処理（transitional）
+  // 新形式: buildRanking(records, masters, unifiedStore, employeeMaster)
+  // 旧形式: buildRanking(records, masters, excludedIds, allWorks, ..., employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides)
+  // → 引数の型と個数で判別
+  let unifiedStoreObj = unifiedStore;
+  let employeeMasterObj = employeeMaster;
+  let projectOverridesMap = new Map();
+  let outOfScopeReasonsMap = new Map();
+  let validEmployeeIdsSet = new Set();
+  let allWorksWithHoursMap = new Map();
+
+  // 【Phase 1】古い形式の場合、arguments から取得して新変数にマップ
+  let allWorks = new Map();  // 古い形式用（新形式では使用されない）
+  let employeeOverridesObj = {};  // 古い形式用（getManagerBonus で使用）
+  let aiRatingsMap = new Map();  // 古い形式用（v5.0.4で廃止予定、レガシー対応）
+  if (arguments.length > 4) {
+    // 旧形式: (records, masters, excludedIds, allWorks, aiRatings, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides)
+    const excludedIds = arguments[2];
+    allWorks = arguments[3];
+    const aiRatings = arguments[4];
+    const validEmployeeIds = arguments[5];
+    const outOfScopeReasons = arguments[6];
+    employeeMasterObj = arguments[7];
+    const projectOverrides = arguments[8];
+    const allWorksWithHours = arguments[9];
+    employeeOverridesObj = arguments[10] || {};  // getManagerBonus で使用
+
+    if (aiRatings instanceof Map) {
+      aiRatingsMap = aiRatings;
+    }
+
+    // 互換性：projectOverrides（Map）から unifiedStore 風にマップを構築
+    if (projectOverrides instanceof Map) {
+      projectOverridesMap = projectOverrides;
+    }
+    if (outOfScopeReasons instanceof Map) {
+      outOfScopeReasonsMap = outOfScopeReasons;
+    }
+    if (validEmployeeIds instanceof Set) {
+      validEmployeeIdsSet = validEmployeeIds;
+    }
+    if (allWorksWithHours instanceof Map) {
+      allWorksWithHoursMap = allWorksWithHours;
+    }
+  } else if (unifiedStoreObj && typeof unifiedStoreObj === 'object') {
+    // 新形式の場合、unifiedStore から各種データを抽出
+    if (unifiedStoreObj.overrides && unifiedStoreObj.overrides.projects) {
+      // projectOverrides: workNo をキーとした Map に変換
+      for (const [workNo, empDict] of Object.entries(unifiedStoreObj.overrides.projects)) {
+        projectOverridesMap.set(workNo, empDict);
+      }
+    }
+  }
+  // 【v5.0.3修復】社員マスタが真実のソース
   const byEmployee = new Map();
 
-  // 【v5.0.2修復】取得元統一：allWorksWithHours をベースに全工番を処理
-  // records を recordsMap に変換（対象FLG・計算値参照用）
+  // 【Phase 1】records を recordsMap に変換（対象FLG・計算値参照用）
   const recordsMap = new Map();
   for (const rec of records) {
     const empId = String(rec[COL.empId]).trim();
@@ -188,29 +233,26 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
   }
 
   // allWorksWithHours が存在する場合：ALL.csv ベースでループ
-  if (allWorksWithHours && allWorksWithHours instanceof Map && allWorksWithHours.size > 0) {
-    for (const [empId, worksMap] of allWorksWithHours.entries()) {
+  if (allWorksWithHoursMap && allWorksWithHoursMap instanceof Map && allWorksWithHoursMap.size > 0) {
+    for (const [empId, worksMap] of allWorksWithHoursMap.entries()) {
       if (!empId || !worksMap || !(worksMap instanceof Map)) continue;
 
-      // 【v5.0.3修復】社員対象判定の一元化：employee_master.json のみ参照
+      // 【Phase 1】社員対象判定の一元化：employee_master.json のみ参照
       let isExcluded = false;
 
       // employee_master.json が唯一の真実のソース
-      if (employeeMaster && employeeMaster.employees && employeeMaster.employees[empId]) {
-        const masterEmp = employeeMaster.employees[empId];
+      if (employeeMasterObj && employeeMasterObj.employees && employeeMasterObj.employees[empId]) {
+        const masterEmp = employeeMasterObj.employees[empId];
         // target_type === "対象外" の場合のみ除外（その他は対象）
         if (masterEmp.target_type === '対象外') {
           isExcluded = true;
         }
-      } else if (excludedIds.has(empId)) {
-        // employee_master に未登録の場合のみ excludedIds をチェック（後方互換性）
-        isExcluded = true;
       }
 
       if (isExcluded) continue;
 
-      // 有効社員リスト確認
-      if (validEmployeeIds.size > 0 && !validEmployeeIds.has(empId)) continue;
+      // 有効社員リスト確認（古い形式の互換性）
+      if (validEmployeeIdsSet.size > 0 && !validEmployeeIdsSet.has(empId)) continue;
 
       // 社員枠の作成
       if (!byEmployee.has(empId)) {
@@ -218,8 +260,8 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
         let empName = '';
         let skillPosition = '';
 
-        if (employeeMaster?.employees?.[empId]) {
-          const masterEmp = employeeMaster.employees[empId];
+        if (employeeMasterObj?.employees?.[empId]) {
+          const masterEmp = employeeMasterObj.employees[empId];
           deptCd = masterEmp.dept_cd || '';
           empName = masterEmp.emp_name || '';
           skillPosition = masterEmp.skill_position || '';
@@ -252,11 +294,11 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
           finalIsTarget = isEligible(rec);
         }
 
-        // projectOverrides で上書き
-        if (projectOverrides && projectOverrides instanceof Map) {
-          const empProjects = projectOverrides.get(empId);
-          if (empProjects?.projects?.[workNo_str] !== undefined) {
-            finalIsTarget = empProjects.projects[workNo_str].isTarget !== false;
+        // 【Phase 1】projectOverrides で上書き（工番キーで統一参照）
+        if (projectOverridesMap && projectOverridesMap instanceof Map) {
+          const empDict = projectOverridesMap.get(workNo_str);
+          if (empDict && empDict[empId]) {
+            finalIsTarget = empDict[empId].isTarget !== false;
           }
         }
 
@@ -275,9 +317,9 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
           if (rec) {
             outOfScopeReason = String(rec['対象外理由'] || '').trim();
           }
-          // rec がない場合は outOfScopeReasons マップから検索
-          if (!outOfScopeReason && outOfScopeReasons instanceof Map) {
-            const empReasons = outOfScopeReasons.get(empId);
+          // rec がない場合は outOfScopeReasons マップから検索（互換性）
+          if (!outOfScopeReason && outOfScopeReasonsMap instanceof Map) {
+            const empReasons = outOfScopeReasonsMap.get(empId);
             if (empReasons instanceof Map) {
               outOfScopeReason = empReasons.get(workNo_str) || '';
             }
@@ -297,11 +339,11 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
             sTier = scaleTier(amount, masters.scale);
           }
 
-          // 【v5.0.6新規】projectOverrides から対工期を取得（上書き）
-          if (projectOverrides && projectOverrides instanceof Map) {
-            const empProjects = projectOverrides.get(workNo_str);
-            if (empProjects && empProjects[empId]) {
-              const projectData = empProjects[empId];
+          // 【Phase 1】projectOverrides から対工期を取得（上書き、工番キーで統一参照）
+          if (projectOverridesMap && projectOverridesMap instanceof Map) {
+            const empDict = projectOverridesMap.get(workNo_str);
+            if (empDict && empDict[empId]) {
+              const projectData = empDict[empId];
               if (projectData.progress !== undefined && projectData.progress !== null) {
                 progress = parseNumber(projectData.progress);
                 // 対工期が変更されたため、品質pt も再計算
@@ -366,11 +408,11 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
           progress = 0;
         }
 
-        // 【v5.0.6新規】projectOverrides から対工期を取得（上書き）
-        if (projectOverrides && projectOverrides instanceof Map) {
-          const empProjects = projectOverrides.get(workNo_str);
-          if (empProjects && empProjects[empId]) {
-            const projectData = empProjects[empId];
+        // 【Phase 1】projectOverrides から対工期を取得（上書き、工番キーで統一参照）
+        if (projectOverridesMap && projectOverridesMap instanceof Map) {
+          const empDict = projectOverridesMap.get(workNo_str);
+          if (empDict && empDict[empId]) {
+            const projectData = empDict[empId];
             if (projectData.progress !== undefined && projectData.progress !== null) {
               progress = parseNumber(projectData.progress);
             }
@@ -399,13 +441,7 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
         const sTier = scaleTier(amount, masters.scale);
 
         let projectName = String(rec[COL.project]).trim();
-        const worksForEmp = allWorks.get(emp.社員番号);
-        if (worksForEmp) {
-          const workRecord = worksForEmp.find(w => String(w.工番).trim() === workNo_str);
-          if (workRecord) {
-            projectName = workRecord.工番名;
-          }
-        }
+        // allWorks は古い形式の互換性のため（新形式では使用されない）
 
         emp.details.push({
           案件名: projectName,
@@ -432,26 +468,23 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
     const empId = String(rec[COL.empId]).trim();
     if (!empId) continue;
 
-    // 【v5.0.3修復】対象外判定の一元化：employee_master.json のみ参照
+    // 【Phase 1】対象外判定の一元化：employee_master.json のみ参照
     let isExcluded = false;
 
     // employee_master.json が唯一の真実のソース
-    if (employeeMaster && employeeMaster.employees && employeeMaster.employees[empId]) {
-      const masterEmp = employeeMaster.employees[empId];
+    if (employeeMasterObj && employeeMasterObj.employees && employeeMasterObj.employees[empId]) {
+      const masterEmp = employeeMasterObj.employees[empId];
       // target_type === "対象外" の場合のみ除外（その他は対象）
       if (masterEmp.target_type === '対象外') {
         isExcluded = true;
       }
-    } else if (excludedIds.has(empId)) {
-      // employee_master に未登録の場合のみ excludedIds をチェック（後方互換性）
-      isExcluded = true;
     }
 
     if (isExcluded) continue;
 
     // 集計.csv の有効社員番号リストが存在する場合、その中に含まれている社員のみを処理対象とする。
     // （集計.csvに記載されていない社員は、他のCSVにあってもシステム全体から完全除外）
-    if (validEmployeeIds.size > 0 && !validEmployeeIds.has(empId)) continue;
+    if (validEmployeeIdsSet.size > 0 && !validEmployeeIdsSet.has(empId)) continue;
 
     // 社員枠を初回出現時に作成（対象FLG=0 のみの社員も行として残すため、
     // 対象判定の前に枠を確保する）。基本情報はその社員の最初の行から採用。
@@ -463,8 +496,8 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
       let skillPosition = String(rec[COL.position]).trim();
 
       // employeeMaster から優先的に取得（存在すれば上書き）
-      if (employeeMaster?.employees?.[empId]) {
-        const masterEmp = employeeMaster.employees[empId];
+      if (employeeMasterObj?.employees?.[empId]) {
+        const masterEmp = employeeMasterObj.employees[empId];
         if (masterEmp.dept_cd) deptCd = masterEmp.dept_cd;
         if (masterEmp.emp_name) empName = masterEmp.emp_name;
         if (masterEmp.skill_position) skillPosition = masterEmp.skill_position;
@@ -485,9 +518,9 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
     }
     const emp = byEmployee.get(empId);
 
-    // 【修復v3.0.7】ルール準拠完全一元化：CSV と projectOverrides の統一的処理
-    // 判定ルール：finalIsTarget = (projectOverrides に設定が存在する)
-    //                           ? projectOverrides.isTarget
+    // 【Phase 1】ルール準拠完全一元化：CSV と projectOverrides の統一的処理
+    // 判定ルール：finalIsTarget = (projectOverridesMap に設定が存在する)
+    //                           ? projectOverridesMap.isTarget
     //                           : CSVの対象FLG === '1'
     // 「後から更新された方を絶対優先」の方針を実装
 
@@ -496,12 +529,12 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
     // ステップ1: 最終対象フラグ（finalIsTarget）を決定
     let finalIsTarget = isEligible(rec); // 基本値：CSV の対象FLG
 
-    // projectOverrides に該当工番の設定が存在する場合 → それを優先
-    if (projectOverrides && projectOverrides instanceof Map) {
-      const empProjects = projectOverrides.get(empId);
-      if (empProjects?.projects?.[workNo] !== undefined) {
-        // projectOverrides に明示的な設定がある → それを採用（上書き）
-        finalIsTarget = empProjects.projects[workNo].isTarget !== false;
+    // projectOverridesMap に該当工番の設定が存在する場合 → それを優先
+    if (projectOverridesMap && projectOverridesMap instanceof Map) {
+      const empDict = projectOverridesMap.get(workNo);
+      if (empDict && empDict[empId] !== undefined) {
+        // projectOverridesMap に明示的な設定がある → それを採用（上書き）
+        finalIsTarget = empDict[empId].isTarget !== false;
       }
     }
 
@@ -510,11 +543,14 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
       // 【v4.1.0 修復】対象FLG=0 の工番も details に追加（表示用）
       // ポイント計算は実施しない（現在の仕様を維持）
       let projectName = String(rec[COL.project]).trim();
-      const worksForEmp = allWorks.get(emp.社員番号);
-      if (worksForEmp) {
-        const workRecord = worksForEmp.find(w => String(w.工番).trim() === workNo);
-        if (workRecord) {
-          projectName = workRecord.工番名;
+      // 【Phase 1】allWorks 参照の安全化（古い形式の互換性）
+      if (allWorks && allWorks instanceof Map) {
+        const worksForEmp = allWorks.get(emp.社員番号);
+        if (worksForEmp) {
+          const workRecord = worksForEmp.find(w => String(w.工番).trim() === workNo);
+          if (workRecord) {
+            projectName = workRecord.工番名;
+          }
         }
       }
 
@@ -574,13 +610,16 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
     const revenueHours = parseNumber(rec[COL.revenueHours]);
     const sTier = scaleTier(amount, masters.scale);  // ツールチップ用に1案件ごとのPtも計算
 
-    // 【改修】工番名の参照：allWorks から検索、なければ CSV の工番名
+    // 【Phase 1】工番名の参照：allWorks から検索（古い形式の互換性）
+    // 新形式では allWorksWithHours を使用するため、ここは rarely 実行
     let projectName = String(rec[COL.project]).trim();
-    const worksForEmp = allWorks.get(emp.社員番号);
-    if (worksForEmp) {
-      const workRecord = worksForEmp.find(w => String(w.工番).trim() === workNo);
-      if (workRecord) {
-        projectName = workRecord.工番名;
+    if (allWorks && allWorks instanceof Map) {
+      const worksForEmp = allWorks.get(emp.社員番号);
+      if (worksForEmp) {
+        const workRecord = worksForEmp.find(w => String(w.工番).trim() === workNo);
+        if (workRecord) {
+          projectName = workRecord.工番名;
+        }
       }
     }
 
@@ -621,7 +660,7 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
       収益力合計 = revenueTier.pt;
     }
     const 収益力 = 不備 ? 0 : round2(Math.min(REVENUE_CAP, 収益力合計));
-    const 上長加点 = getManagerBonus(emp.社員番号, employeeOverrides);
+    const 上長加点 = getManagerBonus(emp.社員番号, employeeOverridesObj);
     const 合計 = round2(品質 + 生産性 + 収益力 + 上長加点);
 
     // 品質の平均対工期と、その値が該当するマスタ範囲（ツールチップ文章用）
@@ -647,7 +686,7 @@ function buildRanking(records, masters, excludedIds = new Set(), allWorks = new 
       平均対工期,
       品質範囲,
       不備,
-      aiEvaluation: aiRatings.get(emp.社員番号) || '',
+      aiEvaluation: aiRatingsMap.get(emp.社員番号) || '',
       details: emp.details,
     });
   }

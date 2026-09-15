@@ -795,13 +795,14 @@ router.post('/admin/employee-master/update', async (req, res) => {
       return res.status(500).json({ ok: false, error: `unified_store 更新に失敗しました: ${err.message}` });
     }
 
-    // Step 2: 【Phase 2】工番別ステータスを unified_store.overrides.projects に保存
+    // 【Phase 1】Step 2: 工番別ステータスを unified_store.overrides.projects に保存
+    // 詳細編集モーダルで社員情報とともに工番別の対象/対象外、対工期を修正した場合
     if (projectStatuses && projectStatuses.length > 0) {
       try {
         // 工番ごとに保存（工番→社員→ステータス）
         for (const proj of projectStatuses) {
           const workNo = proj.workNo;
-          // 【v5.0.6新規】対工期（progress）も保存
+          // 対工期（progress）、対象フラグ（isTarget）、理由（reason）を保存
           await updateProject('draft', workNo, [{
             empId: normalizedEmpNo,
             isTarget: proj.isTarget,
@@ -809,9 +810,9 @@ router.post('/admin/employee-master/update', async (req, res) => {
             progress: proj.progress  // 対工期を追加
           }]);
         }
-        console.log(`[Phase 2] 社員 ${normalizedEmpNo} の工番ステータス ${projectStatuses.length} 件を unified_store に保存しました`);
+        console.log(`[Phase 1] 社員 ${normalizedEmpNo} の工番ステータス ${projectStatuses.length} 件を unified_store に保存しました`);
       } catch (err) {
-        console.error('[Phase 2] 工番ステータス保存エラー:', err);
+        console.error('[Phase 1] 工番ステータス保存エラー:', err);
         // 工番ステータス保存失敗はエラーとしない（社員情報 更新は成功しているため）
       }
     }
@@ -1306,7 +1307,16 @@ router.get('/awardee-info', (req, res) => {
 
 /**
  * POST /api/admin/save-work-overrides
- * 工番別のデータ（対象/対象外、理由、対工期）を unified_store に保存
+ * 【Phase 1】工番別のデータ（対象/対象外、理由、対工期）を unified_store に保存
+ *
+ * リクエストボディ:
+ *   { workNo: string, updates: [{empId, isTarget, reason, progress}, ...] }
+ *
+ * 処理フロー:
+ *   1. updateProject() で unified_store.overrides.projects[workNo][empId] に保存
+ *   2. recalculateDraft() でランキングを再計算
+ *   3. buildRanking() が projectOverrides (workNo キー) を参照して、
+ *      対象/対象外フラグと対工期を適用
  */
 router.post('/admin/save-work-overrides', async (req, res) => {
   try {
@@ -1316,11 +1326,12 @@ router.post('/admin/save-work-overrides', async (req, res) => {
       return res.status(400).json({ ok: false, error: '無効なリクエスト' });
     }
 
-    // 【v5.0.6修復】updateProject() で progress も保存するようにしたため、unified_store 経由で保存
+    // 【Phase 1】updateProject() で unified_store に保存
+    // 構造: unified_store.overrides.projects[workNo][empId] = {isTarget, reason, progress}
     await updateProject('draft', workNo, updates);
-    console.log(`[draft] 工番 ${workNo} のオーバーライド ${updates.length} 件を保存しました`);
+    console.log(`[Phase 1] 工番 ${workNo} のオーバーライド ${updates.length} 件を保存しました`);
 
-    // 再集計を実行
+    // 再集計を実行（buildRanking() が新しい projectOverrides を参照）
     await recalculateDraft();
 
     setNoCacheHeaders(res);

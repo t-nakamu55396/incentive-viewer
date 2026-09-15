@@ -394,13 +394,15 @@ function reload(mode = 'draft') {
           console.log(`[${mode}] 【抜本修復】unified_store.json から ${Object.keys(employeeOverrides).length} 件の社員 overrides を読み込みました`);
         }
 
-        // overrides.projects を読み込み（工番別対象/理由）
+        // 【Phase 1】overrides.projects を読み込み（工番別対象/理由、工番キーの Map に変換）
         if (unifiedStore.overrides.projects) {
           for (const [workNo, empDict] of Object.entries(unifiedStore.overrides.projects)) {
+            // 構造: projectOverrides[workNo] = {empId: {isTarget, reason, progress}}
+            // buildRanking() では projectOverridesMap.get(workNo_str)[empId] で参照
             projectOverrides.set(workNo, empDict);
           }
           if (projectOverrides.size > 0) {
-            console.log(`[${mode}] 【抜本修復】unified_store.json から ${projectOverrides.size} 件の工番 overrides を読み込みました`);
+            console.log(`[${mode}] 【Phase 1】unified_store.json から ${projectOverrides.size} 件の工番 overrides を読み込みました`);
           }
         }
       }
@@ -479,9 +481,11 @@ function reload(mode = 'draft') {
     console.log(`[${mode}] v3.4.0: allWorksWithHours が空です（抽出データ(ALL).csv の読み込み失敗？）`);
   }
 
-  // 【v5.0.3修復】employee_master.json が唯一の真実のソース
-  // 【v5.0.4修復】reasons パラメータ削除（不備理由廃止、employee_master.json の out_of_scope_reason を使用）
-  // 【v5.x.x修復】employeeOverrides で上長加点を計算に含める
+  // 【Phase 1 v6.0.0】buildRanking() の旧形式呼び出し（後方互換性維持）
+  // 新形式: buildRanking(records, masters, unifiedStore, employeeMaster)
+  // 旧形式: buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides)
+  // → buildRanking() 内で arguments.length と型判別により自動選択
+  // 【重要】projectOverrides は workNo キーの Map（unified_store.overrides.projects 由来）
   let ranking = buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides);
 
   // 【デバッグ】buildRanking() の出力を確認
