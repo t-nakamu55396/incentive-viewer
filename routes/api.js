@@ -1525,6 +1525,15 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
     // CSV登録工番の場合はCSVから、ALL由来工番の場合はALLから取得
     let workRecords = csvRecords.length > 0 ? csvRecords : allRecords;
 
+    // 【v5.0.13修復】user_overrides.json から projectOverrides を読み込む（対工期用）
+    let projectOverrides = {};
+    try {
+      const unifiedStore = await loadUnifiedStore('draft');
+      projectOverrides = unifiedStore.overrides?.projects || {};
+    } catch (err) {
+      console.warn('【v5.0.13】user_overrides.json の読み込みに失敗:', err.message);
+    }
+
     // 【v5.0.7修復】社員マスタから統一的に社員情報を取得
     // 社員名、部署CD、時間を employee_master.json・ALL CSV から統一取得
     workRecords = workRecords.map(row => {
@@ -1538,12 +1547,18 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
       ];
       const rawHours = times.find(t => t !== undefined && t !== null && t !== '');
       const hours = parseFloat(String(rawHours || '').replace(/,/g, '')) || 0;
+
+      // 【v5.0.13修復】対工期を user_overrides から取得
+      const projectData = projectOverrides[workNo]?.[empId];
+      const progress = projectData?.progress !== undefined ? projectData.progress : row.対工期;
+
       return {
         ...row,
         社員名: masterEmp.emp_name || row.社員名,  // employee_master.json を優先
         部署CD: masterEmp.dept_cd || row.部署コード || row.部署CD,    // employee_master.json を優先
         部署名: row.部署名, // 部署名は CSV から
         時間: hours,  // 【統一処理】ALL から時間を取得
+        対工期: progress,  // 【v5.0.13修復】user_overrides.json を優先参照
       };
     });
 
