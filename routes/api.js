@@ -617,6 +617,90 @@ router.get('/admin/draft-data', (req, res) => {
 });
 
 /**
+ * 社員／工番別明細検証一覧（v5.1.1 修復版）
+ * GET /api/admin/detail-inspection-list?empNo=&empName=&deptCd=&workNo=
+ *
+ * 【v5.1.1修復】
+ * - isIncludedInScoring === true の対象工番のみに厳格フィルタリング
+ * - detail フィールドマッピングを正確に修正（案件名、算出対象時間等）
+ * - ハイフン正規化（全角・半角・種別統一）
+ *
+ * 処理概要:
+ * - getDraftRanking() の ranking.details を展開・平坦化
+ * - 対象社員かつ対象工番（isIncludedInScoring === true）のレコードのみ返却
+ * - 17カラムをフラット配列で返す
+ */
+router.get('/admin/detail-inspection-list', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const { empNo, empName, deptCd, workNo } = req.query;
+    const data = getDraftRanking();
+
+    // ハイフン正規化ヘルパー
+    const normalizeHyphen = (str) => String(str || '').replace(/[－～‐−‑]/g, '-');
+
+    // ranking.details を展開・平坦化（対象工番のみ）
+    // 【v5.0.12修復】buildRanking() で計算済みの ranking データから直接マッピング
+    const flatDetails = [];
+    if (data.ranking && Array.isArray(data.ranking)) {
+      data.ranking.forEach(emp => {
+        if (!emp.details || !Array.isArray(emp.details) || emp.details.length === 0) return;
+
+        // 対象工番（対象FLG === 1）のみを抽出
+        emp.details.forEach(detail => {
+          if (detail.対象FLG !== 1) return;  // 対象外工番をスキップ
+
+          flatDetails.push({
+            // 社員情報（3列）
+            社員番号: emp.社員番号 || '',
+            社員名: emp.社員名 || '',
+            部署CD: emp.部署CD || emp.deptCd || '—',
+            // 工番情報（2列）
+            工番: normalizeHyphen(detail.工番) || '',
+            工番名: detail.案件名 || '',
+            // 計算根拠（6列）
+            案件実績時間: Number(detail.算出対象時間) || 0,  // その工番の実績時間
+            工番別合計時間: Number(detail.総労働時間) || 0,  // 工番単体の実績時間
+            工番別合計金額: Number(detail.収益金額) || 0,
+            対工期: Number(detail.対工期) || null,
+            品質pt: Number(detail.品質pt) || 0,
+            // 社員集計値（4列）
+            総労働時間: Number(emp.totalEmployeeHours) || 0,  // 社員の全工番グランド合計
+            収益対応時間: emp.targetDetails?.targetHours || 0,  // 社員の対象工番合計
+            生産性pt: Number(emp.生産性) || 0,
+            収益規模: emp.targetDetails?.totalRevenueAmountValue || 0,  // 【v5.0.13修復】社員の対象工番における収益金額合計
+            // 評価結果（2列）
+            収益力pt: Number(emp.収益力) || 0,
+            上長加点: Number(emp.上長加点) || 0,
+            評価合計: Number(emp.合計) || 0,
+          });
+        });
+      });
+    }
+
+    // フィルタリング（クエリパラメータで絞り込み）
+    let results = flatDetails;
+    if (empNo) {
+      results = results.filter(r => String(r.社員番号).startsWith(String(empNo)));
+    }
+    if (empName) {
+      results = results.filter(r => r.社員名.includes(empName));
+    }
+    if (deptCd) {
+      results = results.filter(r => String(r.部署CD).startsWith(String(deptCd)));
+    }
+    if (workNo) {
+      results = results.filter(r => normalizeHyphen(r.工番).startsWith(normalizeHyphen(workNo)));
+    }
+
+    res.json({ ok: true, details: results, totalRows: results.length });
+  } catch (err) {
+    console.error('明細検証一覧取得エラー:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+/**
  * 本番公開処理: 下書きデータを本番公開へ反映させる。
  * PUT /api/admin/publish
  * 応答: { ok: true, totalEmployees, generatedAt }
@@ -1235,15 +1319,6 @@ router.post('/admin/awardee-info', (req, res) => {
     }
 
     const { photo, title, comments } = req.body || {};
-
-    // デバッグログ
-    console.log('💾 POST /api/admin/awardee-info 受信:', {
-      hasPhoto: !!photo,
-      hasTitle: !!title,
-      hasComments: !!comments,
-      commentsArray: comments,
-      commentsLength: comments?.length || 0
-    });
 
     // 既存データを読み込む
     const filepath = path.join(masterDir, 'awardee_info.json');

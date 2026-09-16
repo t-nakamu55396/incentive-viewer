@@ -440,10 +440,10 @@ function reload(mode = 'draft') {
     }
   }
 
-  // v3.4.0: 抽出データ.csv の対象FLGをデフォルト値で設定（社員ごとに時間判定）
+  // 【v6.0.0削減】v3.4.0: 抽出データ.csv の対象FLGをデフォルト値で設定（ALL ベース）
   // 要件: 抽出データ.csv と抽出データ(ALL).csv の両方に存在するレコードが対象
-  // 「時間」が20以下の場合は、対象FLG=0に変更。
-  // 「時間」が20未満の場合は、対象外理由に「20時間未満のため」を設定
+  // ALL の「時間」が20以下の場合は、CSV の対象FLG=0に変更。
+  // ALL の「時間」が20未満の場合は、対象外理由に「20時間未満のため」を設定
   // 【修復】社員ごとに異なる時間を考慮（同じ工番でも社員により異なる理由を設定）
   if (allWorksWithHours.size > 0) {
     const COL_DATA_CSV = {
@@ -453,7 +453,7 @@ function reload(mode = 'draft') {
       reason: '対象外理由',
     };
 
-    console.log(`[${mode}] v3.4.0: 抽出データ(ALL).csv から読み込んだ社員数: ${allWorksWithHours.size}`);
+    console.log(`[${mode}] 【v6.0.0】抽出データ(ALL).csv から読み込んだ社員数: ${allWorksWithHours.size}`);
 
     let debugModifiedRecords = [];
     for (const rec of records) {
@@ -504,7 +504,7 @@ function reload(mode = 'draft') {
     }
 
   } else {
-    console.log(`[${mode}] v3.4.0: allWorksWithHours が空です（抽出データ(ALL).csv の読み込み失敗？）`);
+    console.log(`[${mode}] 【v6.0.0】allWorksWithHours が空です（抽出データ(ALL).csv の読み込み失敗？）`);
   }
 
   // 【Phase 1 v6.0.0】buildRanking() の旧形式呼び出し（後方互換性維持）
@@ -563,7 +563,6 @@ function reload(mode = 'draft') {
 
   // v2.19.1: allEmployees を employee_master.json をベースに構築
   // employee_master.json に存在しない社員は検索結果から完全に除外
-  let debugKatenCount = 0; // デバッグ用カウンタ
   const allEmployees = Array.from(employeeMasterMap.entries())
     .map(([empNo, masterEmp]) => {
       const rankingRow = rankingByEmpId.get(empNo);
@@ -628,11 +627,6 @@ function reload(mode = 'draft') {
       // jochoKaten が overrides（手修正値）の場合、ここで反映される
       const rawTotal = Number(kinsitsu) + Number(seisansei) + Number(shuekiryoku) + Number(jochoKaten);
       const recalculatedTotal = Number(rawTotal.toFixed(2));
-
-      // デバッグ: 上長加点が手修正されている場合をログ出力
-      if (hasKatenOverride && jochoKaten !== 0) {
-        debugKatenCount++;
-      }
 
       const result = {
         '社員番号': empNo,

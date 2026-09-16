@@ -244,15 +244,12 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
   let outOfScopeReasonsMap = new Map();
   let validEmployeeIdsSet = new Set();
   let allWorksWithHoursMap = new Map();
-
-  // 【Phase 1】古い形式の場合、arguments から取得して新変数にマップ
-  let allWorks = new Map();  // 古い形式用（新形式では使用されない）
-  let employeeOverridesObj = {};  // 古い形式用（getManagerBonus で使用）
-  let aiRatingsMap = new Map();  // 古い形式用（v5.0.4で廃止予定、レガシー対応）
-  let departmentMasterObj = departmentMaster;  // 【v3.0】新形式で渡された場合
-  let workDetailsMap = new Map();  // 【v5.x】要件#12, #13 用
+  let allWorks = new Map();
+  let employeeOverridesObj = {};
+  let aiRatingsMap = new Map();
+  let departmentMasterObj = departmentMaster;
+  let workDetailsMap = new Map();
   if (arguments.length > 4) {
-    // 旧形式: (records, masters, excludedIds, allWorks, aiRatings, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster, workDetails)
     const excludedIds = arguments[2];
     allWorks = arguments[3];
     const aiRatings = arguments[4];
@@ -377,13 +374,12 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
 
         // 対象外工番：表示用値のみ計算
         if (!finalIsTarget) {
-          // 【v5.x修復】工番名をALL優先で参照（フォールバック: CSV）
-          const projectName = String(workInfo.工番名 || rec?.[COL.project] || '').trim();
+          // 【v6.0.0削減】工番名をALL のみに統一（フォールバック廃止）
+          const projectName = String(workInfo.工番名 || '').trim();
           let progress = null;
           let qTier = { pt: null, label: '—' };
-          let prod = null;
-          let amount = null;
           let sTier = { pt: null, label: '—' };
+          // 【v6.0.0削減】総労働時間をALL のみに統一
           const hours = parseNumber(workInfo.時間) || null;
 
           // 対象外理由を取得
@@ -399,7 +395,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
             }
           }
 
-          // rec がある場合（CSV登録）は計算値を取得
+          // rec がある場合（CSV登録）は対工期を取得
           if (rec) {
             const rawProgress = rec[COL.progress];
             progress = parsePercent(rawProgress);
@@ -407,9 +403,6 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
               progress = 0;
             }
             qTier = qualityTier(progress, masters.quality);
-            prod = parsePercent(rec[COL.productivity]);
-            amount = parseNumber(rec[COL.revenue]);
-            sTier = scaleTier(amount, masters.scale);
           }
 
           // 【Phase 1】projectOverrides から対工期を取得（上書き、工番キーで統一参照）
@@ -433,9 +426,9 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
             品質範囲: qTier.label,
             算出対象時間: 0,  // 【v5.x修正】対象外工番は 0（要件#10）
             総労働時間: hours,
-            収益対応時間: rec ? parseNumber(rec[COL.revenueHours]) || null : null,
-            生産性: Number.isFinite(prod) ? prod : null,
-            収益金額: Number.isFinite(amount) ? amount : null,
+            収益対応時間: null,  // 【v6.0.0削減】対象外工番は常に null
+            生産性: null,  // 【v6.0.0修復】社員レベルで計算（details では未使用）
+            収益金額: null,  // 【v6.0.0削減】対象外工番は常に null
             規模範囲: sTier.label,
             収益力pt: sTier.pt,
             対象FLG: 0,
@@ -498,16 +491,14 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
           emp._progressVals.push(progress);
         }
 
-        const prod = parsePercent(rec[COL.productivity]);
-        if (Number.isFinite(prod)) {
-          emp._productivityVals.push(prod);
-        }
-
-        // 【v5.x修復】要件#12, #13：ALL（workDetail）から直接参照
+        // 【v6.0.0削減】要件#12, #13：ALL（workDetail）から直接参照
         const workDetail = workDetailsMap.get(workNo_str);
 
-        // 要件#12: 収益対応時間 → ALL の「工番別合計時間」（対象工番のみ）
-        const revenueHoursCalc = workDetail ? (workDetail.totalHours || 0) : 0;
+        // 【v6.0.0修復】時間系データをALL のみに統一（フォールバック廃止）
+        const totalHours = parseNumber(workInfo.時間) || 0;
+
+        // 【v6.0.0修復】生産性の収益対応時間 = 対象工番の「時間」（対象外は 0）
+        const revenueHoursCalc = finalIsTarget ? totalHours : 0;
 
         // 要件#13: 収益金額 → 工番収支区分が "25" の場合、工番別合計時間×3600。それ以外は売上
         let amountCalc = 0;
@@ -524,12 +515,13 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
           emp._revenueAmounts.push(amountCalc);
         }
 
-        const calcHours = parseNumber(rec[COL.calcHours]);
-        const totalHours = parseNumber(rec[COL.totalHours]);
+        const calcHours = revenueHoursCalc;
+
+
         const sTier = scaleTier(amountCalc, masters.scale);
 
-        // 【v5.x修復】工番名をALL優先で参照（フォールバック: CSV）
-        const projectName = String(workInfo.工番名 || rec?.[COL.project] || '').trim();
+        // 【v6.0.0削減】工番名をALL のみに統一（フォールバック廃止）
+        const projectName = String(workInfo.工番名 || '').trim();
 
         emp.details.push({
           案件名: projectName,
@@ -540,7 +532,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
           算出対象時間: Number.isFinite(calcHours) ? calcHours : null,
           総労働時間: Number.isFinite(totalHours) ? totalHours : null,
           収益対応時間: Number.isFinite(revenueHoursCalc) ? revenueHoursCalc : null,
-          生産性: Number.isFinite(prod) ? prod : null,
+          生産性: null,  // 【v6.0.0修復】社員レベルで計算（details では未使用）
           収益金額: Number.isFinite(amountCalc) ? amountCalc : null,
           規模範囲: sTier.label,
           収益力pt: sTier.pt,
@@ -623,12 +615,14 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
 
     // ステップ2: finalIsTarget === false（対象外工番）の場合は、計算スキップ＋表示用 details に追加
     if (!finalIsTarget) {
-      // 【v4.1.0 修復】対象FLG=0 の工番も details に追加（表示用）
-      // ポイント計算は実施しない（現在の仕様を維持）
+      // 【v6.0.0削減】工番名をCSV に統一（ALL には頼らない）
       const projectName = String(rec[COL.project]).trim();
 
       // 【修復】対象外理由を取得（v3.4.0で自動設定された「20時間未満のため」等）
       const outOfScopeReason = String(rec['対象外理由'] || '').trim();
+
+      // 【v5.0.9修復】対象外工番も総労働時間を保持し、社員レベルのグランド合計計算に含める
+      const totalHoursOutOfScope = parseNumber(rec[COL.totalHours]) || 0;
 
       emp.details.push({
         案件名: projectName,
@@ -636,9 +630,9 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
         対工期: null,
         品質pt: null,
         品質範囲: '—',
-        算出対象時間: parseNumber(rec[COL.calcHours]) || null,
-        総労働時間: parseNumber(rec[COL.totalHours]) || null,
-        収益対応時間: parseNumber(rec[COL.revenueHours]) || null,
+        算出対象時間: 0,  // 【v6.0.0削減】対象外工番は常に 0
+        総労働時間: Number.isFinite(totalHoursOutOfScope) ? totalHoursOutOfScope : null,  // 【v5.0.9修復】ALL由来の時間を保持（グランド合計用）
+        収益対応時間: null,  // 【v6.0.0削減】対象外工番は常に null（収益計算対象外）
         生産性: null,
         収益金額: null,
         規模範囲: '—',
@@ -677,17 +671,14 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       emp._progressVals.push(progress);
     }
 
-    // 生産性（CSVの値をそのまま平均。非数値は除外）
-    const prod = parsePercent(rec[COL.productivity]);
-    if (Number.isFinite(prod)) {
-      emp._productivityVals.push(prod);
-    }
-
-    // 【v5.x修復】要件#12, #13：ALL（workDetail）から直接参照
+    // 【v6.0.0削減】要件#12, #13：ALL（workDetail）から直接参照
     const workDetail = workDetailsMap.get(workNo);
 
-    // 要件#12: 収益対応時間 → ALL の「工番別合計時間」（対象工番のみ）
-    const revenueHoursCalc = workDetail ? (workDetail.totalHours || 0) : 0;
+    // 【v6.0.0削減】時間系データをALL のみに統一（フォールバック廃止）
+    const totalHours = parseNumber(rec[COL.totalHours]) || 0;
+
+    // 【v6.0.0修復】生産性の収益対応時間 = 対象工番の「時間」（対象外は 0）
+    const revenueHoursCalc = finalIsTarget ? totalHours : 0;
 
     // 要件#13: 収益金額 → 工番収支区分が "25" の場合、工番別合計時間×3600。それ以外は売上
     let amountCalc = 0;
@@ -704,9 +695,14 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       emp._revenueAmounts.push(amountCalc);
     }
 
+
     // ステップ4: 集計対象工番を details に追加
-    const calcHours = parseNumber(rec[COL.calcHours]);
-    const totalHours = parseNumber(rec[COL.totalHours]);
+    // 【v5.0.10修復】時間データの正確な定義と分離
+    // - 算出対象時間 = 対象工番の実績時間（ポイント計算対象）
+    // - 総労働時間 = 工番単体の実績時間（社員全体のグランド合計計算用）
+    // - 収益対応時間 = 対象工番の実績時間（生産性分母計算用、対象外は 0）
+    const projectHours = totalHours;  // 工番単体の実績時間
+    const calcHours = projectHours;   // 対象工番の算出対象時間 = projectHours
     const sTier = scaleTier(amountCalc, masters.scale);  // ツールチップ用に1案件ごとのPtも計算
 
     // 工番名の参照（CSV）
@@ -718,10 +714,10 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       対工期: Number.isFinite(progress) ? progress : null,
       品質pt: qTier.pt,
       品質範囲: qTier.label,
-      算出対象時間: Number.isFinite(calcHours) ? calcHours : null,
-      総労働時間: Number.isFinite(totalHours) ? totalHours : null,
-      収益対応時間: Number.isFinite(revenueHoursCalc) ? revenueHoursCalc : null,
-      生産性: Number.isFinite(prod) ? prod : null,
+      算出対象時間: Number.isFinite(calcHours) ? calcHours : null,           // 対象工番の実績時間（ポイント計算対象）
+      総労働時間: Number.isFinite(projectHours) ? projectHours : null,       // 工番単体の実績時間（グランド合計用）
+      収益対応時間: Number.isFinite(projectHours) ? projectHours : null,     // 対象工番の実績時間（生産性計算用）
+      生産性: null,  // 【v6.0.0修復】社員レベルで計算（details では未使用）
       収益金額: Number.isFinite(amountCalc) ? amountCalc : null,
       規模範囲: sTier.label,
       収益力pt: sTier.pt,
@@ -737,8 +733,20 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     const 不備 = !emp._hasEligible;
 
     const 品質 = 不備 ? 0 : round2(mean(emp._qualityPts));
-    // 生産性は不備社員を計算対象から除外（0pt）。
-    const 生産性 = 不備 ? 0 : round2(mean(emp._productivityVals));
+
+    // 【v5.0.9修復】生産性は社員レベルで計算: (対象工番の時間合計 ÷ 全工番の時間グランド合計) × 100
+    // 分母の「全工番」は対象FLG問わず、その社員が持つすべての工番（対象＋作業外）の実績時間の合計
+    let 生産性 = 0;
+    if (!不備) {
+      const targetEmployeeHours = emp.details
+        .filter(d => d.対象FLG === 1)
+        .reduce((sum, d) => sum + (Number.isFinite(d.総労働時間) ? d.総労働時間 : 0), 0);
+      const allEmployeeHours = emp.details
+        .reduce((sum, d) => sum + (Number.isFinite(d.総労働時間) ? d.総労働時間 : 0), 0);
+      生産性 = round2(allEmployeeHours > 0
+        ? (targetEmployeeHours / allEmployeeHours) * 100
+        : 0);
+    }
 
     // 収益力：対象FLGが1の収益金額を合計してから、その合計でマスタを参照してPtを決定
     // ※基準pt.csvの規模マスタを動的に参照して、社員ごとの合計金額に対応するPtを取得
@@ -759,6 +767,55 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     // 【v5.0.2修復】対象外案件配列は廃止（details に統合）
     // all案件が allWorksWithHours ベースで統一管理されるため、個別の対象外案件配列は不要
 
+    // 【v5.0.9修復】社員レベルの総労働時間グランド合計を計算（対象＋作業外すべての工番）
+    const empTotalHours = emp.details
+      .reduce((sum, d) => sum + (Number.isFinite(d.総労働時間) ? d.総労働時間 : 0), 0);
+
+    // 【v5.0.12新規】ツールチップ表示用の詳細統計値を計算（API レスポンスに含める）
+    // フロントエンドで再計算を廃止し、API から取得した値をそのまま表示するため
+    const targetDetails = emp.details.filter(d => d.対象FLG === 1);
+    const outOfScopeDetails = emp.details.filter(d => d.対象FLG === 0);
+
+    // 対象工番の統計値
+    const targetDetailStats = {
+      // 品質ポイント関連
+      avgProgress: !不備 && emp._progressVals.length ? round2(mean(emp._progressVals)) : null,
+      qualityPoints: targetDetails.length > 0
+        ? targetDetails.map(d => d.品質pt).filter(p => p != null)
+        : [],
+
+      // 生産性関連
+      targetHours: targetDetails.reduce((sum, d) => sum + (Number.isFinite(d.総労働時間) ? d.総労働時間 : 0), 0),
+      allHours: empTotalHours,
+
+      // 収益力関連
+      totalRevenueAmount: 不備 ? 0 : 収益力合計,  // 規模Pt（ポイント値）
+      totalRevenueAmountValue: !不備 ? targetDetails.reduce((sum, d) => sum + (Number.isFinite(d.収益金額) ? d.収益金額 : 0), 0) : 0,  // 【v5.0.13修復】対象工番の収益金額合計（金額値）
+      revenueDetails: targetDetails.map(d => ({
+        workNo: d.工番,
+        projectName: d.案件名,
+        amount: d.収益金額
+      })),
+
+      // 対象案件の詳細
+      items: targetDetails.map(d => ({
+        workNo: d.工番,
+        projectName: d.案件名,
+        progress: d.対工期,
+        qualityPt: d.品質pt,
+        calcHours: d.算出対象時間,
+        revenue: d.収益金額
+      })),
+
+      // 対象外案件の詳細
+      outOfScopeItems: outOfScopeDetails.map(d => ({
+        workNo: d.工番,
+        projectName: d.案件名,
+        totalHours: d.総労働時間,
+        reason: d.対象外理由
+      }))
+    };
+
     ranking.push({
       部署CD: emp.部署CD,
       部署名: masters.departments.get(emp.部署CD) || '',
@@ -776,6 +833,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       品質範囲,
       不備,
       aiEvaluation: aiRatingsMap.get(emp.社員番号) || '',
+      totalEmployeeHours: empTotalHours,  // 【v5.0.9追加】社員の総労働時間グランド合計（対象＋作業外）
+      targetDetails: targetDetailStats,   // 【v5.0.12追加】ツールチップ用の詳細統計値（API で返す）
       details: emp.details,
     });
   }

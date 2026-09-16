@@ -528,6 +528,9 @@
               <button id="admin-tab-awardee" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
                 🏅 受賞者情報
               </button>
+              <button id="admin-tab-inspection" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
+                📊 明細検証一覧
+              </button>
             </div>
           </div>
 
@@ -681,7 +684,75 @@
             </section>
           </div>
 
-          <!-- サブビュー4: 工番情報検索 -->
+          <!-- サブビュー4: 明細検証一覧（v5.1.0） -->
+          <div id="admin-view-inspection" class="admin-sub-view hidden">
+            <!-- 検索フォーム -->
+            <section class="glass-card mb-6 p-6 border-2 border-indigo-200 bg-indigo-50/50">
+              <h3 class="text-base font-bold text-slate-900">明細検証一覧</h3>
+              <p class="mt-1 text-xs text-slate-500">
+                ランキング対象社員の工番別詳細データ（時間・金額・ポイント）を確認できます。
+              </p>
+              <!-- 検索フォーム -->
+              <div class="mt-4 flex flex-wrap items-end gap-3">
+                <label class="block">
+                  <span class="mb-1 block text-xs font-semibold text-slate-600">社員番号</span>
+                  <input id="search-inspection-empno" type="text" placeholder="00056025"
+                    class="w-28 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-xs font-semibold text-slate-600">社員名</span>
+                  <input id="search-inspection-empname" type="text" placeholder="古瀨"
+                    class="w-32 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-xs font-semibold text-slate-600">部署CD</span>
+                  <input id="search-inspection-deptcd" type="text" placeholder="D999"
+                    class="w-20 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-xs font-semibold text-slate-600">工番</span>
+                  <input id="search-inspection-workno" type="text" placeholder="W001"
+                    class="w-28 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+                </label>
+                <button id="search-inspection-btn" type="button"
+                  class="rounded-lg bg-indigo-500 px-5 py-2 text-sm font-bold text-white shadow-md transition hover:bg-indigo-600 disabled:opacity-60">
+                  🔍 検索
+                </button>
+              </div>
+            </section>
+
+            <!-- 検索結果テーブル -->
+            <div id="search-inspection-results-container" class="hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-[2000px] text-left text-sm">
+                  <thead class="bg-slate-100 border-b-2 border-slate-200">
+                    <tr>
+                      <th class="px-2 py-2 font-semibold text-slate-700 text-center w-20">社員番号</th>
+                      <th class="px-2 py-2 font-semibold text-slate-700 min-w-[60px]">社員名</th>
+                      <th class="px-2 py-2 font-semibold text-slate-700 w-16 text-center">部署CD</th>
+                      <th class="px-2 py-2 font-semibold text-slate-700 w-20 text-center">工番</th>
+                      <th class="px-2 py-2 font-semibold text-slate-700 min-w-[100px]">工番名</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-16">案件実績時間</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-20">工番別合計時間</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-20">工番別合計金額</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-16">対工期(%)</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-16">品質pt</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-16">総労働時間</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-16">収益対応時間</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-16">生産性pt</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-20">収益規模</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-16">収益力pt</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-16">上長加点</th>
+                      <th class="px-3 py-2 text-right font-semibold text-slate-700 w-20 font-bold">評価合計</th>
+                    </tr>
+                  </thead>
+                  <tbody id="search-inspection-body" class="divide-y divide-slate-200"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- サブビュー5: 工番情報検索 -->
           <div id="admin-view-work" class="admin-sub-view hidden">
             <!-- 検索エリア -->
             <section class="glass-card mb-6 p-6 border-2 border-green-200 bg-green-50/50">

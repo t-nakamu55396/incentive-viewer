@@ -1026,10 +1026,17 @@ function workSection(label, items) {
  * details から 対象FLG === 0（対象外工番）を抽出して表示。
  */
 function outOfScopeBlock(row) {
-  const outOfScopeItems = (row.details || []).filter(d => d.対象FLG === 0);
+  // 【v5.0.12修復】API から返された targetDetails を使用（再計算廃止）
+  const stats = row.targetDetails || {};
+  const outOfScopeItems = (stats.outOfScopeItems || []);
+
   if (!Array.isArray(outOfScopeItems) || !outOfScopeItems.length) return '';
+
   const items = outOfScopeItems.map(
-    (w) => `・${escapeHtml(w.工番)} / ${escapeHtml(w.案件名)}`
+    (w) => {
+      const reason = w.reason ? ` (${escapeHtml(w.reason)})` : '';
+      return `・${escapeHtml(w.workNo)} / ${escapeHtml(w.projectName)} / 時間：${fmtHours(w.totalHours)}${reason}`;
+    }
   );
   const lis = items.map((t) => `<li class="leading-relaxed">${t}</li>`).join('');
   return `
@@ -1040,11 +1047,11 @@ function outOfScopeBlock(row) {
 function tipQuality(row) {
   const lead =
     `【品質】対工期進捗率の平均<b class="text-gold">${fmtPct(row.平均対工期)}</b>⇒<b class="text-gold">${fmtPt(row.品質)}</b>pt`;
-  // 【v5.0.2修復】対象工番（対象FLG === 1）のみを表示
-  const targetItems = (row.details || []).filter(d => d.対象FLG === 1);
-  const items = targetItems.map(
+  // 【v5.0.12修復】API から返された targetDetails を使用（再計算廃止）
+  const stats = row.targetDetails || {};
+  const items = (stats.items || []).map(
     (d) =>
-      `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対工期：${fmtPct(d.対工期)}`
+      `・${escapeHtml(d.workNo)} / ${escapeHtml(d.projectName)} / 対工期：${fmtPct(d.progress)}`
   );
   const body =
     `<p class="leading-relaxed text-slate-200">${lead}</p>` +
@@ -1054,17 +1061,18 @@ function tipQuality(row) {
 }
 
 function tipProductivity(row) {
-  // 【v5.0.2修復】対象工番（対象FLG === 1）のみを計算
-  const targetDetails = (row.details || []).filter(d => d.対象FLG === 1);
-  const avg = (key) => {
-    const vals = targetDetails.map((d) => d[key]).filter((v) => v != null);
-    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-  };
+  // 【v5.0.12修復】API から返された targetDetails を使用（再計算廃止）
+  // buildRanking() で計算された正確な値を表示
+  const stats = row.targetDetails || {};
+  const targetHours = stats.targetHours || 0;
+  const allHours = stats.allHours || 0;
+
   const lead =
-    `【生産性】「収益対応時間<span class="text-sky-300 font-semibold">${fmtPt(avg('収益対応時間'))}</span>時間÷総労働時間<span class="text-sky-300 font-semibold">${fmtPt(avg('総労働時間'))}</span>時間」 ⇒<span class="text-sky-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
-  const items = targetDetails.map(
+    `【生産性】「収益対応時間<span class="text-sky-300 font-semibold">${fmtHours(targetHours)}</span>時間÷総労働時間<span class="text-sky-300 font-semibold">${fmtHours(allHours)}</span>時間」 ⇒<span class="text-sky-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
+
+  const items = (stats.items || []).map(
     (d) =>
-      `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対応時間：${fmtHours(d.算出対象時間)}`
+      `・${escapeHtml(d.workNo)} / ${escapeHtml(d.projectName)} / 対応時間：${fmtHours(d.calcHours)}`
   );
   const body =
     `<p class="leading-relaxed text-slate-200">${lead}</p>` +
@@ -1073,14 +1081,17 @@ function tipProductivity(row) {
 }
 
 function tipRevenue(row) {
-  // 【v5.0.2修復】対象工番（対象FLG === 1）のみを計算・表示
-  const targetDetails = (row.details || []).filter(d => d.対象FLG === 1);
-  const totalRevenue = targetDetails.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
+  // 【v5.0.12修復】API から返された targetDetails を使用（再計算廃止）
+  // buildRanking() で計算された正確な値を表示
+  const stats = row.targetDetails || {};
+  const totalRevenue = stats.totalRevenueAmount || 0;
+
   const lead =
     `【収益力】収益金額合計<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt`;
-  const items = targetDetails.map(
+
+  const items = (stats.revenueDetails || []).map(
     (d) =>
-      `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 収益金額：${fmtYen(d.収益金額)}`
+      `・${escapeHtml(d.workNo)} / ${escapeHtml(d.projectName)} / 収益金額：${fmtYen(d.amount)}`
   );
   const body =
     `<p class="leading-relaxed text-slate-200">${lead}</p>` +
@@ -1105,23 +1116,21 @@ function tipTotal(row) {
   // サブタイトル
   const lead = `<b class="text-amber-300">${escapeHtml(row.社員名)}</b> さんの合計 <b class="text-amber-300">${fmtPt(row.合計)}pt</b> の内訳です。`;
 
-  // 【v5.0.2修復】対象工番（対象FLG === 1）のみを使用
-  const targetDetails = (row.details || []).filter(d => d.対象FLG === 1);
+  // 【v5.0.12修復】API から返された targetDetails を使用（再計算廃止）
+  const stats = row.targetDetails || {};
 
   // ========== 品質 ==========
   const qualityText =
     `・【品質】対工期進捗率の平均<span class="text-amber-300 font-semibold">${fmtPct(row.平均対工期)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.品質)}</span>pt`;
 
   // ========== 生産性 ==========
-  const avg = (key) => {
-    const vals = targetDetails.map((d) => d[key]).filter((v) => v != null);
-    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-  };
+  const targetHours = stats.targetHours || 0;
+  const allHours = stats.allHours || 0;
   const productivityText =
-    `・【生産性】「収益対応時間<span class="text-amber-300 font-semibold">${fmtPt(avg('収益対応時間'))}</span>時間÷総労働時間<span class="text-amber-300 font-semibold">${fmtPt(avg('総労働時間'))}</span>時間」 ⇒<span class="text-amber-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
+    `・【生産性】「収益対応時間<span class="text-amber-300 font-semibold">${fmtHours(targetHours)}</span>時間÷総労働時間<span class="text-amber-300 font-semibold">${fmtHours(allHours)}</span>時間」 ⇒<span class="text-amber-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
 
   // ========== 収益力 ==========
-  const totalRevenue = targetDetails.reduce((sum, d) => sum + (d.収益金額 || 0), 0);
+  const totalRevenue = stats.totalRevenueAmount || 0;
   const revenueText =
     `・【収益力】収益金額合計<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt`;
 
@@ -1135,9 +1144,9 @@ function tipTotal(row) {
 
   // ========== 案件明細リストの統合表示 ==========
   // [対象案件]セクション
-  const targetItems = targetDetails.map(
+  const targetItems = (stats.items || []).map(
     (d) =>
-      `・${escapeHtml(d.工番)} / ${escapeHtml(d.案件名)} / 対工期：${fmtPct(d.対工期)} / 対応時間：${fmtHours(d.算出対象時間)} / 収益金額：${fmtYen(d.収益金額 || 0)}`
+      `・${escapeHtml(d.workNo)} / ${escapeHtml(d.projectName)} / 対工期：${fmtPct(d.progress)} / 対応時間：${fmtHours(d.calcHours)} / 収益金額：${fmtYen(d.revenue || 0)}`
   );
 
   // 案件明細セクションの組み立て
@@ -2383,7 +2392,10 @@ async function openEditModal(employeeId) {
           const num = Number(val);
           return Number.isNaN(num) ? null : num;
         };
-        const 時間 = getDetailValue(detail.時間) ?? getDetailValue(detail.算出対象時間) ?? null;
+        // 【v5.0.11修復】テーブル表示用の時間は「総労働時間」を優先参照
+        // 優先度: 総労働時間（全工番の実績） > 算出対象時間（ポイント計算用）
+        // 対象外工番も実際の実績時間を表示（0時間の表示誤りを解決）
+        const 時間 = getDetailValue(detail.総労働時間) ?? getDetailValue(detail.算出対象時間) ?? null;
         const 対工期 = getDetailValue(detail.対工期);
         const 品質pt = getDetailValue(detail.品質pt) ?? null;
 
@@ -2527,29 +2539,31 @@ async function openEditModal(employeeId) {
   }
 }
 
-/** 【v5.0.5新規】モーダル内の基本情報（総労働時間・収益対応時間）を動的に再計算
+/** 【v5.0.5新規・v5.0.10修復】モーダル内の基本情報（総労働時間・収益対応時間）を動的に再計算
  * 仕様:
  * - 総労働時間 = すべての工番（CSV + ALL由来、表示状態に関わらず）の時間合計
  * - 収益対応時間 = 対象チェック ON の工番の時間合計
+ * 【v5.0.10修復】テーブル第3列から直接数値を抽出し、単位・カンマを削除してから計算
  */
 function updateModalSummary() {
   const projectsBody = document.getElementById('modal-projects-body');
   if (!projectsBody) return;
 
   const rows = projectsBody.querySelectorAll('tr.modal-project-row');
-  let totalHours = 0;
-  let revenueHours = 0;
+  let totalHours = 0;       // 総労働時間（全工番のグランド合計）
+  let revenueHours = 0;     // 収益対応時間（対象工番のみの合計）
 
   rows.forEach(row => {
-    // 時間を取得（第3列：総労働時間）
+    // 【v5.0.10修復】第3列（時間）から数値を直接取得
     // 注意：非表示の工番も合計に含める（ALL由来工番が非表示でも時間は累計）
     const timeCell = row.cells[2];
-    const timeText = timeCell ? timeCell.textContent.trim() : '';
+    const timeText = timeCell ? timeCell.textContent.replace(/時間|,/g, '').trim() : '';
     const hours = parseFloat(timeText) || 0;
-    totalHours += hours;
 
-    // チェックボックス状態を確認（第5列のチェック）
-    // 収益対応時間は、対象チェック ON の工番のみを合計
+    totalHours += hours; // 全工番の時間を加算
+
+    // 対象チェックボックスが ON の工番のみ加算
+    // 収益対応時間 = 対象工番の実績時間合計
     const checkbox = row.querySelector('input.project-target-check');
     if (checkbox && checkbox.checked) {
       revenueHours += hours;
@@ -3407,6 +3421,8 @@ function initAdminSubNav() {
     if (viewWork) viewWork.classList.add('hidden');
     if (viewRulesEdit) viewRulesEdit.classList.add('hidden');
     if (viewAwardee) viewAwardee.classList.add('hidden');
+    const viewInspection = document.getElementById('admin-view-inspection');
+    if (viewInspection) viewInspection.classList.add('hidden');
   };
 
   const deactivateAllTabs = () => {
@@ -3427,6 +3443,11 @@ function initAdminSubNav() {
     if (tabAwardee) {
       tabAwardee.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-rose-500');
       tabAwardee.classList.add('text-slate-500', 'border-transparent');
+    }
+    const tabInspection = document.getElementById('admin-tab-inspection');
+    if (tabInspection) {
+      tabInspection.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-indigo-500');
+      tabInspection.classList.add('text-slate-500', 'border-transparent');
     }
   };
 
@@ -3497,8 +3518,102 @@ function initAdminSubNav() {
     console.warn('⚠️  受賞者情報タブまたはビューが見つかりません:', { tabAwardee, viewAwardee });
   }
 
+  // 明細検証一覧タブ（v5.1.0）
+  const tabInspectionBtn = document.getElementById('admin-tab-inspection');
+  const viewInspectionDiv = document.getElementById('admin-view-inspection');
+  if (tabInspectionBtn && viewInspectionDiv) {
+    console.log('✅ 明細検証一覧タブのイベントリスナーを設定しました');
+    tabInspectionBtn.addEventListener('click', () => {
+      console.log('📊 明細検証一覧タブをクリック');
+      deactivateAllTabs();
+      hideAllViews();
+      tabInspectionBtn.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-indigo-500');
+      viewInspectionDiv.classList.remove('hidden');
+
+      // 検索ボタンのイベントリスナー設定（初回のみ）
+      const searchBtn = document.getElementById('search-inspection-btn');
+      if (searchBtn && !searchBtn.hasAttribute('data-init')) {
+        searchBtn.addEventListener('click', searchInspectionDetails);
+        searchBtn.setAttribute('data-init', 'true');
+      }
+    });
+  } else {
+    console.warn('⚠️  明細検証一覧タブまたはビューが見つかりません:', { tabInspectionBtn, viewInspectionDiv });
+  }
+
   // 初期状態: マスタ変更タブを表示
   renderMastersPanel().catch(err => console.error('マスタパネル描画エラー:', err));
+}
+
+// ===== 【v5.1.0】明細検証一覧 =====
+
+/** 明細検証一覧を検索・表示 */
+async function searchInspectionDetails() {
+  const empNo = document.getElementById('search-inspection-empno')?.value || '';
+  const empName = document.getElementById('search-inspection-empname')?.value || '';
+  const deptCd = document.getElementById('search-inspection-deptcd')?.value || '';
+  const workNo = document.getElementById('search-inspection-workno')?.value || '';
+
+  try {
+    const params = new URLSearchParams();
+    if (empNo) params.append('empNo', empNo);
+    if (empName) params.append('empName', empName);
+    if (deptCd) params.append('deptCd', deptCd);
+    if (workNo) params.append('workNo', workNo);
+
+    const res = await adminFetch(`/api/admin/detail-inspection-list?${params}`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert('❌ 検索に失敗しました: ' + (data.error || '不明なエラー'));
+      return;
+    }
+
+    renderInspectionTable(data.details || []);
+    document.getElementById('search-inspection-results-container').classList.remove('hidden');
+  } catch (err) {
+    alert('検索中にエラーが発生しました: ' + err.message);
+  }
+}
+
+/** 明細検証一覧テーブルを描画 */
+function renderInspectionTable(details) {
+  const tbody = document.getElementById('search-inspection-body');
+  if (!tbody) return;
+
+  tbody.innerHTML = '';
+  if (!details || !details.length) {
+    tbody.innerHTML = '<tr><td colspan="17" class="px-4 py-3 text-center text-slate-500">該当するデータがありません</td></tr>';
+    return;
+  }
+
+  details.forEach(row => {
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-slate-50 transition';
+    tr.innerHTML = `
+      <td class="px-2 py-2 text-center text-slate-700">${escapeHtml(String(row.社員番号))}</td>
+      <td class="px-2 py-2 text-slate-700">${escapeHtml(String(row.社員名))}</td>
+      <td class="px-2 py-2 text-center text-slate-700">${escapeHtml(String(row.部署CD || '—'))}</td>
+      <td class="px-2 py-2 text-center text-slate-700">${escapeHtml(String(row.工番 || '—'))}</td>
+      <td class="px-2 py-2 text-slate-700">${escapeHtml(String(row.工番名 || '—'))}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtHours(row.案件実績時間)}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtHours(row.工番別合計時間)}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtYen(row.工番別合計金額)}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtPct(row.対工期)}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtPt(row.品質pt)}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtHours(row.総労働時間)}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtHours(row.収益対応時間)}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtPt(row.生産性pt)}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtYen(row.収益規模)}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtPt(row.収益力pt)}</td>
+      <td class="px-3 py-2 text-right text-slate-700">${fmtPt(row.上長加点)}</td>
+      <td class="px-3 py-2 text-right text-slate-700 font-bold">${fmtPt(row.評価合計)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
 }
 
 /** ヘルパー：入力欄から数値を取得（確実に数値型にキャスト） */
