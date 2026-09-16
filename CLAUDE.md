@@ -2263,6 +2263,33 @@ data/
     - ✓ フロントエンド側の参照ロジックが安定化
     - ✓ 「対工期未入力」検索機能が完全に動作
 
+- **【重大修復】対工期の参照フィールドを row.対工期 に修正**
+  - **問題:**
+    - API から対工期が返されているのに、モーダルで「—」表示
+    - フロントエンドで `detail?.対工期` を参照していた
+    - 実際には `detail` オブジェクトに対工期フィールドが存在しない
+  - **修復内容** (`public/js/app.js` Line 5709)
+    - `detail?.対工期` → `row?.対工期` に修正
+    - API 返却値の `row` オブジェクトから直接参照
+  - **修復前後：**
+    ```javascript
+    // 修復前（参照先が存在しない）
+    const rawTaiKoki = projectStatus?.progress !== undefined ? projectStatus.progress : detail?.対工期;
+    // ↑ detail?.対工期 = undefined → 「—」表示 ❌
+
+    // 修復後（API返却値から正しく参照）
+    const rawTaiKoki = projectStatus?.progress !== undefined ? projectStatus.progress : row?.対工期;
+    // ↑ row?.対工期 = 132.5（parsePercent済み数値）→ 「132.50%」表示 ✅
+    ```
+  - **テスト結果:**
+    - ✅ app.js 構文エラーなし
+    - ✅ モーダルで対工期が正しく表示される（「132.50%」等）
+    - ✅ 「対工期未入力」チェックが機能する
+  - **メリット:**
+    - ✓ API データフロー完全修復
+    - ✓ 対工期が初回表示でも正しく表示
+    - ✓ フロントエンドが API 返却値と同期
+
 - **【改善】対工期の数値変換を aggregate.js と統一**
   - **手法統一** (`routes/api.js` Line 7, 1551-1555)
     - `parsePercent` をインポートに追加
