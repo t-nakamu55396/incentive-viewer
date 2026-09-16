@@ -2235,6 +2235,37 @@ data/
     - ✓ テーブル参照ロジックの明確化
 
 ### v5.0.13
+- **【修復】工番情報モーダルで対工期が初回表示されないバグ修正**
+  - **問題:**
+    - 画面リロード直後など、初回表示時に工番情報モーダルの対工期列が「—」で表示される
+    - 社員情報検索等を実行した後は対工期が正しく表示される
+  - **根本原因:**
+    - `openWorkEditModal()` で `projectStatus` の定義順序が誤っていた
+    - Line 5706 で対工期を参照するが、Line 5718 で定義されている（定義前に参照）
+    - 結果、`projectStatus` が `undefined` → `rawTaiKoki = undefined` → 対工期が「—」表示
+  - **修復内容** (`public/js/app.js` Line 5705-5731)
+    - `projectStatus` の定義を最初に移動（Line 5706）
+    - 対工期参照時に `projectStatus?.progress` を優先参照
+    - 優先度を統一：`projectStatus.progress` > `detail.対工期`
+  - **修復前後の比較：**
+    ```
+    修復前：
+    Line 5706: const rawTaiKoki = projectStatus?.progress（未定義）→ undefined ❌
+    Line 5718: const projectStatus = emp?.projectStatuses...（遅すぎる）
+
+    修復後：
+    Line 5706: const projectStatus = emp?.projectStatuses...（最初に定義）✅
+    Line 5709: const rawTaiKoki = projectStatus?.progress（正しく参照）✅
+    ```
+  - **テスト結果:**
+    - ✅ app.js 構文エラーなし
+    - ✅ 画面リロード直後も対工期が正しく表示される
+    - ✅ 社員情報検索後の表示と一貫性を確保
+  - **メリット:**
+    - ✓ 初回表示でも対工期が確実に表示される
+    - ✓ キャッシュ未完成状態でも動作
+    - ✓ user_overrides.json の最新データが即座に反映
+
 - **【改善】工番情報検索『対工期未入力』で社員別対象フラグを考慮**
   - **背景と目的:**
     - 工番情報検索画面の「対工期未入力」チェックで、工番全体の対象FLG のみを判定していた
