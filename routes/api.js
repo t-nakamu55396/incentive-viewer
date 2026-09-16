@@ -1631,7 +1631,7 @@ router.get('/admin/works-list', async (req, res) => {
       console.warn('【v5.0.13】user_overrides.json の読み込みに失敗:', err.message);
     }
 
-    // 【v5.0.13修復最終版】対工期未入力判定: 社員別対象フラグ + overrides + 値の有無を正確に評価
+    // 【v5.0.13修復 最終版】対工期未入力判定：対象外社員を完全除外・対象社員のみ対工期をチェック
     const hasNoPeriodMap = new Map();
 
     extractData.forEach(row => {
@@ -1642,17 +1642,24 @@ router.get('/admin/works-list', async (req, res) => {
 
       if (!no || !empId) return;
 
-      // unified_store のオーバーライド情報を取得（正規化キーと元キーの両方を試行）
+      // 【重要】社員レベル（employee_master.json）で対象外判定
+      const masterEmp = employeeMaster?.employees?.[normEmpId] || employeeMaster?.employees?.[empId];
+      if (masterEmp && masterEmp.target_type === '対象外') return;
+
+      // 工番×社員レベル（unified_store.overrides.projects）のオーバーライド情報を取得
       const empProjectOverride = projectOverrides[no]?.[normEmpId] || projectOverrides[no]?.[empId];
 
-      // 社員別の対象判定 (overrides があれば優先、なければ CSV の対象FLG === '1')
+      // 【重要】社員別の対象判定：explicit true のみ「対象」と判定（チェックON）
+      // オーバーライドが存在する場合は isTarget === true（明示的に対象）
+      // オーバーライドが未設定で CSV の対象FLG === '1' の場合は対象
       const isTarget = empProjectOverride?.isTarget !== undefined
-        ? empProjectOverride.isTarget !== false
+        ? empProjectOverride.isTarget === true  // ← !== false から === true に厳格化
         : csvTargetFlg === '1';
 
-      if (!isTarget) return; // 対象外の工番・社員レコードはスキップ
+      // 対象外の社員（チェックOFF）はスキップ：対工期未入力の評価対象外
+      if (!isTarget) return;
 
-      // 対工期の値を取得 (overrides の progress があれば優先、なければ CSV の対工期)
+      // 対象社員（チェックON）の対工期入力を検証
       const overrideProgress = empProjectOverride?.progress;
       const csvProgress = row.対工期;
 
@@ -1663,7 +1670,7 @@ router.get('/admin/works-list', async (req, res) => {
 
       const isBlank = (rawProgress === undefined || rawProgress === null || String(rawProgress).trim() === '');
 
-      // 対象工番であり、対工期が未入力の場合のみ未入力マップに登録
+      // 対象社員（チェックON）で対工期が未入力の場合のみ未入力マップに登録
       if (isBlank) {
         hasNoPeriodMap.set(no, true);
       }
