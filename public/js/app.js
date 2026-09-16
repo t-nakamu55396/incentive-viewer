@@ -5705,8 +5705,8 @@ async function openWorkEditModal(workNo) {
       // 【v5.0.13修復】projectStatus を最初に定義（対工期と対象フラグで共有）
       const projectStatus = emp?.projectStatuses?.find(p => String(p.workNo || '').trim() === String(workNo).trim());
 
-      // 対工期の取得（優先度: projectStatus.progress > detail.対工期）【v5.0.13修復】
-      const rawTaiKoki = projectStatus?.progress !== undefined ? projectStatus.progress : detail?.対工期;
+      // 対工期の取得（優先度: projectStatus.progress > row.対工期）【v5.0.13修復】
+      const rawTaiKoki = projectStatus?.progress !== undefined ? projectStatus.progress : row?.対工期;
       const taiKokiText = (rawTaiKoki !== null && rawTaiKoki !== undefined && !isNaN(Number(rawTaiKoki)))
         ? `${Number(rawTaiKoki).toFixed(2)}%`
         : '—';
