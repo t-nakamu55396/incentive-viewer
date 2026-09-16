@@ -2241,6 +2241,17 @@ async function saveEmployeeOverrides() {
 
 /** 詳細編集モーダルを開く */
 async function openEditModal(employeeId) {
+  // 【修復】allEmployeesData を最新化してから検索（明細検証一覧等から呼ばれた場合に対応）
+  try {
+    const res = await adminFetch('/api/admin/draft-data');
+    if (res.ok) {
+      const apiData = await res.json();
+      allEmployeesData = apiData.allEmployees || apiData.ranking || [];
+    }
+  } catch (err) {
+    console.warn('allEmployeesData 更新に失敗（既存データで続行）:', err);
+  }
+
   const emp = allEmployeesData.find((e) => e['社員番号'] === employeeId);
   if (!emp) {
     console.error('社員が見つかりません:', employeeId);
@@ -3593,25 +3604,66 @@ function renderInspectionTable(details) {
   details.forEach(row => {
     const tr = document.createElement('tr');
     tr.className = 'hover:bg-slate-50 transition';
-    tr.innerHTML = `
-      <td class="px-2 py-2 text-center text-slate-700">${escapeHtml(String(row.社員番号))}</td>
-      <td class="px-2 py-2 text-slate-700">${escapeHtml(String(row.社員名))}</td>
-      <td class="px-2 py-2 text-center text-slate-700">${escapeHtml(String(row.部署CD || '—'))}</td>
-      <td class="px-2 py-2 text-center text-slate-700">${escapeHtml(String(row.工番 || '—'))}</td>
-      <td class="px-2 py-2 text-slate-700">${escapeHtml(String(row.工番名 || '—'))}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtHours(row.案件実績時間)}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtHours(row.工番別合計時間)}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtYen(row.工番別合計金額)}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtPct(row.対工期)}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtPt(row.品質pt)}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtHours(row.総労働時間)}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtHours(row.収益対応時間)}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtPt(row.生産性pt)}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtYen(row.収益規模)}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtPt(row.収益力pt)}</td>
-      <td class="px-3 py-2 text-right text-slate-700">${fmtPt(row.上長加点)}</td>
-      <td class="px-3 py-2 text-right text-slate-700 font-bold">${fmtPt(row.評価合計)}</td>
-    `;
+
+    // 社員番号セル（クリック可能、青色・下線付き）
+    const empNoCell = document.createElement('td');
+    empNoCell.className = 'px-2 py-2 text-center cursor-pointer text-blue-600 underline hover:text-blue-800 hover:font-semibold transition';
+    empNoCell.textContent = String(row.社員番号);
+    empNoCell.title = '社員詳細編集モーダルを開く';
+    empNoCell.addEventListener('click', () => openEditModal(String(row.社員番号)));
+    tr.appendChild(empNoCell);
+
+    // 社員名セル
+    const empNameCell = document.createElement('td');
+    empNameCell.className = 'px-2 py-2 text-slate-700';
+    empNameCell.textContent = escapeHtml(String(row.社員名));
+    tr.appendChild(empNameCell);
+
+    // 部署CDセル
+    const deptCell = document.createElement('td');
+    deptCell.className = 'px-2 py-2 text-center text-slate-700';
+    deptCell.textContent = escapeHtml(String(row.部署CD || '—'));
+    tr.appendChild(deptCell);
+
+    // 工番セル（クリック可能、緑色・下線付き）
+    const workNoCell = document.createElement('td');
+    workNoCell.className = 'px-2 py-2 text-center cursor-pointer text-green-600 underline hover:text-green-800 hover:font-semibold transition';
+    workNoCell.textContent = escapeHtml(String(row.工番 || '—'));
+    workNoCell.title = '工番詳細編集モーダルを開く';
+    if (row.工番) {
+      workNoCell.addEventListener('click', () => openWorkEditModal(String(row.工番)));
+    }
+    tr.appendChild(workNoCell);
+
+    // 工番名セル
+    const workNameCell = document.createElement('td');
+    workNameCell.className = 'px-2 py-2 text-slate-700';
+    workNameCell.textContent = escapeHtml(String(row.工番名 || '—'));
+    tr.appendChild(workNameCell);
+
+    // 数値セル群（右寄せ）
+    const numCells = [
+      { value: row.案件実績時間, fmt: fmtHours },
+      { value: row.工番別合計時間, fmt: fmtHours },
+      { value: row.工番別合計金額, fmt: fmtYen },
+      { value: row.対工期, fmt: fmtPct },
+      { value: row.品質pt, fmt: fmtPt },
+      { value: row.総労働時間, fmt: fmtHours },
+      { value: row.収益対応時間, fmt: fmtHours },
+      { value: row.生産性pt, fmt: fmtPt },
+      { value: row.収益規模, fmt: fmtYen },
+      { value: row.収益力pt, fmt: fmtPt },
+      { value: row.上長加点, fmt: fmtPt },
+      { value: row.評価合計, fmt: fmtPt, isBold: true },
+    ];
+
+    numCells.forEach(({ value, fmt, isBold }) => {
+      const cell = document.createElement('td');
+      cell.className = `px-3 py-2 text-right text-slate-700${isBold ? ' font-bold' : ''}`;
+      cell.textContent = fmt(value);
+      tr.appendChild(cell);
+    });
+
     tbody.appendChild(tr);
   });
 }
@@ -5650,8 +5702,11 @@ async function openWorkEditModal(workNo) {
       // 【v5.0.7修復】時間は API から返された row.時間 を使用（API側で統一処理済み）
       const hours = row.時間 || 0;
 
-      // 対工期の取得（数値型チェック）
-      const rawTaiKoki = detail?.対工期;
+      // 【v5.0.13修復】projectStatus を最初に定義（対工期と対象フラグで共有）
+      const projectStatus = emp?.projectStatuses?.find(p => String(p.workNo || '').trim() === String(workNo).trim());
+
+      // 対工期の取得（優先度: projectStatus.progress > detail.対工期）【v5.0.13修復】
+      const rawTaiKoki = projectStatus?.progress !== undefined ? projectStatus.progress : detail?.対工期;
       const taiKokiText = (rawTaiKoki !== null && rawTaiKoki !== undefined && !isNaN(Number(rawTaiKoki)))
         ? `${Number(rawTaiKoki).toFixed(2)}%`
         : '—';
@@ -5663,7 +5718,6 @@ async function openWorkEditModal(workNo) {
         : '—';
 
       // 対象外フラグ判定（優先順: projectStatus.isTarget > detail.対象FLG > row.対象FLG > true）
-      const projectStatus = emp?.projectStatuses?.find(p => String(p.workNo || '').trim() === String(workNo).trim());
       let isTarget = true;
       if (projectStatus && projectStatus.isTarget !== undefined) {
         isTarget = projectStatus.isTarget;
