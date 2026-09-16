@@ -1623,12 +1623,16 @@ router.get('/admin/works-list', async (req, res) => {
     // 対工期チェック用マップ（抽出データ.csv + 社員別対象フラグ考慮）
     // user_overrides.json から社員別の対象/対象外フラグを読み込む
     let projectOverrides = {};
+    let employeeMaster = {};
     try {
       const unifiedStore = await loadUnifiedStore('draft');
       projectOverrides = unifiedStore.overrides?.projects || {};
+      // 社員マスタを読み込む（employee_master.json の対象外判定に使用）
+      const masterData = await loadMastersAuto('draft');
+      employeeMaster = masterData.employees || {};
     } catch (err) {
       // 読み込み失敗時は空のオブジェクト（検索ロジックには影響しない）
-      console.warn('【v5.0.13】user_overrides.json の読み込みに失敗:', err.message);
+      console.warn('【v5.0.13】マスタ読み込みに失敗:', err.message);
     }
 
     // 【v5.0.13修復 最終版】対工期未入力判定：対象外社員を完全除外・対象社員のみ対工期をチェック
