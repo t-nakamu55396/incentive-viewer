@@ -3620,10 +3620,6 @@ function updateQualityLabelsWithSort() {
 }
 
 /** 品質マスタ：後方互換性のための統合関数 */
-function updateQualityLabels() {
-  updateQualityLabelsWithSort();
-}
-
 /** ソート比較関数（規模マスタ用、lowerBound 降順 → point 降順） */
 function compareScaleItems(a, b) {
   // lowerBound 降順（大きい順、-Infinity は最後）
@@ -3731,17 +3727,12 @@ function updateScaleLabelsWithSort() {
   }
 }
 
-/** 規模マスタ：後方互換性のための統合関数 */
-function updateScaleLabels() {
-  updateScaleLabelsWithSort();
-}
-
 /** 品質マスタの行を削除 */
 function deleteQualityRow(itemId, type) {
   const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
   if (row) {
     row.remove();
-    updateQualityLabels();
+    updateQualityLabelsWithSort();
   }
 }
 
@@ -3750,7 +3741,7 @@ function deleteScaleRow(itemId, type) {
   const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
   if (row) {
     row.remove();
-    updateScaleLabels();
+    updateScaleLabelsWithSort();
   }
 }
 
@@ -5019,14 +5010,6 @@ async function renderAwardeeInfoPanel() {
     const result = await res.json();
     const awardeeInfo = result.data || { photo: null, title: null, comments: [] };
 
-    // デバッグログ
-    console.log('🏅 受賞者情報API取得:', {
-      hasPhoto: !!awardeeInfo.photo,
-      hasTitle: !!awardeeInfo.title,
-      commentsCount: awardeeInfo.comments?.length || 0,
-      empNameMapSize: empNameMap.size
-    });
-
     let html = `
       <div class="space-y-6">
         <!-- 写真アップロードセクション -->
@@ -5320,14 +5303,6 @@ async function addAwardeeComment() {
 
     // 新コメント追加
     awardeeInfo.comments.push({ employeeId: empId, comment });
-
-    // デバッグログ
-    console.log('💾 コメント送信準備:', {
-      empId,
-      comment,
-      commentsArray: awardeeInfo.comments,
-      bodyToSend: { comments: awardeeInfo.comments }
-    });
 
     // 保存
     const saveRes = await adminFetch('/api/admin/awardee-info', {
