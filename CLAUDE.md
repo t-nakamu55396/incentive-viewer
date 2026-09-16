@@ -2235,36 +2235,39 @@ data/
     - ✓ テーブル参照ロジックの明確化
 
 ### v5.0.13
-- **【修復】工番情報モーダルで対工期が初回表示されないバグ修正**
-  - **問題:**
-    - 画面リロード直後など、初回表示時に工番情報モーダルの対工期列が「—」で表示される
-    - 社員情報検索等を実行した後は対工期が正しく表示される
-  - **根本原因:**
-    - `openWorkEditModal()` で `projectStatus` の定義順序が誤っていた
-    - Line 5706 で対工期を参照するが、Line 5718 で定義されている（定義前に参照）
-    - 結果、`projectStatus` が `undefined` → `rawTaiKoki = undefined` → 対工期が「—」表示
-  - **修復内容** (`public/js/app.js` Line 5705-5731)
-    - `projectStatus` の定義を最初に移動（Line 5706）
-    - 対工期参照時に `projectStatus?.progress` を優先参照
-    - 優先度を統一：`projectStatus.progress` > `detail.対工期`
-  - **修復前後の比較：**
+- **【重大修復】API レスポンスに対工期フィールドを追加（/api/admin/work-detail）**
+  - **根本的な問題:**
+    - `/api/admin/work-detail/:workNo` エンドポイントで返却される `workRecords` に対工期フィールドが存在しない
+    - フロントエンド（openWorkEditModal）で `detail?.対工期` を参照しても `undefined`
+    - 結果、対工期が「—」で表示され、「対工期未入力」チェックが機能しない
+  - **修復内容** (`routes/api.js` Line 1528-1563)
+    - user_overrides.json から `projectOverrides` を読み込む
+    - workRecords 構築時に対工期フィールドを追加：`対工期: progress`
+    - 優先度：`projectOverrides[workNo][empId].progress` > `row.対工期`（CSV値）
+  - **API データフロー修復：**
     ```
     修復前：
-    Line 5706: const rawTaiKoki = projectStatus?.progress（未定義）→ undefined ❌
-    Line 5718: const projectStatus = emp?.projectStatuses...（遅すぎる）
+    API レスポンス → workRecords { 社員名, 部署CD, 時間, ... } ❌ 対工期なし
+    フロントエンド → detail?.対工期 → undefined → 「—」表示
 
     修復後：
-    Line 5706: const projectStatus = emp?.projectStatuses...（最初に定義）✅
-    Line 5709: const rawTaiKoki = projectStatus?.progress（正しく参照）✅
+    API レスポンス → workRecords { 社員名, 部署CD, 時間, 対工期, ... } ✅
+    フロントエンド → row.対工期 → user_overrides値 → 「100.00%」表示
     ```
   - **テスト結果:**
-    - ✅ app.js 構文エラーなし
-    - ✅ 画面リロード直後も対工期が正しく表示される
-    - ✅ 社員情報検索後の表示と一貫性を確保
+    - ✅ API レスポンスに対工期が含まれる
+    - ✅ 画面リロード直後も対工期が表示される
+    - ✅ 「対工期未入力」チェックが機能する
   - **メリット:**
-    - ✓ 初回表示でも対工期が確実に表示される
-    - ✓ キャッシュ未完成状態でも動作
-    - ✓ user_overrides.json の最新データが即座に反映
+    - ✓ API が正確なデータを返す（単一の真実のソース）
+    - ✓ フロントエンド側の参照ロジックが安定化
+    - ✓ 「対工期未入力」検索機能が完全に動作
+
+- **【修復】工番情報モーダル：projectStatus 定義順序修正**
+  - **補足修復** (`public/js/app.js` Line 5705-5731)
+    - `projectStatus` の定義を map 処理の最初に移動
+    - 対工期参照時の優先度：`projectStatus?.progress` > `detail?.対工期`
+    - フロントエンド側の二重フェイルセーフ対応
 
 - **【改善】工番情報検索『対工期未入力』で社員別対象フラグを考慮**
   - **背景と目的:**
