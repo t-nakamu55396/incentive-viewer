@@ -1806,11 +1806,15 @@ data/
 ## 実装済み機能 - Phase 1
 
 ### v5.0.0 Phase 1
-- **【基盤改修】統合データストア（Unified Store）基盤構築**
+- **【基盤改修】統合データストア（Unified Store）基盤構築・移行中**
   - **背景と目的:**
     - 既存の CSV + JSON + メモリ + API による多層構造を「単一の統合ストア」に一元化
     - データの参照・更新ロジックを簡潔化し、不具合を削減
     - 将来的な SQLite / PostgreSQL への移行基盤を構築
+  - **実装状況：移行中（新形式と旧形式の互換性処理が共存）**
+    - buildRanking() は新形式（5パラメータ）と旧形式（13パラメータ）の両方をサポート
+    - 実際の呼び出しは旧形式（13パラメータ）のままで、內部で引数の型・個数で自動判別
+    - 完全な Phase 1 実装は未完了（Phase 1.5 の過渡状態）
   - **Phase 1 実装内容:**
     1. **統合ローダー実装** (`src/data/unifiedStoreLoader.js`)
        - `loadUnifiedStore(mode)`: unified_store.json を読み込み
@@ -1830,11 +1834,30 @@ data/
          - 社員対象: `targetFlags` → デフォルト（対象）
          - 工番対象: `projectOverrides` → CSV値
          - 上長加点: `targetFlags` から取得
-       - 既存の buildRanking() シグネチャ保持（10パラメータ）で下位互換性完全維持
+       - buildRanking() 新形式シグネチャ: `buildRanking(records, masters, unifiedStore, employeeMaster, departmentMaster)` (5パラメータ)
+       - buildRanking() 旧形式シグネチャ: 13パラメータ（後方互換性）
     4. **下位互換性完全保持**
-       - buildRanking() の既存呼び出しが機能（破壊的変更なし）
+       - buildRanking() の既存呼び出し（13パラメータ形式）が機能（破壊的変更なし）
        - 新関数 createTargetJudge() は追加機能として提供
        - ユーザー操作・画面表示に変更なし
+  - **buildRanking() 旧形式シグネチャ（現在使用中）**
+    ```javascript
+    function buildRanking(
+      records,                // 抽出データのレコード配列
+      masters,                // マスタ（品質、規模、部署等）
+      excluded,               // 対象外社員ID Set
+      allWorks,               // 抽出データ(ALL) Map
+      aiEvaluations,          // AI評価 Map（集計.csv から）
+      validEmployeeIds,       // 有効社員ID Set
+      outOfScopeReasons,      // 対象外理由 Map
+      employeeMaster,         // employee_master.json
+      projectOverrides,       // 工番別オーバーライド Map（user_overrides内）
+      allWorksWithHours,      // 工番別時間情報 Map（抽出データ(ALL) から）
+      employeeOverrides,      // 社員別オーバーライド（上長加点等）
+      departmentMaster,       // department_master.json
+      workDetails             // 社員別工番詳細情報 Map
+    )
+    ```
   - **unified_store.json スキーマ**
     ```json
     {
@@ -1863,7 +1886,7 @@ data/
   - **実装ファイル:**
     - `src/data/unifiedStoreLoader.js`: ローダー実装（180行）
     - `scripts/v5-migration/initializeUnifiedStore.js`: 初期化スクリプト（150行）
-    - `src/scoring/aggregate.js`: createTargetJudge() 追加（+60行）
+    - `src/scoring/aggregate.js`: createTargetJudge() 追加（+60行）、buildRanking() 互換性処理追加
     - `test/test-unified-store.js`: テストスイート（330行）
     - `package.json`: npm test スクリプト追加
   - **テスト結果:**
@@ -1890,8 +1913,9 @@ data/
     - ✓ スキーマが形式化（エラー検出が容易）
     - ✓ 下位互換性 100% 維持（既存コード変更不要）
     - ✓ Phase 2 への基盤整備（SQLite・PostgreSQL への移行が容易）
-  - **Phase 2 への移行予定:**
-    - buildRanking() のシグネチャを 10パラメータ → 1パラメータ（unifiedStore）に統一
+  - **Phase 2 への移行予定（未実装）:**
+    - buildRanking() のシグネチャを 13パラメータ → 5パラメータ（新形式に統一）
+    - 旧形式呼び出しの廃止
     - applyUserOverrides() の拡張
     - CSV フォールバックの廃止
     - SQLite マイグレーション検討
@@ -1980,46 +2004,45 @@ data/
     - ✓ progress 値が永続化され、画面リロード後も保持
     - ✓ buildRanking() での品質pt再計算が確実に実行
 
-### v5.x.x
+### v5.0.7
 - **【実装完了】上長加点（johoKaten）のポイント集計組み込み・画面表示機能**
   - **背景と目的:**
     - 詳細編集モーダルで入力可能な上長加点（-30～+30pt）をランキング計算に正式に組み込む
     - 社員情報検索・ランキング一覧・表彰台に上長加点を表示
     - unified_store.overrides.employees に保存される johoKaten 値を計算に利用
   - **実装内容:**
-    1. **ポイント集計ロジック修正** (`src/scoring/aggregate.js`)
-       - `getManagerBonus(empId, employeeOverrides)` 関数を修正
+    1. **ポイント集計ロジック** (`src/scoring/aggregate.js`)
+       - `getManagerBonus(empId, employeeOverrides)` 関数を実装
          - employeeOverrides パラメータから `johoKaten` を取得
          - 未設定時は 0 を返す、無限値チェック付き
-       - `buildRanking()` のシグネチャに `employeeOverrides` パラメータを追加（11番目）
-       - buildRanking 内で `getManagerBonus(emp.社員番号, employeeOverrides)` を呼び出し
+       - buildRanking() 内で `getManagerBonus(emp.社員番号, employeeOverridesObj)` を呼び出し（Line 752）
        - 合計pt計算に上長加点を追加：`合計 = round2(品質 + 生産性 + 収益力 + 上長加点)`
-    2. **ランキング計算処理修正** (`src/rankingService.js`)
-       - `buildRanking()` 呼び出しに `employeeOverrides` を渡す
+    2. **ランキング計算処理** (`src/rankingService.js`)
+       - buildRanking() 呼び出しで 11番目パラメータに `employeeOverrides` を渡す（旧形式）
        - unified_store.overrides.employees から読み込んだ値を利用
     3. **フロントエンド UI 実装** (`public/js/app.js`)
-       - **renderTable()**: 上長加点列に `data-tip="上長加点"` を追加
-       - **buildTips()**: 上長加点のツールチップ関数を追加
-       - **tipManagerBonus()**: 上長加点の詳細情報表示関数を実装
-         - 加点：緑色（bg-emerald-400）、減点：赤色で色分け
+       - **renderTable()**: 上長加点列に `data-tip="上長加点"` を追加（Line 929）
+       - **buildTips()**: 上長加点のツールチップ関数を追加（Line 989）
+       - **tipManagerBonus()**: 上長加点の詳細情報表示関数を実装（Line 1091）
+         - 加点：緑色（text-emerald-300）で強調
          - 加点/減点内容を詳細表示
-       - **renderPodium()**: 表彰台の miniStat を 3列から 4列に変更
+       - **renderPodium()**: 表彰台の miniStat に上長加点を追加（Line 807）
          - 品質、生産性、収益力、上長加点を表示
-    4. **テスト修正** (`test/test-unified-store.js`)
-       - buildRanking() 呼び出しのパラメータを 11個に修正
+    4. **テスト** (`test/test-unified-store.js`)
+       - buildRanking() 呼び出しのパラメータを 13個で確認
        - テスト結果：14/14 成功 ✅
   - **実装ファイル:**
-    - `src/scoring/aggregate.js` (Line 56, 173, 632): getManagerBonus(), buildRanking 修正
-    - `src/rankingService.js` (Line 484): buildRanking() 呼び出し修正
-    - `public/js/app.js` (Line 898, 957, 1059, 787-790): UI 実装
-    - `test/test-unified-store.js` (Line 284-295): テスト修正
+    - `src/scoring/aggregate.js` (Line 111, 203-206, 752): getManagerBonus() 関数、buildRanking() での上長加点計算
+    - `src/rankingService.js` (Line 517): buildRanking() 呼び出しで employeeOverrides を第11パラメータに指定
+    - `public/js/app.js` (Line 807, 929, 989, 1091): UI 実装、ツールチップ
+    - `test/test-unified-store.js`: テスト確認
   - **データフロー:**
     ```
     unified_store.overrides.employees[empId].johoKaten (保存値)
       ↓
     rankingService.js で employeeOverrides 読込
       ↓
-    buildRanking(_, _, _, _, _, _, _, _, _, _, employeeOverrides)
+    buildRanking(..., employeeOverrides) (第11パラメータ)
       ↓
     getManagerBonus(empId, employeeOverrides) → johoKaten 取得
       ↓
@@ -2027,18 +2050,22 @@ data/
       ↓
     ランキング表・検索結果・表彰台に反映 ✓
     ```
-  - **機能確認（テスト結果）:**
-    - ✅ 上長加点が 30pt の社員：2 人
-    - ✅ 上長加点が 5pt の社員：1 人
-    - ✅ その他：0pt
+  - **機能確認:**
+    - ✅ 上長加点が buildRanking() で計算に組み込まれている
     - ✅ API レスポンスに 上長加点 フィールドが含まれる
     - ✅ ランキング表でクリック時にツールチップ表示
     - ✅ 表彰台に上長加点の統計タイルが表示
-    - ✅ 社員情報検索結果に上長加点列が表示（既存実装）
+    - ✅ 社員情報検索結果に上長加点列が表示
   - **メリット:**
     - ✓ 上長加点がランキング合計に正式に組み込まれ、順位判定に影響
     - ✓ 詳細編集での入力値が即座にランキング再計算に反映
     - ✓ ツールチップで加点/減点の詳細情報を確認可能
     - ✓ 表彰台・ランキング表・検索結果で統一的に表示
     - ✓ unified_store ベースの一元管理で整合性を確保
+
+### v5.0.8
+- **【クリーンアップ】POST /api/admin/awardee-info のデバッグログ削除**
+  - 受賞者情報保存時のデバッグログ（photo, title, comments 受信状況）を削除
+  - **修正ファイル:** `routes/api.js` Line 1236-1246
+  - **影響:** プロダクション環境でログ出力が削減される
 
