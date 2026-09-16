@@ -1525,20 +1525,22 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
     // CSV登録工番の場合はCSVから、ALL由来工番の場合はALLから取得
     let workRecords = csvRecords.length > 0 ? csvRecords : allRecords;
 
-    // 【v5.0.13修復】user_overrides.json から projectOverrides を読み込む（対工期用）
-    let projectOverrides = {};
-    try {
-      const unifiedStore = await loadUnifiedStore('draft');
-      projectOverrides = unifiedStore.overrides?.projects || {};
-    } catch (err) {
-      console.warn('【v5.0.13】user_overrides.json の読み込みに失敗:', err.message);
-    }
+    // 【v5.0.13修復最終版】getDraftRanking() から集計・手修正済みデータを優先取得
+    const draftData = getDraftRanking();
+    const allEmps = draftData.allEmployees || [];
 
     // 【v5.0.7修復】社員マスタから統一的に社員情報を取得
     // 社員名、部署CD、時間を employee_master.json・ALL CSV から統一取得
     workRecords = workRecords.map(row => {
       const empId = String(row.社員番号 || '').trim();
       const masterEmp = employeeMaster[empId] || {};
+
+      // getDraftRanking() から該当社員を取得（集計・手修正済みデータ）
+      const emp = allEmps.find(e => String(e.社員番号 || '').trim() === empId);
+
+      // 社員の details から対象工番の集計・手修正済みデータを取得
+      const detail = emp?.details?.find(d => String(d.工番 || '').trim() === String(workNo).trim());
+
       // 時間を明示的に取得（row.時間が ALL CSV のカラム）
       const times = [
         row.時間,           // ALL CSV のカラム「時間」
@@ -1548,11 +1550,9 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
       const rawHours = times.find(t => t !== undefined && t !== null && t !== '');
       const hours = parseFloat(String(rawHours || '').replace(/,/g, '')) || 0;
 
-      // 【v5.0.13修復】対工期を user_overrides から取得（他と同じ手法で統一）
-      const projectData = projectOverrides[workNo]?.[empId];
-      const rawProgress = projectData?.progress !== undefined ? projectData.progress : row.対工期;
-      // parsePercent() で数値変換（aggregate.js と同じ手法で統一）
-      const progress = parsePercent(rawProgress) || 0;
+      // 【v5.0.13修復最終版】手修正・集計済みの対工期を優先取得
+      const progress = detail?.対工期 ?? parsePercent(row.対工期) ?? null;
+      const qualityPt = detail?.品質pt ?? null;
 
       return {
         ...row,
@@ -1560,7 +1560,8 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
         部署CD: masterEmp.dept_cd || row.部署コード || row.部署CD,    // employee_master.json を優先
         部署名: row.部署名, // 部署名は CSV から
         時間: hours,  // 【統一処理】ALL から時間を取得
-        対工期: progress,  // 【v5.0.13修復】user_overrides.json を優先参照
+        対工期: progress,  // 【v5.0.13修復最終版】getDraftRanking() から優先取得
+        品質pt: qualityPt,  // 【新規追加】品質pt も返却
       };
     });
 
