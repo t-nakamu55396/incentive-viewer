@@ -14,6 +14,7 @@ const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
 const { updateEmployeeMasterFromCsv } = require('../src/data/employeeMasterBuilder');
 
 const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder');
+const { loadMastersAuto } = require('../src/data/masters');
 
 // 【Phase 2】統合ストア API をインポート
 const {
