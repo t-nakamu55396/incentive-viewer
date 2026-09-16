@@ -1631,22 +1631,41 @@ router.get('/admin/works-list', async (req, res) => {
       console.warn('【v5.0.13】user_overrides.json の読み込みに失敗:', err.message);
     }
 
+    // 【v5.0.13修復最終版】対工期未入力判定: 社員別対象フラグ + overrides + 値の有無を正確に評価
     const hasNoPeriodMap = new Map();
+
     extractData.forEach(row => {
       const no = String(row.工番 || '').trim();
       const empId = String(row.社員番号 || '').trim();
-      const 対工期 = String(row.対工期 || '').trim();
-      const 対象FLG = String(row.対象FLG || '').trim();
+      const normEmpId = empId.padStart(8, '0'); // 社員番号をゼロ埋め正規化
+      const csvTargetFlg = String(row.対象FLG || '').trim();
 
-      // 社員別で「対象」がONの場合のみをチェック対象に（デフォルト true）
-      const projectData = projectOverrides[no]?.[empId];
-      const isEmpTarget = projectData?.isTarget !== false;
+      if (!no || !empId) return;
 
-      // 工番全体で対象FLG=1 かつ 社員別対象チェック=ON かつ 対工期未入力
-      if (no && empId && 対象FLG === '1' && isEmpTarget && !対工期) {
-        if (!hasNoPeriodMap.has(no)) {
-          hasNoPeriodMap.set(no, true);
-        }
+      // unified_store のオーバーライド情報を取得（正規化キーと元キーの両方を試行）
+      const empProjectOverride = projectOverrides[no]?.[normEmpId] || projectOverrides[no]?.[empId];
+
+      // 社員別の対象判定 (overrides があれば優先、なければ CSV の対象FLG === '1')
+      const isTarget = empProjectOverride?.isTarget !== undefined
+        ? empProjectOverride.isTarget !== false
+        : csvTargetFlg === '1';
+
+      if (!isTarget) return; // 対象外の工番・社員レコードはスキップ
+
+      // 対工期の値を取得 (overrides の progress があれば優先、なければ CSV の対工期)
+      const overrideProgress = empProjectOverride?.progress;
+      const csvProgress = row.対工期;
+
+      // 値が存在するかチェック (null, undefined, 空文字 以外は「入力済み」とみなす。0 や 0.00 も入力済み扱い)
+      const rawProgress = (overrideProgress !== undefined && overrideProgress !== null && overrideProgress !== '')
+        ? overrideProgress
+        : csvProgress;
+
+      const isBlank = (rawProgress === undefined || rawProgress === null || String(rawProgress).trim() === '');
+
+      // 対象工番であり、対工期が未入力の場合のみ未入力マップに登録
+      if (isBlank) {
+        hasNoPeriodMap.set(no, true);
       }
     });
 
