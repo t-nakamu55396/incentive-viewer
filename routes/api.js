@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { getRanking, getDraftRanking, publishDraft, reload, recalculateDraft, getCsvPaths, DRAFT_DATA_DIR, PUBLIC_DATA_DIR } = require('../src/rankingService');
-const { loadCsvObjects, loadCsvRows, normalizeHeader } = require('../src/data/csvLoader');
+const { loadCsvObjects, loadCsvRows, normalizeHeader, parsePercent } = require('../src/data/csvLoader');
 const {
   validateIncentiveData,
   validateShuukeiLayout,
@@ -1548,9 +1548,11 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
       const rawHours = times.find(t => t !== undefined && t !== null && t !== '');
       const hours = parseFloat(String(rawHours || '').replace(/,/g, '')) || 0;
 
-      // 【v5.0.13修復】対工期を user_overrides から取得
+      // 【v5.0.13修復】対工期を user_overrides から取得（他と同じ手法で統一）
       const projectData = projectOverrides[workNo]?.[empId];
-      const progress = projectData?.progress !== undefined ? projectData.progress : row.対工期;
+      const rawProgress = projectData?.progress !== undefined ? projectData.progress : row.対工期;
+      // parsePercent() で数値変換（aggregate.js と同じ手法で統一）
+      const progress = parsePercent(rawProgress) || 0;
 
       return {
         ...row,
