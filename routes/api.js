@@ -1667,7 +1667,8 @@ router.get('/admin/works-list', async (req, res) => {
 
       // 対象社員（チェックON）の対工期入力を検証
       const overrideProgress = empProjectOverride?.progress;
-      const csvProgress = row.対工期;
+      // 【v5.0.14修復】CSV カラム名を「対工期（入力）」に修正（「対工期」は未定義）
+      const csvProgress = row['対工期（入力）'] || row.対工期;
 
       // 値が存在するかチェック (null, undefined, 空文字 以外は「入力済み」とみなす。0 や 0.00 も入力済み扱い)
       const rawProgress = (overrideProgress !== undefined && overrideProgress !== null && overrideProgress !== '')

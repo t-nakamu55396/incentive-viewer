@@ -305,6 +305,17 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     }
   }
 
+  // 【v5.0.13修復】工番別合計時間を workDetails（抽出データ(ALL).csv）から取得
+  // workDetails は Map<workNo, {profitSection, totalHours, revenue, workName}>
+  const workTotalHoursMap = new Map();  // Map<workNo, 工番別合計時間>
+  if (workDetailsMap && workDetailsMap instanceof Map && workDetailsMap.size > 0) {
+    for (const [workNo, workDetail] of workDetailsMap.entries()) {
+      const workNo_str = String(workNo).trim();
+      const totalHours = parseNumber(workDetail.totalHours) || 0;
+      workTotalHoursMap.set(workNo_str, totalHours);
+    }
+  }
+
   // allWorksWithHours が存在する場合：ALL.csv ベースでループ
   if (allWorksWithHoursMap && allWorksWithHoursMap instanceof Map && allWorksWithHoursMap.size > 0) {
     for (const [empId, worksMap] of allWorksWithHoursMap.entries()) {
@@ -426,6 +437,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
             品質範囲: qTier.label,
             算出対象時間: 0,  // 【v5.x修正】対象外工番は 0（要件#10）
             総労働時間: hours,
+            工番別合計時間: workTotalHoursMap.get(workNo_str) || 0,  // 【v5.0.13修復】この工番に関わる全社員の作業時間の合計
             収益対応時間: null,  // 【v6.0.0削減】対象外工番は常に null
             生産性: null,  // 【v6.0.0修復】社員レベルで計算（details では未使用）
             収益金額: null,  // 【v6.0.0削減】対象外工番は常に null
@@ -453,6 +465,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
             品質範囲: '—',
             算出対象時間: 0,  // 【v5.x修正】対象外工番は 0（要件#10）
             総労働時間: parseNumber(workInfo.時間) || null,
+            工番別合計時間: workTotalHoursMap.get(workNo_str) || 0,  // 【v5.0.13修復】この工番に関わる全社員の作業時間の合計
             収益対応時間: null,
             生産性: null,
             収益金額: null,
@@ -531,6 +544,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
           品質範囲: qTier.label,
           算出対象時間: Number.isFinite(calcHours) ? calcHours : null,
           総労働時間: Number.isFinite(totalHours) ? totalHours : null,
+          工番別合計時間: workTotalHoursMap.get(workNo_str) || 0,  // 【v5.0.13修復】この工番に関わる全社員の作業時間の合計
           収益対応時間: Number.isFinite(revenueHoursCalc) ? revenueHoursCalc : null,
           生産性: null,  // 【v6.0.0修復】社員レベルで計算（details では未使用）
           収益金額: Number.isFinite(amountCalc) ? amountCalc : null,
