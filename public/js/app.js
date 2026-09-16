@@ -57,7 +57,7 @@ const fmtYen = (n) => {
 const fmtHours = (n) => {
   if (n == null) return '—';
   const num = Number(n);
-  return Number.isNaN(num) ? '—' : `${num.toLocaleString('ja-JP', { maximumFractionDigits: 2 })}時間`;
+  return Number.isNaN(num) ? '—' : `${num.toLocaleString('ja-JP', { maximumFractionDigits: 2 })}`;
 };
 
 document.addEventListener('DOMContentLoaded', init);
