@@ -5709,8 +5709,8 @@ async function openWorkEditModal(workNo) {
       const rawTaiKoki = row?.対工期;
       const taiKokiText = '';  // 入力欄の値（修復下記参照）
 
-      // 品質ptの取得（数値型チェック）
-      const rawQualityPt = detail?.品質pt;
+      // 【v5.0.14修復】品質ptの取得：detail から優先、なければ API 返却値（row.品質pt）をフォールバック
+      const rawQualityPt = detail?.品質pt ?? row?.品質pt;
       const qualityPtText = (rawQualityPt !== null && rawQualityPt !== undefined && !isNaN(Number(rawQualityPt)))
         ? fmtPt(rawQualityPt)
         : '—';
