@@ -660,7 +660,7 @@ router.get('/admin/detail-inspection-list', (req, res) => {
             工番名: detail.案件名 || '',
             // 計算根拠（6列）
             案件実績時間: Number(detail.算出対象時間) || 0,  // その工番の実績時間
-            工番別合計時間: Number(detail.総労働時間) || 0,  // 工番単体の実績時間
+            工番別合計時間: Number(detail.工番別合計時間) || 0,  // 【v5.0.13修復】この工番に関わる全社員の作業時間の合計
             工番別合計金額: Number(detail.収益金額) || 0,
             対工期: Number(detail.対工期) || null,
             品質pt: Number(detail.品質pt) || 0,
@@ -1602,13 +1602,30 @@ router.get('/admin/works-list', async (req, res) => {
       }
     });
 
-    // 対工期チェック用マップ（抽出データ.csv）
+    // 対工期チェック用マップ（抽出データ.csv + 社員別対象フラグ考慮）
+    // user_overrides.json から社員別の対象/対象外フラグを読み込む
+    let projectOverrides = {};
+    try {
+      const unifiedStore = await loadUnifiedStore('draft');
+      projectOverrides = unifiedStore.overrides?.projects || {};
+    } catch (err) {
+      // 読み込み失敗時は空のオブジェクト（検索ロジックには影響しない）
+      console.warn('【v5.0.13】user_overrides.json の読み込みに失敗:', err.message);
+    }
+
     const hasNoPeriodMap = new Map();
     extractData.forEach(row => {
       const no = String(row.工番 || '').trim();
+      const empId = String(row.社員番号 || '').trim();
       const 対工期 = String(row.対工期 || '').trim();
       const 対象FLG = String(row.対象FLG || '').trim();
-      if (no && 対象FLG === '1' && !対工期) {
+
+      // 社員別で「対象」がONの場合のみをチェック対象に（デフォルト true）
+      const projectData = projectOverrides[no]?.[empId];
+      const isEmpTarget = projectData?.isTarget !== false;
+
+      // 工番全体で対象FLG=1 かつ 社員別対象チェック=ON かつ 対工期未入力
+      if (no && empId && 対象FLG === '1' && isEmpTarget && !対工期) {
         if (!hasNoPeriodMap.has(no)) {
           hasNoPeriodMap.set(no, true);
         }
