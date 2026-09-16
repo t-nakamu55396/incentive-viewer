@@ -6,7 +6,7 @@ const { loadCsvObjects } = require('./data/csvLoader');
 const { loadMastersAuto, validateMastersJson } = require('./data/masters');
 // 【v5.0.4修復】loadDeficiencyReasons 削除（不備理由廃止）
 const { loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations, loadTargetFlags } = require('./data/shuukei');
-const { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours } = require('./data/extractAll');
+const { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours, loadAllExtractWorkDetails } = require('./data/extractAll');
 const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
 const { getDisplayConfig } = require('./config');
@@ -326,10 +326,13 @@ function reload(mode = 'draft') {
   let allWorks = new Map();
   // v3.4.0: 抽出データ.csv のデフォルト値設定用に、工番→時間情報も読み込む
   let allWorksWithHours = new Map();
+  // 【v5.x追加】要件#12, #13用：工番ごとの詳細情報を読み込む
+  let workDetails = new Map();
   if (fs.existsSync(extractAllCsvPath)) {
     try {
       allWorks = loadAllExtract(extractAllCsvPath);
       allWorksWithHours = loadAllExtractWithHours(extractAllCsvPath);
+      workDetails = loadAllExtractWorkDetails(extractAllCsvPath);
     } catch (e) {
       console.warn(`${mode} の抽出データ(ALL).csv の読み込みに失敗（対象外案件なしで継続）:`, e.message);
     }
@@ -506,11 +509,12 @@ function reload(mode = 'draft') {
 
   // 【Phase 1 v6.0.0】buildRanking() の旧形式呼び出し（後方互換性維持）
   // 新形式: buildRanking(records, masters, unifiedStore, employeeMaster, departmentMaster)
-  // 旧形式: buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster)
+  // 旧形式: buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster, workDetails)
   // → buildRanking() 内で arguments.length と型判別により自動選択
   // 【重要】projectOverrides は workNo キーの Map（unified_store.overrides.projects 由来）
   // 【v3.0】departmentMaster（12番目）を追加：社員属性の部署名参照用
-  let ranking = buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster);
+  // 【v5.x】workDetails（13番目）を追加：要件#12, #13 用（工番収支区分・売上額計算）
+  let ranking = buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster, workDetails);
 
   // 【デバッグ】buildRanking() の出力を確認
   const debugEmp = ranking.find(r => r.社員番号 === '00055396');

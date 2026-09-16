@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { getRanking, getDraftRanking, publishDraft, reload, recalculateDraft, getCsvPaths, DRAFT_DATA_DIR, PUBLIC_DATA_DIR } = require('../src/rankingService');
-const { loadCsvObjects, loadCsvRows } = require('../src/data/csvLoader');
+const { loadCsvObjects, loadCsvRows, normalizeHeader } = require('../src/data/csvLoader');
 const {
   validateIncentiveData,
   validateShuukeiLayout,
@@ -32,6 +32,16 @@ function setNoCacheHeaders(res) {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.set('Pragma', 'no-cache');
   res.set('Expires', '0');
+}
+
+/** オブジェクト配列から正規化済みカラム名 → 実キー の対応表を作る。 */
+function buildColumnIndex(records) {
+  const index = new Map();
+  if (!records.length) return index;
+  for (const rawKey of Object.keys(records[0])) {
+    index.set(normalizeHeader(rawKey), rawKey);
+  }
+  return index;
 }
 
 // アップロード対象の定義（種別 → 保存先パス・表示名・バリデータ）
@@ -490,6 +500,48 @@ router.post('/admin/upload', (req, res) => {
     // その他の CSV: 通常の上書き処理
     fs.renameSync(tmpPath, target.path);
 
+    // 【未登録社員検出】抽出データ.csv の場合のみ警告を追加
+    let warnings = result.warnings || [];
+    if (kind === 'extract') {
+      try {
+        const { records } = loadCsvObjects(target.path);
+        const colIndex = buildColumnIndex(records);
+        const empIdKey = colIndex.get('社員番号');
+
+        if (empIdKey) {
+          // CSV の社員番号を収集
+          const csvEmpIds = new Set(
+            records.map(r => String(r[empIdKey] == null ? '' : r[empIdKey]).trim()).filter(id => id)
+          );
+
+          // employee_master.json を読み込む
+          const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+          let masterEmpIds = new Set();
+          if (fs.existsSync(masterJsonPath)) {
+            const master = JSON.parse(fs.readFileSync(masterJsonPath, 'utf8'));
+            if (master.employees) {
+              masterEmpIds = new Set(Object.keys(master.employees));
+            }
+          }
+
+          // 未登録社員を検出
+          const unregistered = Array.from(csvEmpIds).filter(id => !masterEmpIds.has(id));
+          if (unregistered.length > 0) {
+            const displayList = unregistered.slice(0, 10).join(', ');
+            const moreCount = unregistered.length > 10 ? ` ... 他${unregistered.length - 10}件` : '';
+            warnings.push(
+              `⚠️ 以下の社員は employee_master.json に登録されていません（ランキングに表示されません）:\n` +
+              `  ${displayList}${moreCount}\n` +
+              `→ 社員マスタ.csv から新規社員を追加してください。`
+            );
+          }
+        }
+      } catch (err) {
+        // 未登録社員検出エラーは警告に追加（致命的ではない）
+        warnings.push(`⚠️ 未登録社員の検出に失敗しました: ${err.message}`);
+      }
+    }
+
     // 4) 下書きキャッシュのみ更新（公開中の本番データは変更しない）
     data = reload('draft');
     return res.json({
@@ -497,7 +549,7 @@ router.post('/admin/upload', (req, res) => {
       kind,
       label: target.label,
       filename: filename || null,
-      warnings: result.warnings || [],
+      warnings,
       totalEmployees: data.totalEmployees,
       generatedAt: data.generatedAt,
     });

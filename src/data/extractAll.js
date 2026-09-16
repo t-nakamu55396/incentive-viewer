@@ -22,6 +22,9 @@ const COL = {
   workNo: '工番',
   workName: '工番名',
   hours: '時間',
+  profitSection: '工番収支区分',  // 【v5.x追加】要件#13用
+  totalHours: '工番別合計時間',     // 【v5.x追加】要件#13用
+  revenue: '売上(進行基準収益含む)',  // 【v5.x追加】要件#13用
 };
 
 const COL_EXTRACT = {
@@ -138,4 +141,43 @@ function loadAllExtractWithHours(filePath) {
   return map;
 }
 
-module.exports = { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours, COL };
+/**
+ * 【v5.x追加】ALL.csv から工番ごとの詳細情報を取得（要件#12, #13）
+ * 工番 → {工番収支区分, 工番別合計時間, 売上(進行基準収益含む)} のMapを構築
+ * @param {string} filePath
+ * @returns {Map<string, {profitSection: string, totalHours: number, revenue: number, workName: string}>}
+ */
+function loadAllExtractWorkDetails(filePath) {
+  const { records } = loadCsvObjects(filePath);
+  const map = new Map();
+
+  for (const rec of records) {
+    let workNo = String(rec[COL.workNo] == null ? '' : rec[COL.workNo]).trim();
+    if (!workNo) continue;
+
+    // ハイフン正規化
+    workNo = workNo.replace(/[－～‐−‑]/g, '-');
+
+    // 既に工番が登録済みならスキップ（最初の1件を採用）
+    if (map.has(workNo)) continue;
+
+    const profitSection = String(rec[COL.profitSection] == null ? '' : rec[COL.profitSection]).trim();
+    const totalHoursStr = String(rec[COL.totalHours] == null ? '' : rec[COL.totalHours]).trim();
+    const revenueStr = String(rec[COL.revenue] == null ? '' : rec[COL.revenue]).trim();
+    const workName = String(rec[COL.workName] == null ? '' : rec[COL.workName]).trim();
+
+    const totalHours = parseFloat(totalHoursStr.replace(/[,\s　]/g, ''));
+    const revenue = parseFloat(revenueStr.replace(/[,\s　]/g, ''));
+
+    map.set(workNo, {
+      profitSection,
+      totalHours: Number.isFinite(totalHours) ? totalHours : 0,
+      revenue: Number.isFinite(revenue) ? revenue : 0,
+      workName,
+    });
+  }
+
+  return map;
+}
+
+module.exports = { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours, loadAllExtractWorkDetails, COL };

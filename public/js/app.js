@@ -904,14 +904,14 @@ function renderTable(ranking) {
       ? 'text-slate-400'
       : 'text-gold-dark hover:brightness-110';
 
-    // 【v3.0】社員・部署マスタ未登録時の色分け表示
-    const isEmpNotRegistered = row.社員名 === '社員マスタ未登録';
+    // 【v5.0.x】部署マスタ未登録時の色分け表示のみ
+    // 社員マスタ未登録の社員はランキング対象外（v2.18.1 以降）のため削除
     const isDeptNotRegistered = row.部署名 === '部署マスタ未登録';
     const isUnknownDeptCd = row.部署CD === '？';
 
     const deptNameCls = isDeptNotRegistered ? 'bg-red-50 text-red-600 font-semibold' : (row.不備 ? 'text-slate-500' : 'text-slate-800');
     const deptCdCls = isUnknownDeptCd ? 'text-red-600 font-semibold' : 'text-slate-400';
-    const empNameCls = isEmpNotRegistered ? 'bg-red-50 text-red-600 font-semibold' : nameCls;
+    const empNameCls = nameCls;
 
     tr.innerHTML = `
       <td class="px-4 py-3">${rankBadge(row.順位)}</td>

@@ -36,32 +36,29 @@ const COL = {
 };
 
 /**
- * 【v3.0】社員・部署マスタ未登録時のプレースホルダーテキスト
- * マスタが存在しない場合、これらのテキストを属性値として設定し、ランキング表で表示
+ * 【v5.0.x】プレースホルダーテキスト定義（部署マスタ未登録のみ使用）
+ * employee_master.json に存在しない社員はランキング対象外（v2.18.1 以降）のため、
+ * 部署マスタ未登録の場合のみプレースホルダーを使用
  */
 const PLACEHOLDER = {
-  EMPLOYEE_NOT_REGISTERED: '社員マスタ未登録',
   DEPARTMENT_NOT_REGISTERED: '部署マスタ未登録',
   UNKNOWN_DEPT_CD: '？'
 };
 
 /**
- * 【v3.0】社員属性を参照（employee_master.json 必須）
- * マスタに存在しない場合はプレースホルダーテキストを返す
+ * 【v5.0.x】社員属性を参照（employee_master.json から）
+ * v2.18.1 以降、employee_master に存在しない社員はランキング対象外のため、
+ * 呼び出し時点では empId は常に存在する。念のため未登録チェック付き。
  *
  * @param {string} empId - 社員番号
  * @param {string} attrName - 属性名 ('emp_name' | 'dept_cd' | 'skill_position')
  * @param {Object} employeeMaster - employee_master.json
- * @returns {string} 属性値（未登録の場合はプレースホルダーテキスト）
+ * @returns {string} 属性値（存在しない場合は空文字列）
  */
 function getEmployeeAttribute(empId, attrName, employeeMaster) {
   if (!employeeMaster?.employees?.[empId]) {
-    // マスタ未登録時はプレースホルダーを返す
-    if (attrName === 'emp_name') {
-      console.info(`[INFO] 社員番号 ${empId} が employee_master.json に存在しません → "${PLACEHOLDER.EMPLOYEE_NOT_REGISTERED}" を使用`);
-      return PLACEHOLDER.EMPLOYEE_NOT_REGISTERED;
-    }
-    // emp_name 以外の属性は空文字列（内部用）
+    // 社員マスタに存在しない場合は空文字列を返す
+    // （v2.18.1 以降、この処理は実行されないはずだが念のため保持）
     return '';
   }
 
@@ -253,8 +250,9 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
   let employeeOverridesObj = {};  // 古い形式用（getManagerBonus で使用）
   let aiRatingsMap = new Map();  // 古い形式用（v5.0.4で廃止予定、レガシー対応）
   let departmentMasterObj = departmentMaster;  // 【v3.0】新形式で渡された場合
+  let workDetailsMap = new Map();  // 【v5.x】要件#12, #13 用
   if (arguments.length > 4) {
-    // 旧形式: (records, masters, excludedIds, allWorks, aiRatings, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster)
+    // 旧形式: (records, masters, excludedIds, allWorks, aiRatings, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster, workDetails)
     const excludedIds = arguments[2];
     allWorks = arguments[3];
     const aiRatings = arguments[4];
@@ -265,6 +263,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     const allWorksWithHours = arguments[9];
     employeeOverridesObj = arguments[10] || {};  // getManagerBonus で使用
     departmentMasterObj = arguments[11] || null;  // 【v3.0】departmentMaster（旧形式の12番目）
+    const workDetails = arguments[12] || new Map();  // 【v5.x】workDetails（旧形式の13番目）
 
     if (aiRatings instanceof Map) {
       aiRatingsMap = aiRatings;
@@ -282,6 +281,9 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     }
     if (allWorksWithHours instanceof Map) {
       allWorksWithHoursMap = allWorksWithHours;
+    }
+    if (workDetails instanceof Map) {
+      workDetailsMap = workDetails;
     }
   } else if (unifiedStoreObj && typeof unifiedStoreObj === 'object') {
     // 新形式の場合、unifiedStore から各種データを抽出
@@ -331,13 +333,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       // 【v3.0】社員枠の作成：getEmployeeAttribute() + getDepartmentName() で参照
       if (!byEmployee.has(empId)) {
         const empName = getEmployeeAttribute(empId, 'emp_name', employeeMasterObj);
-        let deptCd = getEmployeeAttribute(empId, 'dept_cd', employeeMasterObj);
+        const deptCd = getEmployeeAttribute(empId, 'dept_cd', employeeMasterObj);
         const skillPosition = getEmployeeAttribute(empId, 'skill_position', employeeMasterObj);
-
-        // 【v3.0】社員マスタ未登録の場合は部署CDをプレースホルダーに設定
-        if (!deptCd && empName === PLACEHOLDER.EMPLOYEE_NOT_REGISTERED) {
-          deptCd = PLACEHOLDER.UNKNOWN_DEPT_CD;
-        }
 
         // 部署マスタから部署名を参照
         const deptName = getDepartmentName(deptCd, departmentMaster);
@@ -380,7 +377,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
 
         // 対象外工番：表示用値のみ計算
         if (!finalIsTarget) {
-          let projectName = workInfo.工番名 || '';
+          // 【v5.x修復】工番名をALL優先で参照（フォールバック: CSV）
+          const projectName = String(workInfo.工番名 || rec?.[COL.project] || '').trim();
           let progress = null;
           let qTier = { pt: null, label: '—' };
           let prod = null;
@@ -403,7 +401,6 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
 
           // rec がある場合（CSV登録）は計算値を取得
           if (rec) {
-            projectName = String(rec[COL.project]).trim() || projectName;
             const rawProgress = rec[COL.progress];
             progress = parsePercent(rawProgress);
             if (!Number.isFinite(progress) && String(rawProgress == null ? '' : rawProgress).trim() === '') {
@@ -434,7 +431,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
             対工期: Number.isFinite(progress) ? progress : null,
             品質pt: qTier.pt,
             品質範囲: qTier.label,
-            算出対象時間: hours,
+            算出対象時間: 0,  // 【v5.x修正】対象外工番は 0（要件#10）
             総労働時間: hours,
             収益対応時間: rec ? parseNumber(rec[COL.revenueHours]) || null : null,
             生産性: Number.isFinite(prod) ? prod : null,
@@ -461,7 +458,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
             対工期: null,
             品質pt: null,
             品質範囲: '—',
-            算出対象時間: parseNumber(workInfo.時間) || null,
+            算出対象時間: 0,  // 【v5.x修正】対象外工番は 0（要件#10）
             総労働時間: parseNumber(workInfo.時間) || null,
             収益対応時間: null,
             生産性: null,
@@ -506,18 +503,33 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
           emp._productivityVals.push(prod);
         }
 
-        const amount = parseNumber(rec[COL.revenue]);
-        if (Number.isFinite(amount)) {
-          emp._revenueAmounts.push(amount);
+        // 【v5.x修復】要件#12, #13：ALL（workDetail）から直接参照
+        const workDetail = workDetailsMap.get(workNo_str);
+
+        // 要件#12: 収益対応時間 → ALL の「工番別合計時間」（対象工番のみ）
+        const revenueHoursCalc = workDetail ? (workDetail.totalHours || 0) : 0;
+
+        // 要件#13: 収益金額 → 工番収支区分が "25" の場合、工番別合計時間×3600。それ以外は売上
+        let amountCalc = 0;
+        if (workDetail) {
+          if (workDetail.profitSection === '25') {
+            amountCalc = (workDetail.totalHours || 0) * 3600 / 0.8;
+          } else {
+            amountCalc = workDetail.revenue || 0;
+          }
+        }
+
+        // ポイント集計用の配列に追加
+        if (Number.isFinite(amountCalc)) {
+          emp._revenueAmounts.push(amountCalc);
         }
 
         const calcHours = parseNumber(rec[COL.calcHours]);
         const totalHours = parseNumber(rec[COL.totalHours]);
-        const revenueHours = parseNumber(rec[COL.revenueHours]);
-        const sTier = scaleTier(amount, masters.scale);
+        const sTier = scaleTier(amountCalc, masters.scale);
 
-        let projectName = String(rec[COL.project]).trim();
-        // allWorks は古い形式の互換性のため（新形式では使用されない）
+        // 【v5.x修復】工番名をALL優先で参照（フォールバック: CSV）
+        const projectName = String(workInfo.工番名 || rec?.[COL.project] || '').trim();
 
         emp.details.push({
           案件名: projectName,
@@ -527,9 +539,9 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
           品質範囲: qTier.label,
           算出対象時間: Number.isFinite(calcHours) ? calcHours : null,
           総労働時間: Number.isFinite(totalHours) ? totalHours : null,
-          収益対応時間: Number.isFinite(revenueHours) ? revenueHours : null,
+          収益対応時間: Number.isFinite(revenueHoursCalc) ? revenueHoursCalc : null,
           生産性: Number.isFinite(prod) ? prod : null,
-          収益金額: Number.isFinite(amount) ? amount : null,
+          収益金額: Number.isFinite(amountCalc) ? amountCalc : null,
           規模範囲: sTier.label,
           収益力pt: sTier.pt,
           対象FLG: 1,
@@ -567,13 +579,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     // マスタにない社員はプレースホルダーテキストで表示
     if (!byEmployee.has(empId)) {
       const empName = getEmployeeAttribute(empId, 'emp_name', employeeMasterObj);
-      let deptCd = getEmployeeAttribute(empId, 'dept_cd', employeeMasterObj);
+      const deptCd = getEmployeeAttribute(empId, 'dept_cd', employeeMasterObj);
       const skillPosition = getEmployeeAttribute(empId, 'skill_position', employeeMasterObj);
-
-      // 【v3.0】社員マスタ未登録の場合は部署CDをプレースホルダーに設定
-      if (!deptCd && empName === PLACEHOLDER.EMPLOYEE_NOT_REGISTERED) {
-        deptCd = PLACEHOLDER.UNKNOWN_DEPT_CD;
-      }
 
       // 部署マスタから部署名を参照
       const deptName = getDepartmentName(deptCd, departmentMaster);
@@ -618,17 +625,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     if (!finalIsTarget) {
       // 【v4.1.0 修復】対象FLG=0 の工番も details に追加（表示用）
       // ポイント計算は実施しない（現在の仕様を維持）
-      let projectName = String(rec[COL.project]).trim();
-      // 【Phase 1】allWorks 参照の安全化（古い形式の互換性）
-      if (allWorks && allWorks instanceof Map) {
-        const worksForEmp = allWorks.get(emp.社員番号);
-        if (worksForEmp) {
-          const workRecord = worksForEmp.find(w => String(w.工番).trim() === workNo);
-          if (workRecord) {
-            projectName = workRecord.工番名;
-          }
-        }
-      }
+      const projectName = String(rec[COL.project]).trim();
 
       // 【修復】対象外理由を取得（v3.4.0で自動設定された「20時間未満のため」等）
       const outOfScopeReason = String(rec['対象外理由'] || '').trim();
@@ -662,6 +659,18 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     if (!Number.isFinite(progress) && String(rawProgress == null ? '' : rawProgress).trim() === '') {
       progress = 0;
     }
+
+    // 【Phase 1】projectOverrides から対工期を取得（上書き）
+    if (projectOverridesMap && projectOverridesMap instanceof Map) {
+      const empDict = projectOverridesMap.get(workNo);
+      if (empDict && empDict[empId]) {
+        const projectData = empDict[empId];
+        if (projectData.progress !== undefined && projectData.progress !== null) {
+          progress = parseNumber(projectData.progress);
+        }
+      }
+    }
+
     const qTier = qualityTier(progress, masters.quality);
     if (Number.isFinite(progress)) {
       emp._qualityPts.push(qTier.pt);
@@ -674,30 +683,34 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       emp._productivityVals.push(prod);
     }
 
-    // 収益力（対象FLG=1 の収益金額をすべて集めて、後で合計してから マスター換算）
-    const amount = parseNumber(rec[COL.revenue]);
-    if (Number.isFinite(amount)) {
-      emp._revenueAmounts.push(amount);
+    // 【v5.x修復】要件#12, #13：ALL（workDetail）から直接参照
+    const workDetail = workDetailsMap.get(workNo);
+
+    // 要件#12: 収益対応時間 → ALL の「工番別合計時間」（対象工番のみ）
+    const revenueHoursCalc = workDetail ? (workDetail.totalHours || 0) : 0;
+
+    // 要件#13: 収益金額 → 工番収支区分が "25" の場合、工番別合計時間×3600。それ以外は売上
+    let amountCalc = 0;
+    if (workDetail) {
+      if (workDetail.profitSection === '25') {
+        amountCalc = (workDetail.totalHours || 0) * 3600 / 0.8;
+      } else {
+        amountCalc = workDetail.revenue || 0;
+      }
+    }
+
+    // ポイント集計用の配列に追加
+    if (Number.isFinite(amountCalc)) {
+      emp._revenueAmounts.push(amountCalc);
     }
 
     // ステップ4: 集計対象工番を details に追加
     const calcHours = parseNumber(rec[COL.calcHours]);
     const totalHours = parseNumber(rec[COL.totalHours]);
-    const revenueHours = parseNumber(rec[COL.revenueHours]);
-    const sTier = scaleTier(amount, masters.scale);  // ツールチップ用に1案件ごとのPtも計算
+    const sTier = scaleTier(amountCalc, masters.scale);  // ツールチップ用に1案件ごとのPtも計算
 
-    // 【Phase 1】工番名の参照：allWorks から検索（古い形式の互換性）
-    // 新形式では allWorksWithHours を使用するため、ここは rarely 実行
-    let projectName = String(rec[COL.project]).trim();
-    if (allWorks && allWorks instanceof Map) {
-      const worksForEmp = allWorks.get(emp.社員番号);
-      if (worksForEmp) {
-        const workRecord = worksForEmp.find(w => String(w.工番).trim() === workNo);
-        if (workRecord) {
-          projectName = workRecord.工番名;
-        }
-      }
-    }
+    // 工番名の参照（CSV）
+    const projectName = String(rec[COL.project]).trim();
 
     emp.details.push({
       案件名: projectName,
@@ -707,9 +720,9 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       品質範囲: qTier.label,
       算出対象時間: Number.isFinite(calcHours) ? calcHours : null,
       総労働時間: Number.isFinite(totalHours) ? totalHours : null,
-      収益対応時間: Number.isFinite(revenueHours) ? revenueHours : null,
+      収益対応時間: Number.isFinite(revenueHoursCalc) ? revenueHoursCalc : null,
       生産性: Number.isFinite(prod) ? prod : null,
-      収益金額: Number.isFinite(amount) ? amount : null,
+      収益金額: Number.isFinite(amountCalc) ? amountCalc : null,
       規模範囲: sTier.label,
       収益力pt: sTier.pt,
       対象FLG: 1,  // 【v4.1.0】対象FLG=1 を明示
