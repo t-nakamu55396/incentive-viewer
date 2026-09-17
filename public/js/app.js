@@ -5896,13 +5896,26 @@ function handleTableHeaderSort(event) {
 
 /**
  * ソート対象キーの実値を抽出（数値・テキスト・複合を統一的に扱う）
+ * 【v5.2.5修復】テキスト・コード列からの数値誤抽出を完全防止
  */
 function extractSortValue(row, key) {
   const value = row[key];
   if (value === null || value === undefined) return '—';
 
-  // 数値フォーマットのテキストを抽出（例：「1,234.56円」から 1234.56 を取出）
-  if (typeof value === 'string') {
+  // 【v5.2.5】数値列かどうかを厳格に判定
+  // テキスト・コード列（工番, 部署CD, 社員名等）は数値抽出を行わない
+  const textCodeColumns = ['部署CD', '対象区分', '工番', '工番名', '社員番号', '社員名', '部署名', '区分名', '工番収支区分名'];
+  const isTextCodeColumn = textCodeColumns.includes(key);
+
+  // テキスト・コード列の場合は文字列のまま返す（数値抽出を一切行わない）
+  if (isTextCodeColumn || typeof value !== 'string') {
+    return String(value);
+  }
+
+  // 数値列のみ、数値フォーマットのテキストを抽出（例：「1,234.56円」から 1234.56 を取出）
+  const isNumericColumn = ['pt', '金額', '時間', '金', '%', 'ポイント', '合計', '売上', '投資', '社員数'].some(term => key.includes(term));
+
+  if (isNumericColumn && typeof value === 'string') {
     const match = value.match(/[\d,.-]+/);
     if (match) {
       return match[0].replace(/,/g, '');
