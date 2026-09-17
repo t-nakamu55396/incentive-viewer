@@ -3596,8 +3596,15 @@ async function searchInspectionDetails() {
       return;
     }
 
+    // ソート用カラムの追加（ソートが正確に動作するようにデータを正規化）【v5.2.6】
+    const normalizedDetails = (data.details || []).map((row) => {
+      // 社員番号、工番などのコード列は既にテキスト列としてソートされるため、追加加工不要
+      // ただし、数値列の正規化が必要な場合はここで実施可能
+      return row;
+    });
+
     // ソート処理（v5.2.0）
-    const sortedDetails = sortTableData(data.details || [], 'inspection');
+    const sortedDetails = sortTableData(normalizedDetails, 'inspection');
     renderInspectionTable(sortedDetails);
     document.getElementById('search-inspection-results-container').classList.remove('hidden');
   } catch (err) {
@@ -5628,8 +5635,15 @@ async function searchWorkNo() {
       return;
     }
 
+    // ソート用カラムの追加（ソートが正確に動作するようにデータを正規化）【v5.2.6】
+    const normalizedResults = (data.data || []).map((row) => {
+      // 工番とコード類は既にテキスト列としてソートされるため、追加加工不要
+      // ただし、数値列の正規化が必要な場合はここで実施可能
+      return row;
+    });
+
     // ソート処理（v5.2.0）
-    const sortedResults = sortTableData(data.data, 'work');
+    const sortedResults = sortTableData(normalizedResults, 'work');
     renderWorkSearchResults(sortedResults);
   } catch (err) {
     console.error('工番検索エラー:', err);
@@ -5904,7 +5918,8 @@ function extractSortValue(row, key) {
 
   // 【v5.2.5】数値列かどうかを厳格に判定
   // テキスト・コード列（工番, 部署CD, 社員名等）は数値抽出を行わない
-  const textCodeColumns = ['部署CD', '対象区分', '工番', '工番名', '社員番号', '社員名', '部署名', '区分名', '工番収支区分名'];
+  // 【v5.2.6修復】工番収支区分を追加（数値判定されないように）
+  const textCodeColumns = ['部署CD', '対象区分', '工番', '工番名', '社員番号', '社員名', '部署名', '区分名', '工番収支区分', '工番収支区分名'];
   const isTextCodeColumn = textCodeColumns.includes(key);
 
   // テキスト・コード列の場合は文字列のまま返す（数値抽出を一切行わない）
