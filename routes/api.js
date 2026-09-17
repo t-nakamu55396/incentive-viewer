@@ -1577,7 +1577,7 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
 /**
  * GET /api/admin/works-list
  * 工番情報の一覧を取得（draft版）
- * Query: workNo（前方一致）, workName（あいまい）, noPeriod（対工期未入力）, includeAll（ALL由来）
+ * Query: workNo（前方一致）, workName（あいまい）, deptCd（部署CD），noPeriod（対工期未入力）, includeAll（ALL由来）
  */
 router.get('/admin/works-list', async (req, res) => {
   try {
@@ -1585,7 +1585,7 @@ router.get('/admin/works-list', async (req, res) => {
     const extractPath = paths.data;
     const extractAllPath = paths.extractAll;
 
-    const { workNo = '', workName = '', noPeriod = 'false', includeAll = 'false' } = req.query;
+    const { workNo = '', workName = '', deptCd = '', noPeriod = 'false', includeAll = 'false' } = req.query;
     const checkNoPeriod = noPeriod === 'true';
     const checkIncludeAll = includeAll === 'true';
 
@@ -1708,6 +1708,19 @@ router.get('/admin/works-list', async (req, res) => {
       }
     });
 
+    // 【v5.3.0改善】部署CD別の工番セット（指定部署CDの社員を含む工番）
+    const deptCdWorkNos = new Set();
+    if (deptCd) {
+      extractData.forEach(row => {
+        const no = String(row.工番 || '').trim();
+        const rowDeptCd = String(row.部署コード || '').toLowerCase();
+        const targetDept = deptCd.toLowerCase();
+        if (no && rowDeptCd.includes(targetDept)) {
+          deptCdWorkNos.add(no);
+        }
+      });
+    }
+
     // 検索結果作成
     let results = Array.from(workNoMap.values());
 
@@ -1726,6 +1739,11 @@ router.get('/admin/works-list', async (req, res) => {
     if (workName) {
       const lowerName = workName.toLowerCase();
       results = results.filter(w => w.工番名.toLowerCase().includes(lowerName));
+    }
+
+    // 【v5.3.0改善】部署CDでフィルタリング
+    if (deptCd) {
+      results = results.filter(w => deptCdWorkNos.has(w.工番));
     }
 
     results.sort((a, b) => a.工番.localeCompare(b.工番));

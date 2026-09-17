@@ -5616,6 +5616,7 @@ async function deleteAwardeeComment(employeeId) {
 async function searchWorkNo() {
   const workNo = document.getElementById('search-work-no').value.trim();
   const workName = document.getElementById('search-work-name').value.trim();
+  const deptCd = document.getElementById('search-work-dept-cd').value.trim();
   const noPeriod = document.getElementById('search-work-no-period').checked;
   const includeAll = document.getElementById('search-work-all').checked;
 
@@ -5623,6 +5624,7 @@ async function searchWorkNo() {
     const params = new URLSearchParams({
       workNo,
       workName,
+      deptCd,
       noPeriod: String(noPeriod),
       includeAll: String(includeAll),
     });
@@ -5714,7 +5716,20 @@ async function openWorkEditModal(workNo) {
 
     // 社員明細を表示
     const tbody = document.getElementById('work-modal-emp-body');
+    // 【v5.3.0改善】部署CD検索条件を参照して、社員明細をソート
+    const selectedDeptCd = document.getElementById('search-work-dept-cd')?.value.trim() || '';
     const sortedRecords = [...records].sort((a, b) => {
+      // 部署CDで優先度判定
+      if (selectedDeptCd) {
+        const deptA = String(a.部署CD || '').toLowerCase();
+        const deptB = String(b.部署CD || '').toLowerCase();
+        const targetDept = selectedDeptCd.toLowerCase();
+        const aDeptMatch = deptA.includes(targetDept);
+        const bDeptMatch = deptB.includes(targetDept);
+        if (aDeptMatch && !bDeptMatch) return -1;  // 指定部署優先
+        if (!aDeptMatch && bDeptMatch) return 1;
+      }
+      // 同一部署内または指定部署がない場合は社員番号昇順
       const idA = String(a.社員番号).trim();
       const idB = String(b.社員番号).trim();
       return idA.localeCompare(idB);
