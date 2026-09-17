@@ -2020,6 +2020,16 @@ async function performSearch() {
     });
   }
 
+  // ソート用カラムの追加（ソートが正確に動作するようにデータを正規化）【v5.2.2】
+  filtered = filtered.map((emp) => {
+    // 部署CD：複数キー形式に対応
+    emp['部署CD'] = emp['部署CD'] || emp.dept_cd || emp.deptCode || emp.department_code || '—';
+    // 対象区分：isTarget 判定から導出
+    const isTarget = !(emp['不備'] === true || emp['対象区分'] === '対象外');
+    emp['対象区分'] = isTarget ? '対象' : '対象外';
+    return emp;
+  });
+
   // ソート処理（ユーザーがヘッダーをクリックした場合）
   filtered = sortTableData(filtered, 'employee');
 
