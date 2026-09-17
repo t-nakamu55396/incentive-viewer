@@ -65,6 +65,13 @@ document.addEventListener('DOMContentLoaded', init);
 // 現在の対象者総数（タイトル下メタの再描画に使う）
 let currentTotal = 0;
 
+// ===== テーブルソート状態管理 =====
+const tableSort = {
+  employee: { key: null, ascending: true },      // 社員情報検索
+  work: { key: null, ascending: true },          // 工番情報検索
+  inspection: { key: null, ascending: true },    // 明細検証一覧
+};
+
 // ===== アクセス制御・管理者モード =====
 let isAdminMode = false;
 const ADMIN_KEY = 'Incentive2026'; // バックエンドと同じキーを定義
@@ -2013,12 +2020,8 @@ async function performSearch() {
     });
   }
 
-  // 社員番号でソート（昇順、数値として処理）
-  filtered.sort((a, b) => {
-    const aEmpNo = String(a['社員番号'] || '');
-    const bEmpNo = String(b['社員番号'] || '');
-    return aEmpNo.localeCompare(bEmpNo, undefined, { numeric: true });
-  });
+  // ソート処理（ユーザーがヘッダーをクリックした場合）
+  filtered = sortTableData(filtered, 'employee');
 
   // 結果を表示
   if (filtered.length === 0) {
@@ -3583,7 +3586,9 @@ async function searchInspectionDetails() {
       return;
     }
 
-    renderInspectionTable(data.details || []);
+    // ソート処理（v5.2.0）
+    const sortedDetails = sortTableData(data.details || [], 'inspection');
+    renderInspectionTable(sortedDetails);
     document.getElementById('search-inspection-results-container').classList.remove('hidden');
   } catch (err) {
     alert('検索中にエラーが発生しました: ' + err.message);
@@ -5613,7 +5618,9 @@ async function searchWorkNo() {
       return;
     }
 
-    renderWorkSearchResults(data.data);
+    // ソート処理（v5.2.0）
+    const sortedResults = sortTableData(data.data, 'work');
+    renderWorkSearchResults(sortedResults);
   } catch (err) {
     console.error('工番検索エラー:', err);
     alert('❌ エラーが発生しました: ' + err.message);
@@ -5836,3 +5843,109 @@ if (workModalSaveBtn) {
     await saveWorkEditModal();
   });
 }
+
+// ===== 【v5.2.0】テーブルソート機能 =====
+
+/**
+ * 数値を比較（"—" や null は無限大として扱う）
+ */
+function compareNumeric(a, b) {
+  const aNum = (a === '—' || a === null || isNaN(a)) ? -Infinity : Number(a);
+  const bNum = (b === '—' || b === null || isNaN(b)) ? -Infinity : Number(b);
+  return aNum - bNum;
+}
+
+/**
+ * テーブルのヘッダー列をクリック時にソート実行
+ */
+function handleTableHeaderSort(event) {
+  if (!event.target.matches('[data-sort-table]')) return;
+
+  const sortTable = event.target.dataset.sortTable;  // "employee" / "work" / "inspection"
+  const sortKey = event.target.dataset.sortKey;      // ソート対象のキー名
+
+  if (!sortTable || !sortKey) return;
+
+  // ソート状態を切り替え（同じ列クリック＝逆順、別の列クリック＝昇順）
+  if (tableSort[sortTable].key === sortKey) {
+    tableSort[sortTable].ascending = !tableSort[sortTable].ascending;
+  } else {
+    tableSort[sortTable].key = sortKey;
+    tableSort[sortTable].ascending = true;
+  }
+
+  // テーブルごとに再描画処理を呼び出し
+  if (sortTable === 'employee') {
+    searchEmployeeOverrides(); // 検索条件を保持しながら再描画
+  } else if (sortTable === 'work') {
+    searchWorkNo();
+  } else if (sortTable === 'inspection') {
+    searchInspectionDetails();
+  }
+}
+
+/**
+ * ソート対象キーの実値を抽出（数値・テキスト・複合を統一的に扱う）
+ */
+function extractSortValue(row, key) {
+  const value = row[key];
+  if (value === null || value === undefined) return '—';
+
+  // 数値フォーマットのテキストを抽出（例：「1,234.56円」から 1234.56 を取出）
+  if (typeof value === 'string') {
+    const match = value.match(/[\d,.-]+/);
+    if (match) {
+      return match[0].replace(/,/g, '');
+    }
+  }
+
+  return String(value);
+}
+
+/**
+ * データ配列をソート（テーブル種別・ソート列・昇降順を指定）
+ */
+function sortTableData(data, tableType) {
+  const sortState = tableSort[tableType];
+  if (!sortState || !sortState.key) return data;  // ソート指定なし
+
+  const { key, ascending } = sortState;
+  const sorted = [...data].sort((a, b) => {
+    const aVal = extractSortValue(a, key);
+    const bVal = extractSortValue(b, key);
+
+    // 数値列かどうかを判定（キーに数値関連の単語が含まれる場合は数値比較）
+    const isNumericKey = ['pt', '金額', '時間', '金', '数', '区分', '合計', '対工期', '%', 'ポイント'].some(
+      term => key.includes(term)
+    );
+
+    let comparison = 0;
+    if (isNumericKey) {
+      comparison = compareNumeric(aVal, bVal);
+    } else {
+      // テキスト比較（日本語対応）
+      comparison = String(aVal).localeCompare(String(bVal), 'ja');
+    }
+
+    return ascending ? comparison : -comparison;
+  });
+
+  return sorted;
+}
+
+/**
+ * テーブルヘッダーにソートリスナーを設定
+ */
+function attachTableSortListeners() {
+  document.querySelectorAll('[data-sort-table]').forEach(th => {
+    th.removeEventListener('click', handleTableHeaderSort);
+    th.addEventListener('click', handleTableHeaderSort);
+  });
+}
+
+/**
+ * 初期化時にリスナーを設定
+ */
+document.addEventListener('DOMContentLoaded', () => {
+  attachTableSortListeners();
+});
