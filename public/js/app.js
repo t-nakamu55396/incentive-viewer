@@ -5925,7 +5925,8 @@ function sortTableData(data, tableType) {
     const bVal = extractSortValue(b, key);
 
     // 数値列かどうかを判定（キーに数値関連の単語が含まれる場合は数値比較）
-    const isNumericKey = ['pt', '金額', '時間', '金', '数', '区分', '合計', '対工期', '%', 'ポイント'].some(
+    // 【v5.2.3修復】「対象区分」は例外として、テキスト比較を強制
+    const isNumericKey = key !== '対象区分' && ['pt', '金額', '時間', '金', '数', '区分', '合計', '対工期', '%', 'ポイント'].some(
       term => key.includes(term)
     );
 
