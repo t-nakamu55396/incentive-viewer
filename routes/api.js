@@ -1499,7 +1499,7 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
     // 社内投資を計算して追加
     const 工番別合計時間 = parseFloat(String(workInfoFromAll.工番別合計時間 || '').replace(/,/g, '')) || 0;
     const 売上 = parseFloat(String(workInfoFromAll['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0;
-    const 社内投資 = workInfoFromAll.工番収支区分 === '25' ? (工番別合計時間 * 3600) : 0;
+    const 社内投資 = workInfoFromAll.工番収支区分 === '25' ? (工番別合計時間 * 3600 / 0.8) : 0;  // 【v5.2.9修復】÷0.8 で buildRanking と統一
     const enrichedWorkInfo = {
       ...workInfoFromAll,
       売上,
@@ -1608,7 +1608,7 @@ router.get('/admin/works-list', async (req, res) => {
       if (no && !workNoMap.has(no)) {
         const 工番別合計時間 = parseFloat(String(row.工番別合計時間 || '').replace(/,/g, '')) || 0;
         const 売上 = parseFloat(String(row['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0;
-        const 社内投資 = row.工番収支区分 === '25' ? (工番別合計時間 * 3600) : 0;
+        const 社内投資 = row.工番収支区分 === '25' ? (工番別合計時間 * 3600 / 0.8) : 0;  // 【v5.2.9修復】÷0.8 で buildRanking と統一
         workNoMap.set(no, {
           工番: no,
           工番名: String(row.工番名 || '').trim(),
