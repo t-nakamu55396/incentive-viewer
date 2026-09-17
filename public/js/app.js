@@ -2020,12 +2020,10 @@ async function performSearch() {
     });
   }
 
-  // ソート用カラムの追加（ソートが正確に動作するようにデータを正規化）【v5.2.4】
+  // ソート用カラムの追加（ソートが正確に動作するようにデータを正規化）【v5.2.2】
   filtered = filtered.map((emp) => {
-    // 部署CD：複数キー形式に対応し、値を正規化（大文字統一、空白削除）
-    const rawDeptCd = emp['部署CD'] || emp.dept_cd || emp.deptCode || emp.department_code || '—';
-    emp['部署CD'] = String(rawDeptCd).trim().toUpperCase() === '—' ? '—' : String(rawDeptCd).trim().toUpperCase();
-
+    // 部署CD：複数キー形式に対応
+    emp['部署CD'] = emp['部署CD'] || emp.dept_cd || emp.deptCode || emp.department_code || '—';
     // 対象区分：isTarget 判定から導出
     const isTarget = !(emp['不備'] === true || emp['対象区分'] === '対象外');
     emp['対象区分'] = isTarget ? '対象' : '対象外';
@@ -5927,8 +5925,9 @@ function sortTableData(data, tableType) {
     const bVal = extractSortValue(b, key);
 
     // 数値列かどうかを判定（キーに数値関連の単語が含まれる場合は数値比較）
-    // 【v5.2.3修復】「対象区分」は例外として、テキスト比較を強制
-    const isNumericKey = key !== '対象区分' && ['pt', '金額', '時間', '金', '数', '区分', '合計', '対工期', '%', 'ポイント'].some(
+    // 【v5.2.4修復】「部署CD」「対象区分」は例外として、テキスト比較を強制
+    // 理由：英字+数字混合のため数値抽出で「10」のみ抽出されると「HC10」「KB10」が同じ値になる
+    const isNumericKey = !['部署CD', '対象区分'].includes(key) && ['pt', '金額', '時間', '金', '数', '区分', '合計', '対工期', '%', 'ポイント'].some(
       term => key.includes(term)
     );
 
