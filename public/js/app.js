@@ -2020,10 +2020,12 @@ async function performSearch() {
     });
   }
 
-  // ソート用カラムの追加（ソートが正確に動作するようにデータを正規化）【v5.2.2】
+  // ソート用カラムの追加（ソートが正確に動作するようにデータを正規化）【v5.2.4】
   filtered = filtered.map((emp) => {
-    // 部署CD：複数キー形式に対応
-    emp['部署CD'] = emp['部署CD'] || emp.dept_cd || emp.deptCode || emp.department_code || '—';
+    // 部署CD：複数キー形式に対応し、値を正規化（大文字統一、空白削除）
+    const rawDeptCd = emp['部署CD'] || emp.dept_cd || emp.deptCode || emp.department_code || '—';
+    emp['部署CD'] = String(rawDeptCd).trim().toUpperCase() === '—' ? '—' : String(rawDeptCd).trim().toUpperCase();
+
     // 対象区分：isTarget 判定から導出
     const isTarget = !(emp['不備'] === true || emp['対象区分'] === '対象外');
     emp['対象区分'] = isTarget ? '対象' : '対象外';
