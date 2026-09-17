@@ -10,7 +10,7 @@ const {
   validateShuukeiLayout,
   validateAllExtractLayout,
 } = require('../src/data/validation');
-const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
+const { getDisplayConfig, saveDisplayConfig, formatFromTermQuarter, formatFromYearMonth } = require('../src/config');
 const { updateEmployeeMasterFromCsv } = require('../src/data/employeeMasterBuilder');
 
 const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder');
@@ -27,6 +27,9 @@ const {
 } = require('../src/data/unifiedStoreLoader');
 
 const router = express.Router();
+
+// アーカイブ保存先ディレクトリ
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 
 /** キャッシュ無効化ヘッダーを設定する。 */
 function setNoCacheHeaders(res) {
@@ -105,16 +108,27 @@ const UPLOAD_TARGETS = {
 
 /** 表示設定（タイトル・集計期間）を返す。 */
 router.get('/config', (req, res) => {
-  res.json(getDisplayConfig());
+  // 【v5.5.0】一般ユーザーは public の設定を返す
+  res.json(getDisplayConfig('public'));
+});
+
+/**
+ * 【v5.5.0】GET /api/admin/config
+ * 管理画面用: 下書き（draft）の表示設定を取得
+ */
+router.get('/admin/config', (req, res) => {
+  res.json(getDisplayConfig('draft'));
 });
 
 /**
  * 表示設定（メインタイトル・集計期間）を保存する（管理画面のフォームから）。
  * ボディ: { title: string, periodLabel: string }
+ * 【v5.5.0】下書きに保存 → 本番公開ボタンで public へ反映
  */
 router.post('/admin/config', (req, res) => {
-  const { title, periodLabel } = req.body || {};
-  const result = saveDisplayConfig({ title, periodLabel });
+  const { title, periodLabel, periodKey } = req.body || {};
+  // 管理者は draft に保存（本番公開まで下書き状態）
+  const result = saveDisplayConfig({ title, periodLabel, periodKey }, 'draft');
   if (!result.ok) {
     return res.status(422).json({ ok: false, errors: result.errors });
   }
@@ -125,6 +139,31 @@ router.post('/admin/config', (req, res) => {
 router.get('/ranking', (req, res) => {
   setNoCacheHeaders(res);
   try {
+    const { period } = req.query;
+
+    if (period) {
+      // 【v5.4.0修復】period指定 → アーカイブスナップショット全体を返す
+      // これにより、写真・コメント・部署集計が最新データで上書きされることを防止
+      initArchivesDir();
+      const archivePath = path.join(ARCHIVES_DIR, `${period}.json`);
+
+      if (!fs.existsSync(archivePath)) {
+        return res.status(404).json({ error: 'アーカイブが見つかりません。', period });
+      }
+
+      const archiveData = JSON.parse(fs.readFileSync(archivePath, 'utf8'));
+      // スナップショット全体（ranking, config, awardeeInfo, departments, masters）を返す
+      const responseData = {
+        ...archiveData.ranking,  // ranking の中身を展開
+        config: archiveData.config,
+        awardeeInfo: archiveData.awardeeInfo,
+        departments: archiveData.departments,
+        masters: archiveData.masters,
+      };
+      return res.json(responseData);
+    }
+
+    // 通常 → public ランキングを返す（最新データ）
     const data = getRanking();
     res.json(data);
   } catch (err) {
@@ -1348,7 +1387,7 @@ router.post('/admin/awardee-info', (req, res) => {
 
     // タイトルを更新
     if (title !== undefined) {
-      if (title === null || title.trim() === '') {
+      if (!title || (typeof title === 'string' && title.trim() === '')) {
         awardeeInfo.title = null;
       } else {
         awardeeInfo.title = {
@@ -1758,6 +1797,188 @@ router.get('/admin/works-list', async (req, res) => {
   } catch (err) {
     console.error('工番リスト取得エラー:', err);
     res.status(500).json({ ok: false, error: `工番リストの取得に失敗しました: ${err.message}` });
+  }
+});
+
+// ===== アーカイブ管理 API（期間別ランキング保存・閲覧） =====
+
+const ARCHIVES_DIR = path.join(DATA_DIR || path.join(__dirname, '..', 'data'), 'archives');
+
+/** アーカイブディレクトリを初期化。 */
+function initArchivesDir() {
+  try {
+    if (!fs.existsSync(ARCHIVES_DIR)) {
+      fs.mkdirSync(ARCHIVES_DIR, { recursive: true });
+    }
+  } catch (e) {
+    console.warn('アーカイブディレクトリの作成に失敗:', e.message);
+  }
+}
+
+/**
+ * 【v5.4.0】POST /api/admin/archive
+ * 現在の draft ランキングデータをアーカイブとして保存。
+ * Body: { termNo, quarter, periodLabel, periodKey? }
+ * (例: termNo = 55, quarter = "第1四半期", periodLabel = "55期第1四半期", periodKey = "55_Q1")
+ */
+router.post('/admin/archive', (req, res) => {
+  try {
+    const { termNo, quarter, periodLabel, periodKey: clientPeriodKey } = req.body;
+
+    let periodKey = clientPeriodKey;
+    if (!periodKey && termNo && quarter) {
+      // periodKey を自動生成（termNo_quarter から英数字・記号以外を削除）
+      const quarterCode = String(quarter).replace(/[^\w]/g, '');
+      periodKey = `${termNo}_${quarterCode}`;
+    }
+
+    if (!periodKey || !periodLabel) {
+      return res.status(400).json({ ok: false, error: 'periodKey (または termNo+quarter) と periodLabel を指定してください。' });
+    }
+
+    initArchivesDir();
+
+    // 【v5.4.0修正】本番公開済み（public）の完全なスナップショットをアーカイブとして保存
+    const ranking = getRanking();
+    const config = getDisplayConfig();
+
+    // 受賞者情報（写真・タイトル帯・コメント）を読み込み
+    let awardeeInfo = null;
+    try {
+      const awardeeInfoPath = path.join(PUBLIC_DATA_DIR, 'master', 'awardee_info.json');
+      if (fs.existsSync(awardeeInfoPath)) {
+        awardeeInfo = JSON.parse(fs.readFileSync(awardeeInfoPath, 'utf8'));
+      }
+    } catch (e) {
+      console.warn('受賞者情報の読み込みに失敗:', e.message);
+    }
+
+    // マスタデータと部署集計を読み込み
+    let masters = null;
+    let departments = null;
+    try {
+      // マスタデータを取得（brands は API から返されるデータから検出）
+      const currentRanking = ranking;
+      masters = currentRanking.masters || null;
+      departments = currentRanking.departments || null;
+    } catch (e) {
+      console.warn('マスタ・部署データの読み込みに失敗:', e.message);
+    }
+
+    const archiveData = {
+      version: '1.0',
+      periodKey,
+      periodLabel,
+      savedAt: new Date().toISOString(),
+      ranking,
+      config,
+      awardeeInfo,
+      masters,
+      departments,
+    };
+
+    const archivePath = path.join(ARCHIVES_DIR, `${periodKey}.json`);
+    fs.writeFileSync(archivePath, JSON.stringify(archiveData, null, 2), 'utf8');
+
+    console.log(`アーカイブ保存: ${periodKey} (${periodLabel})`);
+    res.json({ ok: true, message: `${periodLabel} をアーカイブ保存しました。` });
+  } catch (err) {
+    console.error('アーカイブ保存エラー:', err);
+    res.status(500).json({ ok: false, error: `アーカイブ保存に失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * 【v5.4.0】GET /api/archives
+ * 保存済みアーカイブの一覧を返す。
+ */
+router.get('/archives', (req, res) => {
+  try {
+    initArchivesDir();
+
+    const files = fs.readdirSync(ARCHIVES_DIR).filter(f => f.endsWith('.json'));
+    const archives = [];
+
+    files.forEach(file => {
+      try {
+        const data = JSON.parse(fs.readFileSync(path.join(ARCHIVES_DIR, file), 'utf8'));
+        archives.push({
+          periodKey: data.periodKey || file.replace('.json', ''),
+          periodLabel: data.periodLabel || 'Unknown',
+          savedAt: data.savedAt,
+        });
+      } catch (e) {
+        console.warn(`アーカイブファイル読み込み失敗 (${file}):`, e.message);
+      }
+    });
+
+    archives.sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt));
+
+    setNoCacheHeaders(res);
+    res.json({ ok: true, data: archives });
+  } catch (err) {
+    console.error('アーカイブ一覧取得エラー:', err);
+    res.status(500).json({ ok: false, error: `アーカイブ一覧の取得に失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * 【v5.4.0】DELETE /api/admin/archive/:periodKey
+ * 指定の periodKey のアーカイブを削除。
+ */
+router.delete('/admin/archive/:periodKey', (req, res) => {
+  try {
+    const { periodKey } = req.params;
+    if (!periodKey) {
+      return res.status(400).json({ ok: false, error: 'periodKey を指定してください。' });
+    }
+
+    initArchivesDir();
+
+    const archivePath = path.join(ARCHIVES_DIR, `${periodKey}.json`);
+    if (!fs.existsSync(archivePath)) {
+      return res.status(404).json({ ok: false, error: 'アーカイブが見つかりません。' });
+    }
+
+    fs.unlinkSync(archivePath);
+    console.log(`アーカイブ削除: ${periodKey}`);
+    res.json({ ok: true, message: `${periodKey} を削除しました。` });
+  } catch (err) {
+    console.error('アーカイブ削除エラー:', err);
+    res.status(500).json({ ok: false, error: `アーカイブ削除に失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * 【v5.4.0】GET /api/ranking?period=[periodKey]
+ * period パラメータ指定時はアーカイブから、未指定時は public から読み込み。
+ * 既存エンドポイント機能を拡張。
+ */
+router.get('/ranking-archive', (req, res) => {
+  try {
+    const { period } = req.query;
+
+    if (!period) {
+      // period未指定 → 通常の public ランキングを返す
+      const ranking = getRanking();
+      setNoCacheHeaders(res);
+      return res.json({ ok: true, data: ranking });
+    }
+
+    // period指定 → アーカイブから読み込み
+    initArchivesDir();
+    const archivePath = path.join(ARCHIVES_DIR, `${period}.json`);
+
+    if (!fs.existsSync(archivePath)) {
+      return res.status(404).json({ ok: false, error: 'アーカイブが見つかりません。' });
+    }
+
+    const archiveData = JSON.parse(fs.readFileSync(archivePath, 'utf8'));
+    setNoCacheHeaders(res);
+    res.json({ ok: true, data: archiveData.ranking, periodLabel: archiveData.periodLabel });
+  } catch (err) {
+    console.error('アーカイブ読み込みエラー:', err);
+    res.status(500).json({ ok: false, error: `アーカイブ読み込みに失敗しました: ${err.message}` });
   }
 });
 

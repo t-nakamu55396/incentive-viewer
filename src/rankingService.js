@@ -662,7 +662,7 @@ function reload(mode = 'draft') {
     departments,
     // 品質・収益力の判定基準（基準pt.csv 由来）をフロントの常時固定表示用に同梱。
     masters: { quality: masters.quality, scale: masters.scale },
-    config: getDisplayConfig(),
+    config: getDisplayConfig(mode), // v5.5.0: draft/public で分離
     generatedAt: new Date().toISOString(),
     // 一覧表示される全対象者（対象外者を除外後）の人数。
     totalEmployees: ranking.length,
@@ -738,7 +738,7 @@ function reload(mode = 'draft') {
 function getRanking() {
   if (!cachePublic) reload('public');
   // 管理画面から保存された表示設定（タイトル・集計期間）を再集計なしで即反映する。
-  cachePublic.config = getDisplayConfig();
+  cachePublic.config = getDisplayConfig('public'); // v5.5.0: public の設定を使用
   return cachePublic;
 }
 
@@ -746,7 +746,7 @@ function getRanking() {
 function getDraftRanking() {
   if (!cacheDraft) reload('draft');
   // 管理画面から保存された表示設定（タイトル・集計期間）を再集計なしで即反映する。
-  cacheDraft.config = getDisplayConfig();
+  cacheDraft.config = getDisplayConfig('draft'); // v5.5.0: draft の設定を使用
   return cacheDraft;
 }
 
@@ -811,6 +811,13 @@ function publishDraft() {
         fs.copyFileSync(draftMasterPath, publicMasterPath);
       }
     }
+  }
+
+  // 【v5.5.0】表示設定（display-config.json）をコピー
+  const draftConfigFile = path.join(DRAFT_DATA_DIR, 'display-config.json');
+  const publicConfigFile = path.join(PUBLIC_DATA_DIR, 'display-config.json');
+  if (fs.existsSync(draftConfigFile)) {
+    fs.copyFileSync(draftConfigFile, publicConfigFile);
   }
 
   // 2) メモリ: draft → public へのディープコピー（独立性を保証）

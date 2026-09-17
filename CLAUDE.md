@@ -2377,3 +2377,55 @@ data/
     - ✓ ユーザーが対応するべき工番のみが表示される
     - ✓ 社員別対象制御と検索条件の整合性が確保
 
+### v5.5.0
+- **【タイトル・集計期間の draft/public 分離管理】**
+  - **背景と目的:**
+    - タイトルと集計期間を draft/public で分離管理
+    - 下書き編集後、本番公開ボタンを押すまで一般表示に反映されない
+  - **実装内容:**
+    1. **src/config.js**
+       - `readSaved(mode)`, `getDisplayConfig(mode)`, `saveDisplayConfig(input, mode)` に mode パラメータを追加
+       - draft と public 用の display-config.json を分離管理
+    2. **src/rankingService.js**
+       - `getRanking()` で `getDisplayConfig('public')` を呼び出し
+       - `getDraftRanking()` で `getDisplayConfig('draft')` を呼び出し
+       - `publishDraft()` で draft → public に display-config.json をコピー
+    3. **routes/api.js**
+       - `GET /config` → `getDisplayConfig('public')` で一般ユーザーに公開データを返す
+       - `POST /admin/config` → `saveDisplayConfig(..., 'draft')` で管理者編集を下書きに保存
+    4. **public/js/app.js**
+       - `initConfigForm()` で管理者モード時は `/api/admin/config` を呼び出し
+  - **メリット:**
+    - ✓ 表示設定が本番公開ボタンまで下書き状態
+    - ✓ 誤った設定を本番に反映させない
+
+### v5.5.1
+- **【GET /api/admin/config で 403 エラー修復】**
+  - **原因:**
+    - `initConfigForm()` で `/api/admin/config` を通常の `fetch()` で呼び出していた
+    - 認証ヘッダー（x-admin-token）が付与されず 403 Forbidden となっていた
+  - **修復内容** (`public/js/app.js`)
+    - 管理者モード時は `adminFetch()` を使用して認証トークンを自動付与
+    - `const fetchFn = isAdminMode ? adminFetch : fetch;`
+  - **効果:**
+    - ✓ 管理画面の表示設定フォームが正常に読み込まれる
+
+### v5.5.2
+- **【表示設定フォーム初期値の完全修復】**
+  - **問題点（①パース処理 + ②デフォルト値の混在）:**
+    1. `initConfigForm()` で config から期・四半期・集計期間をパース
+    2. しかし `src/config.js` の `baseConfig()` で DEFAULTS.termNo=54 が常に含まれ、API の cfg.termNo も "54" のまま
+    3. 結果、期が "54" で初期化されていた
+  - **修復内容:**
+    1. **public/js/app.js**
+       - config パース処理を厳密化
+       - cfg に直接含まれた値を優先、なければ title/periodLabel から抽出
+       - ハードコード固定値が混入しないよう確保
+    2. **src/config.js**
+       - `getDisplayConfig()` で display-config.json から読み込んだ title から termNo と quarterNo も抽出
+       - title の値が API レスポンスの termNo/quarterNo に正しく反映される
+  - **修復効果:**
+    - ✓ display-config.json の内容が100%忠実に反映
+    - ✓ 期が "56" など正しい値で初期化される
+    - ✓ フォーム入力値と data/draft/display-config.json が完全に同期
+

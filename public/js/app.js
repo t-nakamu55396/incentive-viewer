@@ -170,11 +170,29 @@ async function init() {
   initPublishButton();
   await renderRules(); // API からルール定義を取得して描画
   try {
-    // 管理者モードと一般モードでデータ取得先を分岐
-    const apiUrl = isAdminMode ? '/api/admin/draft-data' : '/api/ranking';
+    // 【v5.4.0】URL パラメータ ?period=... をチェック
+    const urlParams = new URLSearchParams(window.location.search);
+    const periodKey = urlParams.get('period');
+
+    // 管理者モードと一般モード＋アーカイブ表示の分岐
+    let apiUrl;
+    if (isAdminMode) {
+      apiUrl = '/api/admin/draft-data';
+    } else if (periodKey) {
+      apiUrl = `/api/ranking?period=${encodeURIComponent(periodKey)}`;
+    } else {
+      apiUrl = '/api/ranking';
+    }
+
     const res = isAdminMode ? await adminFetch(apiUrl) : await fetch(apiUrl);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+
+    // アーカイブ表示時にバッジを表示
+    if (periodKey && data.periodLabel) {
+      showArchiveViewBadge(data.periodLabel, periodKey);
+    }
+
     await render(data);
   } catch (err) {
     document.getElementById('meta').textContent = 'データの取得に失敗しました: ' + err.message;
@@ -206,9 +224,14 @@ async function render(data) {
   // top3 を固定参照（受賞者情報コメント設定用）
   const top3 = ranking.slice(0, 3);
 
-  // 受賞者情報を取得・表示（v4.1.0）
-  // ここで top3 にコメントを設定する
-  await renderAwardeeInfoDisplay(top3);
+  // 【修復2/2】過去分アーカイブ表示時は最新APIを呼び出さず、スナップショットデータを優先表示
+  if (data.awardeeInfo) {
+    // スナップショット内の受賞者情報（写真・タイトル帯・コメント）を直接使用
+    applyAwardeeInfoToDisplay(data.awardeeInfo, top3);
+  } else {
+    // 通常時は最新の受賞者情報APIから取得
+    await renderAwardeeInfoDisplay(top3);
+  }
 
   // コメント設定完了後に表彰台を描画
   renderPodium(top3);
@@ -216,6 +239,69 @@ async function render(data) {
   renderRankingSummary(ranking, data.excludedEmployeesCount || 0);
   renderDepartments(data.departments || [], currentTotal);
   renderCriteria((data.masters || {}).quality || [], (data.masters || {}).scale || []);
+}
+
+/**
+ * 【修復2/2】受賞者情報をスナップショットから直接画面に反映。
+ * アーカイブ表示時に最新APIの呼び出しを回避する。
+ */
+function applyAwardeeInfoToDisplay(awardeeInfo, top3) {
+  const heroBanner = document.getElementById('hero-banner');
+  const heroDefault = document.getElementById('hero-default');
+  const heroCustom = document.getElementById('hero-custom');
+  const heroPhoto = document.getElementById('hero-photo');
+  const heroTextContainer = document.getElementById('hero-text-container');
+
+  // 写真またはタイトルのいずれかがある場合のみ hero-banner を表示
+  if (awardeeInfo.photo || awardeeInfo.title) {
+    if (awardeeInfo.photo) {
+      if (heroPhoto) {
+        heroPhoto.src = awardeeInfo.photo.base64;
+        heroPhoto.classList.remove('hidden');
+      }
+      // 写真がある場合は負のマージンを適用
+      if (heroTextContainer) heroTextContainer.style.marginTop = '-2.25rem';
+    } else {
+      // 写真がない場合は画像要素を非表示に、マージンをリセット
+      if (heroPhoto) heroPhoto.classList.add('hidden');
+      if (heroTextContainer) heroTextContainer.style.marginTop = '0';
+    }
+    if (awardeeInfo.title && awardeeInfo.title.text) {
+      const titleEl = document.getElementById('hero-text');
+      if (titleEl) {
+        // 改行を <br> に変換
+        const textWithBreaks = awardeeInfo.title.text.replace(/\r\n|\n/g, '<br>');
+        titleEl.innerHTML = textWithBreaks;
+        // タイトルテキストがある場合のみコンテナを表示
+        if (heroTextContainer) heroTextContainer.classList.remove('hidden');
+      }
+    } else {
+      // タイトルテキストがない場合はコンテナを非表示に
+      if (heroTextContainer) heroTextContainer.classList.add('hidden');
+    }
+
+    // デフォルトを非表示、カスタムを表示、hero-banner 全体を表示
+    if (heroDefault) heroDefault.classList.add('hidden');
+    if (heroCustom) heroCustom.classList.remove('hidden');
+    if (heroBanner) heroBanner.classList.remove('hidden');
+  } else {
+    // 未設定時は hero-banner 全体を非表示にする
+    if (heroBanner) heroBanner.classList.add('hidden');
+  }
+
+  // 表彰台にコメントを反映（top3 の受賞者コメント）
+  if (awardeeInfo.comments && awardeeInfo.comments.length > 0 && top3 && top3.length > 0) {
+    top3.forEach(emp => {
+      // 社員番号フィールド（両方対応）
+      const empId = emp.employeeId || emp['社員番号'];
+      if (empId) {
+        const comment = awardeeInfo.comments.find(c => c.employeeId === empId);
+        if (comment) {
+          emp.awardeeComment = comment.comment;
+        }
+      }
+    });
+  }
 }
 
 // ===== サイドメニュー / ビュー切替 =====
@@ -1696,64 +1782,338 @@ function countUp(el, target) {
 
 // ===== 管理画面：表示設定（タイトル・集計期間） =====
 
-/** 表示設定フォームを初期化し、保存ボタンにサーバー保存＆即時反映を紐付ける。 */
+/**
+ * 【v5.4.0】表示設定フォームを初期化。
+ * 期・四半期・From/To から自動的にタイトルと集計期間を生成。
+ */
 function initConfigForm() {
-  const titleEl = document.getElementById('cfg-title');
-  const periodEl = document.getElementById('cfg-period');
+  const termNoEl = document.getElementById('cfg-term-no');
+  const quarterSelectEl = document.getElementById('cfg-quarter-select');
+  const periodFromEl = document.getElementById('cfg-period-from');
+  const periodToEl = document.getElementById('cfg-period-to');
   const saveBtn = document.getElementById('cfg-save');
+  const archiveSaveBtn = document.getElementById('cfg-archive-save');
   const alertBox = document.getElementById('cfg-alert');
-  if (!titleEl || !periodEl || !saveBtn) return;
+  const titlePreviewEl = document.getElementById('cfg-title-preview-text');
+  const periodPreviewEl = document.getElementById('cfg-period-preview-text');
+
+  if (!termNoEl || !quarterSelectEl || !saveBtn) return;
 
   // 現在の保存値をフォームへ読み込む
-  fetch('/api/config')
+  // 【v5.5.0】管理者モード時は draft の設定を取得
+  const configUrl = isAdminMode ? '/api/admin/config' : '/api/config';
+  // 【v5.5.1修復】管理者モード時は adminFetch で認証トークンを付与
+  const fetchFn = isAdminMode ? adminFetch : fetch;
+  fetchFn(configUrl)
     .then((res) => (res.ok ? res.json() : null))
     .then((cfg) => {
-      if (!cfg) return;
-      titleEl.value = cfg.title || '';
-      periodEl.value = cfg.periodLabel || '';
+      if (!cfg) {
+        console.warn('表示設定が取得できません。デフォルト値を使用します。');
+        return;
+      }
+
+      console.log('取得した config:', cfg);
+
+      // 【v5.5.2修復】display-config.json の内容を100%忠実に反映
+      // 各パース結果を初期化してハードコード値の混入を防止
+
+      // ===== 期（termNo）を抽出 =====
+      const titleText = String(cfg.title || '').trim();
+      let termNo = cfg.termNo;
+      if (!termNo && titleText) {
+        const match = titleText.match(/(\d+)期/);
+        if (match) termNo = match[1];
+      }
+      if (termNo) {
+        termNoEl.value = String(termNo);
+        console.log('期をセット:', termNo);
+      } else {
+        console.warn('期が取得できません');
+      }
+
+      // ===== 四半期（quarter）を抽出 =====
+      let quarter = cfg.quarter;
+      if (!quarter && titleText) {
+        const match = titleText.match(/(第[1-4]四半期|上期|下期|通期)/);
+        if (match) quarter = match[1];
+      }
+      if (quarter && quarterSelectEl) {
+        quarterSelectEl.value = String(quarter);
+        console.log('四半期をセット:', quarter);
+      } else {
+        console.warn('四半期が取得できません');
+      }
+
+      // ===== 集計期間（From/To）を抽出 =====
+      const periodText = String(cfg.periodLabel || '').trim();
+      let periodFrom = cfg.periodFrom;
+      let periodTo = cfg.periodTo;
+
+      if ((!periodFrom || !periodTo) && periodText) {
+        // periodLabel からパース（"2026/04～2026/06"）
+        const match = periodText.match(/(\d{4})[/\-](\d{2})\s*[~〜～\-–ー]\s*(\d{4})[/\-](\d{2})/);
+        if (match) {
+          periodFrom = `${match[1]}-${match[2]}`;
+          periodTo = `${match[3]}-${match[4]}`;
+        }
+      }
+
+      // 値が存在する場合のみセット（ハードコード固定値の混入防止）
+      if (periodFrom) {
+        periodFromEl.value = String(periodFrom);
+        console.log('集計期間 From をセット:', periodFrom);
+      } else {
+        console.warn('集計期間 From が取得できません');
+      }
+      if (periodTo) {
+        periodToEl.value = String(periodTo);
+        console.log('集計期間 To をセット:', periodTo);
+      } else {
+        console.warn('集計期間 To が取得できません');
+      }
+
+      updatePreviews();
     })
-    .catch(() => { /* 取得失敗時はプレースホルダーのまま */ });
+    .catch((err) => {
+      console.error('表示設定の取得に失敗:', err.message);
+    });
 
-  // 集計期間の許容形式（サーバー側 config.js と同一ルール）: YYYY/MM 単体 or YYYY/MM～YYYY/MM
-  const ym = '\\d{4}/(0[1-9]|1[0-2])';
-  const periodRe = new RegExp(`^${ym}(\\s*[~〜～\\-–ー]\\s*${ym})?$`);
+  // プレビュー更新関数
+  function updatePreviews() {
+    const term = termNoEl.value?.trim() || '-';
+    const quarter = quarterSelectEl.value?.trim() || '（未選択）';
+    titlePreviewEl.textContent = term === '-' || quarter === '（未選択）' ? '（未入力）' : `${term}期${quarter} 開発インセンティブ ランキング`;
 
+    const from = periodFromEl.value;
+    const to = periodToEl.value;
+    if (from && to) {
+      periodPreviewEl.textContent = `${from.replace('-', '/')}～${to.replace('-', '/')}`;
+    } else {
+      periodPreviewEl.textContent = '（未入力）';
+    }
+  }
+
+  // 入力変更時にプレビュー更新
+  [termNoEl, quarterSelectEl, periodFromEl, periodToEl].forEach(el => {
+    el.addEventListener('change', updatePreviews);
+    el.addEventListener('input', updatePreviews);
+  });
+
+  // バリデーション関数
+  function validateInputs() {
+    const term = termNoEl.value?.trim();
+    const quarter = quarterSelectEl.value?.trim();
+    const from = periodFromEl.value?.trim();
+    const to = periodToEl.value?.trim();
+
+    if (!term || !quarter || !from || !to) {
+      showAlert(alertBox, 'error', '<b>期、四半期、集計期間（From/To）をすべて選択・入力してください。</b>');
+      return false;
+    }
+    if (!/^\d{1,2}$/.test(term)) {
+      showAlert(alertBox, 'error', '<b>期は1～99の数値で入力してください。</b>');
+      return false;
+    }
+    if (from >= to) {
+      showAlert(alertBox, 'error', '<b>集計期間は From < To である必要があります。</b>', ['From の年月が To 以上になっています。']);
+      return false;
+    }
+    return true;
+  }
+
+  // 「設定を保存」ボタン
   saveBtn.addEventListener('click', async () => {
-    const title = titleEl.value.trim();
-    const periodLabel = periodEl.value.trim();
-    if (!title || !periodLabel) {
-      showAlert(alertBox, 'error', '<b>メインタイトルと集計期間を入力してください。</b>');
-      return;
-    }
-    if (!periodRe.test(periodLabel)) {
-      showAlert(alertBox, 'error', '<b>集計期間の形式が正しくありません。</b>', [
-        '「YYYY/MM」または「YYYY/MM～YYYY/MM」の形式で入力してください（例: 2026/01～2026/03）。',
-      ]);
-      return;
-    }
+    if (!validateInputs()) return;
+
+    const term = termNoEl.value.trim();
+    const quarter = quarterSelectEl.value.trim();
+    const from = periodFromEl.value.trim();
+    const to = periodToEl.value.trim();
+
+    const title = `${term}期${quarter} 開発インセンティブ ランキング`;
+    const periodLabel = `${from.replace('-', '/')}～${to.replace('-', '/')}`;
+    const periodKey = `${term}_${quarter.replace(/[^\w]/g, '')}`;
+
     saveBtn.disabled = true;
     try {
       const res = await adminFetch('/api/admin/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, periodLabel }),
+        body: JSON.stringify({ title, periodLabel, periodKey }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
         showAlert(alertBox, 'error', '<b>設定の保存に失敗しました。</b>', data.errors || []);
         return;
       }
-      // 画面最上部のタイトル・集計期間へ即時反映
       applyDisplayConfig(data.config);
-      titleEl.value = data.config.title;
-      periodEl.value = data.config.periodLabel;
-      showAlert(alertBox, 'success', '<b>表示設定を保存しました。</b>ランキング・部署集計の表示に反映しました。');
+      showAlert(alertBox, 'success', `<b>表示設定を保存しました。</b>「${periodLabel}」に更新されました。`);
     } catch (err) {
       showAlert(alertBox, 'error', '<b>設定の保存に失敗しました。</b>', [escapeHtml(err.message)]);
     } finally {
       saveBtn.disabled = false;
     }
   });
+
+  // 「この期を確定し、アーカイブへ保存」ボタン
+  archiveSaveBtn.addEventListener('click', async () => {
+    if (!validateInputs()) return;
+
+    const term = termNoEl.value.trim();
+    const quarter = quarterSelectEl.value.trim();
+    const periodLabel = `${term}期${quarter}`;
+    const periodKey = `${term}_${quarter.replace(/[^\w]/g, '')}`;
+
+    // 同名アーカイブの確認
+    try {
+      const res = await fetch('/api/archives');
+      const data = await res.json();
+      const existing = data.data?.find(a => a.periodKey === periodKey);
+      if (existing) {
+        const confirmed = confirm(`⚠️ すでに [${periodLabel}] のアーカイブデータが存在します。最新の画面データで上書きしますか？`);
+        if (!confirmed) return;
+      }
+    } catch (e) {
+      console.warn('アーカイブ確認エラー:', e.message);
+    }
+
+    // 表示設定を先に保存
+    const title = `${term}期${quarter} 開発インセンティブ ランキング`;
+    const from = periodFromEl.value.trim();
+    const to = periodToEl.value.trim();
+    const periodLabelFull = `${from.replace('-', '/')}～${to.replace('-', '/')}`;
+
+    archiveSaveBtn.disabled = true;
+    try {
+      // ① 表示設定保存
+      const configRes = await adminFetch('/api/admin/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, periodLabel: periodLabelFull, periodKey }),
+      });
+      if (!configRes.ok) {
+        throw new Error('表示設定の保存に失敗しました');
+      }
+
+      // ② アーカイブ保存
+      const archiveRes = await adminFetch('/api/admin/archive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ termNo: parseInt(term), quarter, periodLabel, periodKey }),
+      });
+      const archiveData = await archiveRes.json();
+      if (!archiveRes.ok || !archiveData.ok) {
+        showAlert(alertBox, 'error', '<b>アーカイブ保存に失敗しました。</b>', [archiveData.error || archiveData.message]);
+        return;
+      }
+      showAlert(alertBox, 'success', `<b>${periodLabel}</b> をアーカイブ保存しました。`);
+      loadArchivesList();
+    } catch (err) {
+      showAlert(alertBox, 'error', '<b>アーカイブ保存に失敗しました。</b>', [escapeHtml(err.message)]);
+    } finally {
+      archiveSaveBtn.disabled = false;
+    }
+  });
+
+  // アーカイブ一覧を読み込んで表示
+  function loadArchivesList() {
+    const archivesContainer = document.getElementById('cfg-archives-container');
+    const archivesList = document.getElementById('cfg-archives-list');
+    if (!archivesContainer || !archivesList) return;
+
+    fetch('/api/archives')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !data.data || data.data.length === 0) {
+          archivesContainer.classList.add('hidden');
+          return;
+        }
+        archivesContainer.classList.remove('hidden');
+        archivesList.innerHTML = '';
+        data.data.forEach(archive => {
+          const archiveEl = document.createElement('div');
+          archiveEl.className = 'flex items-center justify-between rounded-lg bg-slate-50 px-4 py-2 text-sm text-slate-700';
+          const label = document.createElement('span');
+          label.textContent = `📜 ${archive.periodLabel} (${new Date(archive.savedAt).toLocaleDateString('ja-JP')})`;
+          const deleteBtn = document.createElement('button');
+          deleteBtn.className = 'ml-2 text-red-500 hover:text-red-700 underline text-xs';
+          deleteBtn.textContent = '削除';
+          deleteBtn.addEventListener('click', async (e) => {
+            e.stopPropagation(); // details 開閉を防止
+            if (!confirm(`${archive.periodLabel} を削除しますか？`)) return;
+            deleteBtn.disabled = true;
+            try {
+              const res = await adminFetch(`/api/admin/archive/${archive.periodKey}`, {
+                method: 'DELETE',
+              });
+              if (!res.ok) {
+                alert('削除に失敗しました。');
+                return;
+              }
+              archiveEl.remove();
+              if (archivesList.children.length === 0) {
+                archivesContainer.classList.add('hidden');
+              }
+            } finally {
+              deleteBtn.disabled = false;
+            }
+          });
+          archiveEl.appendChild(label);
+          archiveEl.appendChild(deleteBtn);
+          archivesList.appendChild(archiveEl);
+        });
+      })
+      .catch(() => { /* 読み込み失敗時は表示しない */ });
+  }
+
+  loadArchivesList();
+  updatePreviews();
+}
+
+/**
+ * 【v5.4.0】ヘッダー右端に「過去のランキング」プルダウンを配置。
+ */
+function loadArchiveMenuDropdown() {
+  fetch('/api/archives')
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || !data.data || data.data.length === 0) return;
+
+      // ページヘッダー内のコンテナを探すか、作成する
+      const container = document.getElementById('archive-menu-container');
+      if (!container) return;
+
+      const select = document.createElement('select');
+      select.id = 'archive-period-select';
+      select.className = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30';
+
+      // 「現在のランキング」オプション
+      const currentOption = document.createElement('option');
+      currentOption.value = '';
+      currentOption.textContent = '📊 現在のランキング';
+      select.appendChild(currentOption);
+
+      // アーカイブオプション
+      data.data.forEach(archive => {
+        const option = document.createElement('option');
+        option.value = archive.periodKey;
+        option.textContent = `📜 ${archive.periodLabel}`;
+        select.appendChild(option);
+      });
+
+      // 変更時の処理
+      select.addEventListener('change', (e) => {
+        if (e.target.value) {
+          window.location.href = `?period=${encodeURIComponent(e.target.value)}`;
+        } else {
+          window.location.href = window.location.pathname;
+        }
+      });
+
+      container.innerHTML = '';
+      container.appendChild(select);
+    })
+    .catch(() => { /* エラー時は何もしない */ });
 }
 
 // ===== 管理画面（CSVアップロード） =====
@@ -5126,20 +5486,35 @@ async function renderAwardeeInfoDisplay(top3) {
     const heroBanner = document.getElementById('hero-banner');
     const heroDefault = document.getElementById('hero-default');
     const heroCustom = document.getElementById('hero-custom');
+    const heroPhoto = document.getElementById('hero-photo');
+    const heroTextContainer = document.getElementById('hero-text-container');
 
     // 写真またはタイトルのいずれかがある場合のみ hero-banner を表示
     if (awardeeInfo.photo || awardeeInfo.title) {
       if (awardeeInfo.photo) {
-        const img = document.getElementById('hero-photo');
-        img.src = awardeeInfo.photo.base64;
+        if (heroPhoto) {
+          heroPhoto.src = awardeeInfo.photo.base64;
+          heroPhoto.classList.remove('hidden');
+        }
+        // 写真がある場合は負のマージンを適用
+        if (heroTextContainer) heroTextContainer.style.marginTop = '-2.25rem';
+      } else {
+        // 写真がない場合は画像要素を非表示に、マージンをリセット
+        if (heroPhoto) heroPhoto.classList.add('hidden');
+        if (heroTextContainer) heroTextContainer.style.marginTop = '0';
       }
-      if (awardeeInfo.title) {
+      if (awardeeInfo.title && awardeeInfo.title.text) {
         const titleEl = document.getElementById('hero-text');
         if (titleEl) {
           // 改行を <br> に変換
           const textWithBreaks = awardeeInfo.title.text.replace(/\r\n|\n/g, '<br>');
           titleEl.innerHTML = textWithBreaks;
+          // タイトルテキストがある場合のみコンテナを表示
+          if (heroTextContainer) heroTextContainer.classList.remove('hidden');
         }
+      } else {
+        // タイトルテキストがない場合はコンテナを非表示に
+        if (heroTextContainer) heroTextContainer.classList.add('hidden');
       }
 
       // デフォルトを非表示、カスタムを表示、hero-banner 全体を表示

@@ -15,7 +15,9 @@ const path = require('path');
 
 // CSV等と同じ data/ に保存（Dockerのボリュームマウントで永続化される）。
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
-const CONFIG_FILE = path.join(DATA_DIR, 'display-config.json');
+const PUBLIC_DATA_DIR = path.join(DATA_DIR, 'public');
+const DRAFT_DATA_DIR = path.join(DATA_DIR, 'draft');
+const CONFIG_FILE = path.join(DATA_DIR, 'display-config.json'); // レガシー（後方互換性）
 
 // 入力文字列の最大長（極端に長い値の保存を防ぐ）。
 const MAX_LEN = 200;
@@ -65,57 +67,99 @@ function baseConfig() {
   };
 }
 
-/** 保存ファイルを読む（無効・不存在なら null）。 */
-function readSaved() {
+/** 保存ファイルを読む（無効・不存在なら null）。mode: 'draft'/'public' */
+function readSaved(mode = 'public') {
   try {
-    if (!fs.existsSync(CONFIG_FILE)) return null;
-    const obj = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+    // v5.5.0: draft/public で分離管理
+    const dir = mode === 'draft' ? DRAFT_DATA_DIR : PUBLIC_DATA_DIR;
+    const configFile = path.join(dir, 'display-config.json');
+
+    if (!fs.existsSync(configFile)) return null;
+    const obj = JSON.parse(fs.readFileSync(configFile, 'utf8'));
     return obj && typeof obj === 'object' ? obj : null;
   } catch (e) {
-    console.warn('display-config.json の読み込みに失敗（既定値で継続）:', e.message);
+    console.warn(`display-config.json の読み込みに失敗（${mode}, 既定値で継続）:`, e.message);
     return null;
   }
 }
 
-/** 表示設定を返す（保存ファイルがあれば title / periodLabel を上書き）。 */
-function getDisplayConfig() {
+/** 期・四半期形式（例: "55_Q1"）から periodLabel（例: "55期第1四半期"）に変換。 */
+function formatFromTermQuarter(periodKey) {
+  const match = periodKey.match(/^(\d+)_Q(\d|UP|DOWN|FULL)$/);
+  if (!match) return null;
+  const term = match[1];
+  const quarter = match[2];
+  const quarterMap = {
+    '1': '第1四半期',
+    '2': '第2四半期',
+    '3': '第3四半期',
+    '4': '第4四半期',
+    'UP': '上期',
+    'DOWN': '下期',
+    'FULL': '通期',
+  };
+  return quarterMap[quarter] ? `${term}期${quarterMap[quarter]}` : null;
+}
+
+/** 年月形式（例: "202604_202606"）から periodLabel（例: "2026/04～2026/06"）に変換。 */
+function formatFromYearMonth(periodKey) {
+  const match = periodKey.match(/^(\d{6})_(\d{6})$/);
+  if (!match) return null;
+  const from = match[1];
+  const to = match[2];
+  return `${from.slice(0, 4)}/${from.slice(4)}～${to.slice(0, 4)}/${to.slice(4)}`;
+}
+
+/** 表示設定を返す（保存ファイルがあれば title / periodLabel を上書き）。mode: 'draft'/'public' */
+function getDisplayConfig(mode = 'public') {
   const cfg = baseConfig();
-  const saved = readSaved();
+  const saved = readSaved(mode);
   if (saved) {
-    if (typeof saved.title === 'string' && saved.title.trim()) cfg.title = saved.title.trim();
+    if (typeof saved.title === 'string' && saved.title.trim()) {
+      cfg.title = saved.title.trim();
+      // 【v5.5.2修復】title から termNo と quarterNo も抽出して上書き
+      const termMatch = cfg.title.match(/(\d+)期/);
+      const quarterMatch = cfg.title.match(/第([1-4])四半期/);
+      if (termMatch) cfg.termNo = parseInt(termMatch[1], 10);
+      if (quarterMatch) cfg.quarterNo = parseInt(quarterMatch[1], 10);
+    }
     if (typeof saved.periodLabel === 'string' && saved.periodLabel.trim()) {
       cfg.periodLabel = saved.periodLabel.trim();
+    }
+    if (typeof saved.periodKey === 'string' && saved.periodKey.trim()) {
+      cfg.periodKey = saved.periodKey.trim();
     }
   }
   return cfg;
 }
 
 /**
- * 表示設定（タイトル・集計期間）を検証して data/display-config.json に保存する。
- * @param {{title?:string, periodLabel?:string}} input
+ * 表示設定（タイトル・集計期間）を検証して data/{mode}/display-config.json に保存する。
+ * @param {{title?:string, periodLabel?:string, periodKey?:string}} input
+ * @param {string} mode 'draft' または 'public'（デフォルト: 'public'）
  * @returns {{ok:boolean, errors?:string[], config?:object}}
  */
-function saveDisplayConfig(input) {
+function saveDisplayConfig(input, mode = 'public') {
   const title = String(input && input.title != null ? input.title : '').trim();
   const periodLabel = String(input && input.periodLabel != null ? input.periodLabel : '').trim();
+  const periodKey = String(input && input.periodKey != null ? input.periodKey : '').trim();
   const errors = [];
   if (!title) errors.push('メインタイトルを入力してください。');
   if (!periodLabel) errors.push('集計期間を入力してください。');
   if (title.length > MAX_LEN) errors.push(`メインタイトルは${MAX_LEN}文字以内で入力してください。`);
   if (periodLabel.length > MAX_LEN) errors.push(`集計期間は${MAX_LEN}文字以内で入力してください。`);
-  // 形式チェック（YYYY/MM 単体 または YYYY/MM～YYYY/MM）。空欄時は上の必須チェックに委ねる。
-  if (periodLabel && !isValidPeriod(periodLabel)) {
-    errors.push('集計期間は「YYYY/MM」または「YYYY/MM～YYYY/MM」の形式で入力してください（例: 2026/01～2026/03）。');
-  }
   if (errors.length) return { ok: false, errors };
 
   try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify({ title, periodLabel }, null, 2), 'utf8');
+    // v5.5.0: draft/public で分離管理
+    const dir = mode === 'draft' ? DRAFT_DATA_DIR : PUBLIC_DATA_DIR;
+    fs.mkdirSync(dir, { recursive: true });
+    const configFile = path.join(dir, 'display-config.json');
+    fs.writeFileSync(configFile, JSON.stringify({ title, periodLabel, periodKey }, null, 2), 'utf8');
   } catch (e) {
     return { ok: false, errors: [`設定の保存に失敗しました: ${e.message}`] };
   }
-  return { ok: true, config: getDisplayConfig() };
+  return { ok: true, config: getDisplayConfig(mode) };
 }
 
-module.exports = { getDisplayConfig, saveDisplayConfig, isValidPeriod, CONFIG_FILE };
+module.exports = { getDisplayConfig, saveDisplayConfig, isValidPeriod, CONFIG_FILE, formatFromTermQuarter, formatFromYearMonth, PUBLIC_DATA_DIR, DRAFT_DATA_DIR };
