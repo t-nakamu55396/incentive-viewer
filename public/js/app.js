@@ -5876,7 +5876,7 @@ function handleTableHeaderSort(event) {
 
   // テーブルごとに再描画処理を呼び出し
   if (sortTable === 'employee') {
-    searchEmployeeOverrides(); // 検索条件を保持しながら再描画
+    performSearch(); // 検索条件を保持しながら再描画
   } else if (sortTable === 'work') {
     searchWorkNo();
   } else if (sortTable === 'inspection') {
