@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "section_name": "賞判定",
-  "updatedAt": "2026-09-02T00:00:00.000Z",
+  "updatedAt": "2026-09-02T06:59:47.051Z",
   "items": [
     {
       "id": "award_tier_0",
@@ -9,8 +9,8 @@
       "awardName": "トップ賞",
       "awardKey": "top",
       "description": "トップ賞（順位上限: 1）",
-      "createdAt": "2026-09-02T00:00:00.000Z",
-      "updatedAt": "2026-09-02T00:00:00.000Z"
+      "createdAt": "2026-09-02T06:59:47.051Z",
+      "updatedAt": "2026-09-02T06:59:47.051Z"
     },
     {
       "id": "award_tier_1",
@@ -18,8 +18,8 @@
       "awardName": "金賞",
       "awardKey": "gold",
       "description": "金賞（順位上限: 16）",
-      "createdAt": "2026-09-02T00:00:00.000Z",
-      "updatedAt": "2026-09-02T00:00:00.000Z"
+      "createdAt": "2026-09-02T06:59:47.051Z",
+      "updatedAt": "2026-09-02T06:59:47.051Z"
     },
     {
       "id": "award_tier_2",
@@ -27,8 +27,8 @@
       "awardName": "銀賞",
       "awardKey": "silver",
       "description": "銀賞（順位上限: 38）",
-      "createdAt": "2026-09-02T00:00:00.000Z",
-      "updatedAt": "2026-09-02T00:00:00.000Z"
+      "createdAt": "2026-09-02T06:59:47.051Z",
+      "updatedAt": "2026-09-02T06:59:47.051Z"
     },
     {
       "id": "award_tier_3",
@@ -36,8 +36,8 @@
       "awardName": "銅賞",
       "awardKey": "bronze",
       "description": "銅賞（順位上限: 76）",
-      "createdAt": "2026-09-02T00:00:00.000Z",
-      "updatedAt": "2026-09-02T00:00:00.000Z"
+      "createdAt": "2026-09-02T06:59:47.051Z",
+      "updatedAt": "2026-09-02T06:59:47.051Z"
     },
     {
       "id": "award_tier_4",
@@ -45,8 +45,8 @@
       "awardName": "期待賞",
       "awardKey": "expect",
       "description": "期待賞（順位上限: 115）",
-      "createdAt": "2026-09-02T00:00:00.000Z",
-      "updatedAt": "2026-09-02T00:00:00.000Z"
+      "createdAt": "2026-09-02T06:59:47.051Z",
+      "updatedAt": "2026-09-02T06:59:47.051Z"
     },
     {
       "id": "award_tier_5",
@@ -54,8 +54,8 @@
       "awardName": "支給無し",
       "awardKey": "none",
       "description": "支給無し（順位上限: 以上）",
-      "createdAt": "2026-09-02T00:00:00.000Z",
-      "updatedAt": "2026-09-02T00:00:00.000Z"
+      "createdAt": "2026-09-02T06:59:47.051Z",
+      "updatedAt": "2026-09-02T06:59:47.051Z"
     }
   ]
 }

@@ -1575,6 +1575,9 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
       const empId = String(row.社員番号 || '').trim();
       const masterEmp = employeeMaster[empId] || {};
 
+      // 【v5.0.14修復】社員マスタに存在しない社員は除外（整合性確保）
+      if (!masterEmp.emp_no) return null;
+
       // getDraftRanking() から該当社員を取得（集計・手修正済みデータ）
       const emp = allEmps.find(e => String(e.社員番号 || '').trim() === empId);
 
@@ -1594,6 +1597,10 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
       const progress = detail?.対工期 ?? parsePercent(row.対工期) ?? null;
       const qualityPt = detail?.品質pt ?? null;
 
+      // 【v5.0.14修復】対象・理由もAPI返却に追加（モーダル表示用）
+      const targetFlg = detail?.対象FLG ?? row?.対象FLG ?? null;
+      const outOfScopeReason = detail?.対象外理由 ?? row?.対象外理由 ?? '';
+
       return {
         ...row,
         社員名: masterEmp.emp_name || row.社員名,  // employee_master.json を優先
@@ -1602,8 +1609,10 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
         時間: hours,  // 【統一処理】ALL から時間を取得
         対工期: progress,  // 【v5.0.13修復最終版】getDraftRanking() から優先取得
         品質pt: qualityPt,  // 【新規追加】品質pt も返却
+        対象FLG: targetFlg,  // 【v5.0.14修復】対象チェック用（モーダル表示用）
+        対象外理由: outOfScopeReason,  // 【v5.0.14修復】理由入力欄用（モーダル表示用）
       };
-    });
+    }).filter(Boolean);  // 【v5.0.14修復】社員マスタに存在しない社員を除外
 
     setNoCacheHeaders(res);
     res.json({ ok: true, data: { workInfo: enrichedWorkInfo, records: workRecords } });
@@ -1722,12 +1731,18 @@ router.get('/admin/works-list', async (req, res) => {
       }
     });
 
-    // 社員数カウント（CSV と ALL 両方から取得、ALL 由来は ALL から優先）
+    // 【v5.0.14修復最終版】社員数カウント（allEmployees に存在する社員のみ）
+    const draftData = getDraftRanking();
+    const validEmpIds = new Set(
+      (draftData.allEmployees || []).map(e => String(e.社員番号 || '').trim())
+    );
+
     const csvEmpCountMap = new Map();
     extractData.forEach(row => {
       const no = String(row.工番 || '').trim();
       const empId = String(row.社員番号 || '').trim();
-      if (no && empId) {
+      // 【v5.0.14修復】allEmployees に存在する社員のみカウント（システム内整合性確保）
+      if (no && empId && validEmpIds.has(empId)) {
         if (!csvEmpCountMap.has(no)) {
           csvEmpCountMap.set(no, new Set());
         }
@@ -1739,7 +1754,8 @@ router.get('/admin/works-list', async (req, res) => {
     extractAllData.forEach(row => {
       const no = String(row.工番 || '').trim();
       const empId = String(row.社員番号 || '').trim();
-      if (no && empId) {
+      // 【v5.0.14修復】allEmployees に存在する社員のみカウント（システム内整合性確保）
+      if (no && empId && validEmpIds.has(empId)) {
         if (!allEmpCountMap.has(no)) {
           allEmpCountMap.set(no, new Set());
         }
@@ -1791,6 +1807,9 @@ router.get('/admin/works-list', async (req, res) => {
       ...w,
       社員数: (csvEmpCountMap.get(w.工番)?.size || allEmpCountMap.get(w.工番)?.size || 0),
     }));
+
+    // 【v5.0.14修復最終版】社員数が 0 の工番を除外（システム内整合性確保）
+    results = results.filter(w => w.社員数 > 0);
 
     setNoCacheHeaders(res);
     res.json({ ok: true, data: results });
