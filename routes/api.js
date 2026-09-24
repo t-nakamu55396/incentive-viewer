@@ -53,14 +53,12 @@ function buildColumnIndex(records) {
 // validate は「読込済みデータ配列」を検査する共通関数に委譲する。
 // 一時ファイル経由で読むことで、既存ローダーの文字コード判定をそのまま再利用する。
 const UPLOAD_TARGETS = {
-  extract: {
-    label: '抽出データ.csv',
-    path: path.join(DRAFT_DATA_DIR, '抽出データ.csv'),
-    validate(tmpPath) {
-      const { records } = loadCsvObjects(tmpPath);
-      return validateIncentiveData(records, { kind: 'extract', label: '抽出データ.csv' });
-    },
-  },
+  // 【v6.0.0廃止】extract: 抽出データ.csv は廃止、extractAll から動的抽出に統一
+  // extract: {
+  //   label: '抽出データ.csv',
+  //   path: path.join(DRAFT_DATA_DIR, '抽出データ.csv'),
+  //   validate(tmpPath) { ... },
+  // },
   'extract-all': {
     label: '抽出データ(ALL).csv',
     path: path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv'),
@@ -1569,6 +1567,15 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
     const draftData = getDraftRanking();
     const allEmps = draftData.allEmployees || [];
 
+    // 【v6.0.0追加】unified_store から工番別オーバーライド情報（理由含む）を取得
+    let projectOverrides = {};
+    try {
+      const unifiedStore = await loadUnifiedStore('draft');
+      projectOverrides = unifiedStore.overrides?.projects || {};
+    } catch (err) {
+      console.warn('【v6.0.0】unified_store読み込みに失敗（理由が表示されない可能性）:', err.message);
+    }
+
     // 【v5.0.7修復】社員マスタから統一的に社員情報を取得
     // 社員名、部署CD、時間を employee_master.json・ALL CSV から統一取得
     workRecords = workRecords.map(row => {
@@ -1598,8 +1605,11 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
       const qualityPt = detail?.品質pt ?? null;
 
       // 【v5.0.14修復】対象・理由もAPI返却に追加（モーダル表示用）
+      // 【v6.0.0修復】unified_store の projectStatus.reason を優先的に取得
+      const normEmpId = empId.padStart(8, '0');
+      const projectStatus = projectOverrides[workNo]?.[normEmpId] || projectOverrides[workNo]?.[empId];
       const targetFlg = detail?.対象FLG ?? row?.対象FLG ?? null;
-      const outOfScopeReason = detail?.対象外理由 ?? row?.対象外理由 ?? '';
+      const outOfScopeReason = projectStatus?.reason ?? detail?.対象外理由 ?? row?.対象外理由 ?? '';
 
       return {
         ...row,
@@ -1626,26 +1636,33 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
  * GET /api/admin/works-list
  * 工番情報の一覧を取得（draft版）
  * Query: workNo（前方一致）, workName（あいまい）, deptCd（部署CD），noPeriod（対工期未入力）, includeAll（ALL由来）
+ *
+ * 【v6.0.0】表示条件の明確化：
+ * - **初期表示**：loadFilteredRecordsFromAll() の結果（工番収支区分=00/25 かつ 10扱い=07のもの）
+ * - **includeAll=true**：上記 + ALL.csv 由来で上記条件に合致しない工番（開発作業外）
  */
 router.get('/admin/works-list', async (req, res) => {
   try {
     const paths = getCsvPaths('draft');
-    const extractPath = paths.data;
     const extractAllPath = paths.extractAll;
 
     const { workNo = '', workName = '', deptCd = '', noPeriod = 'false', includeAll = 'false' } = req.query;
     const checkNoPeriod = noPeriod === 'true';
     const checkIncludeAll = includeAll === 'true';
 
-    const extractResult = fs.existsSync(extractPath)
-      ? await loadCsvObjects(extractPath)
-      : { headers: [], records: [] };
+    // 【v6.0.0】loadFilteredRecordsFromAll() でフィルタリング済みレコードを取得
+    const { loadFilteredRecordsFromAll } = require('../src/data/extractAll');
+    const { records: filteredRecords } = fs.existsSync(extractAllPath)
+      ? loadFilteredRecordsFromAll(extractAllPath)
+      : { records: [] };
+
+    // ALL.csv の全レコード（開発作業外の工番を含む）
     const extractAllResult = fs.existsSync(extractAllPath)
       ? await loadCsvObjects(extractAllPath)
       : { headers: [], records: [] };
 
-    const extractData = extractResult.records || [];
-    const extractAllData = extractAllResult.records || [];
+    const extractData = filteredRecords;  // フィルタリング済み（工番収支区分=00/25 かつ 10扱い=07）
+    const extractAllData = extractAllResult.records || [];  // 全レコード（開発作業外含む）
 
     const csvWorkNos = new Set(extractData.map(row => String(row.工番 || '').trim()).filter(Boolean));
 

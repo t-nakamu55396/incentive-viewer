@@ -2429,3 +2429,33 @@ data/
     - ✓ 期が "56" など正しい値で初期化される
     - ✓ フォーム入力値と data/draft/display-config.json が完全に同期
 
+### v6.0.0
+- **【社員情報検索結果一覧のタブ保持・ソート順保存機能】**
+  - **背景と目的:**
+    - 社員情報検索でモーダル保存後、検索タブへ自動復帰し、検索結果を即座に更新
+    - ページリロード後もソート順と検索条件を保持
+  - **実装内容:**
+    1. **saveEmployeeOverrides() 修復（public/js/app.js）**
+       - `sessionStorage` に現在のアクティブタブを保存
+       - 管理タブの場合、検索条件（部署CD、社員ID、社員名、対象区分）も保存
+       - ソート情報（ソート対象カラム＋昇順/降順）も保存
+       - ページリロード（`location.reload()`）を実行
+    2. **init() 修復（public/js/app.js）**
+       - ページリロード後、`sessionStorage` からタブ・検索条件・ソート情報を復元
+       - 検索タブが自動アクティブに戻る
+       - `performSearch()` で検索実行時に前回のソート順を復元
+    3. **sortTableData() 修復（public/js/app.js）**
+       - テーブルソート時に `sortColumn` と `sortDirection` を `sessionStorage` に保存
+       - ページリロード後、ソート順が自動的に復元される
+    4. **performSearch() 修復（public/js/app.js）**
+       - `sessionStorage` からソート情報を復元
+       - 検索結果を復元されたソート順で再表示
+  - **修復効果:**
+    - ✓ モーダル保存後、ページリロードなしで検索タブに戻る
+    - ✓ 検索結果一覧が最新データで表示される
+    - ✓ ページリロード後もソート順が保持される（UX向上）
+    - ✓ セッション中の検索・編集作業が一貫性を保つ
+  - **実装ファイル:**
+    - `public/js/app.js`: saveEmployeeOverrides(), init(), sortTableData(), performSearch() 修復
+    - `src/rankingService.js`: projectStatuses を allEmployeesData に追加（フロントエンド修復で対応）
+

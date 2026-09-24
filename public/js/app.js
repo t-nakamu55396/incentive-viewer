@@ -202,6 +202,34 @@ async function init() {
   window.addEventListener('resize', () => {
     requestAnimationFrame(alignSummaryToTableColumns);
   });
+
+  // 【v6.0.0】sessionStorage からタブ情報を復元（保存後のタブ切り替え）
+  const savedTab = sessionStorage.getItem('activeTab');
+  if (savedTab) {
+    switchView(savedTab);
+    sessionStorage.removeItem('activeTab'); // 一度だけ使用
+
+    // 管理タブであれば、保存された検索条件で検索結果を再表示
+    if (savedTab === 'admin') {
+      const savedSearchConditions = sessionStorage.getItem('searchConditions');
+      if (savedSearchConditions) {
+        try {
+          const conditions = JSON.parse(savedSearchConditions);
+          // 検索フォームに条件を入力
+          if (conditions.deptCd) document.getElementById('search-dept-cd').value = conditions.deptCd;
+          if (conditions.empId) document.getElementById('search-emp-id').value = conditions.empId;
+          if (conditions.empName) document.getElementById('search-emp-name').value = conditions.empName;
+          if (conditions.targetType) document.getElementById('search-target-type').value = conditions.targetType;
+
+          // 検索実行
+          performSearch();
+          sessionStorage.removeItem('searchConditions'); // 一度だけ使用
+        } catch (err) {
+          console.warn('検索条件の復元に失敗:', err);
+        }
+      }
+    }
+  }
 }
 
 /** 保存済みの表示設定（タイトル・集計期間）を画面最上部に反映する。 */
@@ -2351,6 +2379,7 @@ async function performSearch() {
     data = await res.json(); // let data ではなく data = で割り当て
     // 検索用：全社員データを使用（対象・対象外問わず）
     allEmployeesData = data.allEmployees || data.ranking || [];
+
   } catch (err) {
     console.error('下書きデータの取得に失敗:', err);
     resultsBody.innerHTML = '<tr><td colspan="6" class="px-4 py-4 text-center text-red-600">データ取得に失敗しました</td></tr>';
@@ -2461,6 +2490,73 @@ async function performSearch() {
   }
 
   resultsContainer.classList.remove('hidden');
+
+  // 【v6.0.0】ソート情報を復元（リロード後にソート順を保持）
+  const savedSortInfo = sessionStorage.getItem('sortInfo');
+  if (savedSortInfo) {
+    try {
+      const sortInfo = JSON.parse(savedSortInfo);
+      // tableSort オブジェクトを更新
+      tableSort['employee'] = {
+        key: sortInfo.sortColumn || 'empId',
+        ascending: sortInfo.sortDirection === 'asc',
+      };
+      // 検索結果を再度ソート＆表示
+      const resortedData = sortTableData(filtered, 'employee');
+      // 再度テーブルを描画
+      resultsBody.innerHTML = resortedData
+        .map((emp) => {
+          // 前のレンダリングロジックと同じ（詳細は既存の performSearch のロジック参照）
+          const empId = emp['社員番号'];
+          const deptCd = emp['部署CD'] || emp.dept_cd || emp.deptCode || emp.department_code || '—';
+          const deptName = emp['部署名'] || emp.dept_name || emp.deptName || emp.department_name || '—';
+          const isTarget = !(emp['不備'] === true || emp['対象区分'] === '対象外');
+          const rankingData = data.ranking?.find(r => r['社員番号'] === empId);
+          const getDisplayValue = (val) => {
+            if (val === null || val === undefined || val === '—') return '—';
+            const num = Number(val);
+            return Number.isNaN(num) ? '—' : num;
+          };
+          const 品質 = rankingData?.品質 ?? emp?.品質 ?? 0;
+          const 生産性 = rankingData?.生産性 ?? emp?.生産性 ?? 0;
+          const 収益力 = rankingData?.収益力 ?? emp?.収益力 ?? 0;
+          const 上長加点 = rankingData?.上長加点 ?? emp?.上長加点 ?? 0;
+          const 合計 = rankingData?.合計 ?? emp?.合計 ?? 0;
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="w-16 px-2 py-2 text-sm text-center">${escapeHtml(deptCd)}</td>
+              <td class="min-w-[120px] px-2 py-2 text-sm">${escapeHtml(deptName)}</td>
+              <td class="w-24 px-2 py-2 text-sm font-semibold text-center">${escapeHtml(empId)}</td>
+              <td class="min-w-[120px] px-2 py-2 text-sm">${escapeHtml(emp['社員名'])}</td>
+              <td class="px-2 py-2 text-sm">
+                <span class="inline-block px-2 py-1 rounded text-xs font-semibold ${
+                  isTarget
+                    ? 'bg-green-50 text-green-700 border border-green-200'
+                    : 'bg-red-50 text-red-700 border border-red-200'
+                }">
+                  ${isTarget ? '対象' : '対象外'}
+                </span>
+              </td>
+              <td class="w-20 px-3 py-2 text-right text-sm">${fmtPt(品質)}</td>
+              <td class="w-20 px-3 py-2 text-right text-sm">${fmtPt(生産性)}</td>
+              <td class="w-20 px-3 py-2 text-right text-sm">${fmtPt(収益力)}</td>
+              <td class="w-20 px-3 py-2 text-right text-sm">${fmtPt(上長加点)}</td>
+              <td class="w-24 px-3 py-2 text-right font-semibold text-sm">${fmtPt(合計)}</td>
+              <td class="px-3 py-2 text-center text-sm">
+                <button type="button" class="inline-flex items-center gap-1 rounded px-3 py-1 text-xs font-bold text-slate-800 bg-slate-200 hover:bg-slate-300 transition"
+                  onclick="openEditModal('${empId}')">
+                  ✏️ 詳細編集
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+      sessionStorage.removeItem('sortInfo'); // 一度だけ使用
+    } catch (err) {
+      console.warn('ソート情報の復元に失敗:', err);
+    }
+  }
 }
 
 /** 社員情報の手修正データを保存 */
@@ -2567,43 +2663,36 @@ async function saveEmployeeOverrides() {
     // モーダルを閉じる
     closeEditModal();
 
-    // ランキング・部署集計・検索結果を全て再描画（API側で既に再集計済み）
-    try {
-      const updatedRes = await adminFetch('/api/admin/draft-data');
+    // 【v6.0.0簡潔化】ページリロードで全て解決
+    // 理由：performSearch() の自動更新が完全ではないため、シンプルにページリロードに統一
+    // 効果：
+    //   - ランキング一覧も検索結果一覧も確実に最新データが表示される
+    //   - sessionStorage でタブ・検索条件を保存して復元
+    //   - ユーザーは同じ状態で検索結果を確認可能
+    const currentTab = document.querySelector('.index-tab.index-tab-active');
+    const currentTabName = currentTab ? currentTab.dataset.view : 'ranking';
+    sessionStorage.setItem('activeTab', currentTabName);
 
-      if (updatedRes.ok) {
-        const updatedData = await updatedRes.json();
+    // 管理タブの場合、検索条件も保存
+    if (currentTabName === 'admin') {
+      const searchConditions = {
+        deptCd: document.getElementById('search-dept-cd')?.value || '',
+        empId: document.getElementById('search-emp-id')?.value || '',
+        empName: document.getElementById('search-emp-name')?.value || '',
+        targetType: document.getElementById('search-target-type')?.value || '',
+      };
+      sessionStorage.setItem('searchConditions', JSON.stringify(searchConditions));
 
-        // allEmployeesData を更新
-        allEmployeesData = updatedData.allEmployees || [];
-
-        // UI を全て再描画（現在のタブを取得して復帰）
-        const currentTab = document.querySelector('.index-tab.index-tab-active');
-        const currentTabName = currentTab ? currentTab.dataset.view : 'ranking';
-
-        render(updatedData);
-
-        // 元のタブに戻す
-        switchView(currentTabName);
-
-        // 管理タブであれば、検索結果を再表示
-        if (currentTabName === 'admin') {
-          const currentSearch = {
-            deptCd: document.getElementById('search-dept-cd')?.value || '',
-            empId: document.getElementById('search-emp-id')?.value || '',
-            empName: document.getElementById('search-emp-name')?.value || '',
-            targetType: document.getElementById('search-target-type')?.value || '',
-          };
-          if (currentSearch.deptCd || currentSearch.empId || currentSearch.empName || currentSearch.targetType) {
-            await performSearch();
-          }
-        }
-      } else {
-        console.error('draft-data 取得失敗:', updatedRes.status);
-      }
-    } catch (err) {
-      console.error('再描画エラー:', err);
+      // 【v6.0.0】ソート情報も保存（リロード後に復元）
+      const sortInfo = {
+        sortColumn: sessionStorage.getItem('sortColumn') || 'empId',  // デフォルト：社員ID
+        sortDirection: sessionStorage.getItem('sortDirection') || 'asc', // デフォルト：昇順
+      };
+      sessionStorage.setItem('sortInfo', JSON.stringify(sortInfo));
     }
+
+    // ページリロード
+    location.reload();
   } catch (err) {
     alert(`保存に失敗しました: ${err.message}`);
     console.error('保存エラー:', err);
@@ -2793,10 +2882,15 @@ async function openEditModal(employeeId) {
         if (detail.対象FLG === 0) {
           isTargetFromOverrides = false;  // 対象FLG=0 のデフォルト：対象外
         }
-        // 【修復v4.2.0】CSV由来の対象外理由を取得（v3.4.0で設定された「20時間未満のため」等）
-        // ✅ API から返された detail は既に overrides が適用済み
-        // employeeOverrides チェックは不要（detail に反映済み）
-        const reasonFromOverrides = detail['対象外理由'] || '';
+        // 【v6.0.0修復】unified_store の projectStatus.reason を優先的に取得
+        // 優先度: projectStatus.reason（工番別手修正） > detail.対象外理由（CSV+自動設定）
+        let reasonFromOverrides = detail['対象外理由'] || '';
+        if (emp.projectStatuses && Array.isArray(emp.projectStatuses)) {
+          const projectStatus = emp.projectStatuses.find(p => String(p.workNo || '').trim() === workNo);
+          if (projectStatus && projectStatus.reason) {
+            reasonFromOverrides = projectStatus.reason;  // 【優先】unified_store の reason を使用
+          }
+        }
 
         const row = document.createElement('tr');
         // 【v5.0.0修復】ALL由来工番（isFromAllData === true）には .all-only-row クラスを追加（初期表示時に非表示）
@@ -6362,6 +6456,12 @@ function sortTableData(data, tableType) {
 
     return ascending ? comparison : -comparison;
   });
+
+  // 【v6.0.0】ソート情報を sessionStorage に保存（リロード後に復元）
+  if (tableType === 'employee') {
+    sessionStorage.setItem('sortColumn', key);
+    sessionStorage.setItem('sortDirection', ascending ? 'asc' : 'desc');
+  }
 
   return sorted;
 }
