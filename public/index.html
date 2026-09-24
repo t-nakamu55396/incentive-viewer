@@ -626,25 +626,13 @@
             <div class="dz-alert" id="cfg-alert" hidden></div>
           </section>
 
-          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <!-- 抽出データ（更新頻度: 高） -->
-            <section class="glass-card p-6">
-              <h3 class="text-base font-bold text-slate-900">抽出データ.csv</h3>
-              <p class="mt-1 text-xs text-slate-500">社員ごとの工番・品質・収益などの実績データ。<span class="font-semibold text-gold-dark">更新頻度：高</span></p>
-              <div class="dropzone mt-4" data-kind="extract" tabindex="0" role="button" aria-label="抽出データCSVをアップロード">
-                <input type="file" accept=".csv,text/csv" class="dz-input" hidden />
-                <div class="dz-icon">📤</div>
-                <p class="dz-title">ここにCSVをドラッグ＆ドロップ</p>
-                <p class="dz-sub">またはクリックしてファイルを選択</p>
-                <p class="dz-file" hidden></p>
-              </div>
-              <div class="dz-alert" data-kind="extract" hidden></div>
-            </section>
+          <!-- 【v6.0.0廃止】抽出データ.csv は廃止（extractAll から動的抽出に統一） -->
 
-            <!-- 抽出データ(ALL)（更新頻度: 低 / 対象外案件の判定に使用） -->
+          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <!-- 抽出データ(ALL)（更新頻度: 低 / ランキング計算の唯一のデータソース） -->
             <section class="glass-card p-6">
               <h3 class="text-base font-bold text-slate-900">抽出データ(ALL).csv</h3>
-              <p class="mt-1 text-xs text-slate-500">社員ごとの全工番（案件）一覧。品質の対象外案件の判定に使用。<span class="font-semibold text-slate-400">更新頻度：低</span></p>
+              <p class="mt-1 text-xs text-slate-500">社員ごとの全工番（案件）一覧。ランキング計算の唯一のデータソース（工番収支区分=00/25, 10扱い=07のみ抽出）。<span class="font-semibold text-slate-400">更新頻度：低</span></p>
               <div class="dropzone mt-4" data-kind="extract-all" tabindex="0" role="button" aria-label="抽出データ(ALL)CSVをアップロード">
                 <input type="file" accept=".csv,text/csv" class="dz-input" hidden />
                 <div class="dz-icon">📥</div>

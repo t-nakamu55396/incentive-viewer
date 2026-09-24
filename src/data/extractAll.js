@@ -23,6 +23,7 @@ const COL = {
   workName: '工番名',
   hours: '時間',
   profitSection: '工番収支区分',  // 【v5.x追加】要件#13用
+  hojiAtsukaiDiv: '10扱い',         // 【v6.0.0追加】フィルタリング用（列名修正）
   totalHours: '工番別合計時間',     // 【v5.x追加】要件#13用
   revenue: '売上(進行基準収益含む)',  // 【v5.x追加】要件#13用
 };
@@ -32,6 +33,62 @@ const COL_EXTRACT = {
   workNo: '工番',
   reason: '対象外理由',
 };
+
+/**
+ * 【v6.0.0】ALL.csv から対象工番のみをフィルタリングしてレコード配列を動的生成
+ *
+ * フィルタリング条件：
+ *   - 工番収支区分: "00"（収支対応工番）または "25"（ソフトウェア仮勘定工番）
+ *   - 10扱い: "07"（システム開発）
+ *
+ * 加えて、20時間以下のレコードには自動的に以下を設定：
+ *   - 対象FLG: "0"（対象外）
+ *   - 対象外理由: "20時間未満のため"
+ *
+ * @param {string} filePath
+ * @returns {{records: Array<Object>, totalFiltered: number}}
+ */
+function loadFilteredRecordsFromAll(filePath) {
+  const { records: allRecords } = loadCsvObjects(filePath);
+  const filtered = [];
+
+  for (const rec of allRecords) {
+    const profitSection = String(rec[COL.profitSection] || '').trim();
+    const hojiAtsukaiDiv = String(rec[COL.hojiAtsukaiDiv] || '').trim();
+
+    // フィルタリング条件：工番収支区分 = "00" OR "25" かつ 10扱い = "07"
+    const isValidProfitSection = profitSection === '00' || profitSection === '25';
+    const isSystemDevelopment = hojiAtsukaiDiv === '07';
+
+    if (!isValidProfitSection || !isSystemDevelopment) {
+      continue; // フィルタ外のレコードはスキップ
+    }
+
+    // 20時間以下のレコードに自動対象外フラグと理由を設定
+    const hoursStr = String(rec[COL.hours] || '0').trim();
+    const hours = parseFloat(hoursStr.replace(/[,\s　]/g, ''));
+    const actualHours = Number.isFinite(hours) ? hours : 0;
+
+    const processedRec = { ...rec };
+    if (actualHours <= 20) {
+      processedRec['対象FLG'] = '0';
+      processedRec['対象外理由'] = '20時間未満のため';
+    } else {
+      // 対象FLG が明示的に設定されていなければ "1"（対象）に
+      if (!processedRec['対象FLG']) {
+        processedRec['対象FLG'] = '1';
+      }
+      if (!processedRec['対象外理由']) {
+        processedRec['対象外理由'] = '';
+      }
+    }
+
+    filtered.push(processedRec);
+  }
+
+  console.log(`[loadFilteredRecordsFromAll] ALL.csv から ${filtered.length} 件の対象工番を抽出（工番収支区分: 00/25, 10扱い: 07）`);
+  return { records: filtered, totalFiltered: filtered.length };
+}
 
 /**
  * ALL.csv から 社員番号 → [{工番, 工番名}] のMapを構築する。
@@ -180,4 +237,4 @@ function loadAllExtractWorkDetails(filePath) {
   return map;
 }
 
-module.exports = { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours, loadAllExtractWorkDetails, COL };
+module.exports = { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours, loadAllExtractWorkDetails, loadFilteredRecordsFromAll, COL };

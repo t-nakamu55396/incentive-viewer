@@ -121,6 +121,30 @@ function extractEmployeesFromData(extractDataCsvPath) {
 }
 
 /**
+ * 【v6.0.0】フィルタ済みレコード配列から社員情報を抽出（新シグネチャ）
+ *
+ * @param {Array<Object>} filteredRecords - loadFilteredRecordsFromAll() の結果
+ * @returns {Map<emp_no, {emp_no, emp_name, dept_cd, skill_position}>}
+ */
+function extractEmployeesFromRecords(filteredRecords) {
+  const employees = new Map();
+
+  for (const rec of filteredRecords) {
+    const empId = String(rec[COL_EXTRACT.empId] == null ? '' : rec[COL_EXTRACT.empId]).trim();
+    if (!empId || employees.has(empId)) continue; // 重複は最初の1件のみ
+
+    employees.set(empId, {
+      emp_no: empId,
+      emp_name: String(rec[COL_EXTRACT.empName] == null ? '' : rec[COL_EXTRACT.empName]).trim(),
+      dept_cd: String(rec[COL_EXTRACT.deptCd] == null ? '' : rec[COL_EXTRACT.deptCd]).trim(),
+      skill_position: String(rec[COL_EXTRACT.position] == null ? '' : rec[COL_EXTRACT.position]).trim(),
+    });
+  }
+
+  return employees;
+}
+
+/**
  * 社員マスタを生成する（メイン処理）
  *
  * 処理フロー:
@@ -129,15 +153,28 @@ function extractEmployeesFromData(extractDataCsvPath) {
  * 3. 各社員に対して target_type と out_of_scope_reason を決定
  * 4. employee_master.json を生成してファイルに保存
  *
- * @param {string} extractDataCsvPath - 抽出データ.csv のパス
+ * @param {string|Array<Object>} extractDataCsvPathOrRecords - 抽出データ.csv のパス または レコード配列（v6.0.0対応）
  * @param {string} shuukeiCsvPath - 集計.csv のパス
  * @param {string} masterCsvPath - 基準pt.csv のパス
  * @param {string} outputPath - 出力ファイルパス
  * @returns {{status: 'generated'|'skipped', filePath: string, count: number}}
  */
-function buildEmployeeMaster(extractDataCsvPath, shuukeiCsvPath, masterCsvPath, outputPath) {
-  // 1. ソースハッシュを計算
-  const extractHash = computeFileHash(extractDataCsvPath);
+function buildEmployeeMaster(extractDataCsvPathOrRecords, shuukeiCsvPath, masterCsvPath, outputPath) {
+  // 【v6.0.0】レコード配列または CSV パスの両方に対応
+  let extractHash = '';
+  let employees;
+
+  if (Array.isArray(extractDataCsvPathOrRecords)) {
+    // レコード配列の場合（v6.0.0）
+    employees = extractEmployeesFromRecords(extractDataCsvPathOrRecords);
+    extractHash = ''; // ハッシュは不要（レコード配列は動的生成）
+  } else {
+    // CSV パスの場合（レガシー互換性）
+    const extractDataCsvPath = extractDataCsvPathOrRecords;
+    extractHash = computeFileHash(extractDataCsvPath);
+    employees = extractEmployeesFromData(extractDataCsvPath);
+  }
+
   const shuukeiHash = computeFileHash(shuukeiCsvPath);
 
   // 2. 既存マスタ確認（変更なければスキップ）
@@ -150,9 +187,6 @@ function buildEmployeeMaster(extractDataCsvPath, shuukeiCsvPath, masterCsvPath, 
       count: Object.keys(existingMaster.employees).length,
     };
   }
-
-  // 3. 抽出データ.csv から全社員を抽出
-  const employees = extractEmployeesFromData(extractDataCsvPath);
 
   // 4. 集計.csv から対象外者と不備理由を読み込む
   const excludedEmployees = fs.existsSync(shuukeiCsvPath) ? loadExcludedEmployees(shuukeiCsvPath) : new Set();
