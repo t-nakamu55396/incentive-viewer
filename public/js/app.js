@@ -6268,6 +6268,25 @@ async function openWorkEditModal(workNo) {
       `;
     }).join('');
 
+    // 【v6.0.1修復】チェックボックスの change イベントリスナーを設定
+    // チェック状態変更時に理由フィールドの disabled 状態を動的に更新
+    document.querySelectorAll('.work-modal-target-check').forEach(checkbox => {
+      checkbox.addEventListener('change', function() {
+        const empId = this.getAttribute('data-emp-id');
+        const workNo = this.getAttribute('data-work-no');
+        const reasonInput = document.querySelector(`.work-modal-reason-input[data-emp-id="${empId}"][data-work-no="${workNo}"]`);
+
+        if (reasonInput) {
+          // チェック ON（対象）→ 理由フィールド disabled
+          // チェック OFF（対象外）→ 理由フィールド enabled
+          reasonInput.disabled = this.checked;
+          if (this.checked) {
+            reasonInput.value = '';  // チェック ON の場合は理由をクリア
+          }
+        }
+      });
+    });
+
     // モーダルを表示
     document.getElementById('work-edit-modal').classList.remove('hidden');
   } catch (err) {
