@@ -1203,7 +1203,7 @@ function tipRevenue(row) {
   // 【v5.0.12修復】API から返された targetDetails を使用（再計算廃止）
   // buildRanking() で計算された正確な値を表示
   const stats = row.targetDetails || {};
-  const totalRevenue = stats.totalRevenueAmount || 0;
+  const totalRevenue = stats.totalRevenueAmountValue || 0;  // 【v7.2.8修復】金額値を参照（ポイント値ではなく）
 
   const lead =
     `【収益力】収益金額合計<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt`;
