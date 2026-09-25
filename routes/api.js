@@ -11,10 +11,11 @@ const {
   validateAllExtractLayout,
 } = require('../src/data/validation');
 const { getDisplayConfig, saveDisplayConfig, formatFromTermQuarter, formatFromYearMonth } = require('../src/config');
-const { updateEmployeeMasterFromCsv } = require('../src/data/employeeMasterBuilder');
+const { updateEmployeeMasterFromCsv, updateEmployeeMasterFromSpreadsheetUrl, updateEmployeeMasterFromSheetObjects } = require('../src/data/employeeMasterBuilder');
 
 const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder');
 const { loadMastersAuto } = require('../src/data/masters');
+const { getAuthUrl, handleCallback, getAuthStatus, fetchSpreadsheetData } = require('../src/data/googleSheetsLoader');
 
 // 【Phase 2】統合ストア API をインポート
 const {
@@ -1046,6 +1047,256 @@ router.post('/admin/employee-master/update', async (req, res) => {
   } catch (err) {
     console.error('社員マスタ更新エラー:', err);
     res.status(500).json({ ok: false, error: `更新に失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * Googleスプレッドシートから社員マスタを同期するエンドポイント
+ *
+ * POST /api/admin/employee-master/sync-spreadsheet
+ * リクエスト: { spreadsheetUrl: string }
+ * 応答: { ok: true, updateCount, deleteCount, totalEmployees, message } または { ok: false, message, errors }
+ *
+ * 処理フロー:
+ * 1. スプレッドシートURLを受け取る
+ * 2. updateEmployeeMasterFromSpreadsheetUrl() でCSVエクスポート形式で取得・更新
+ * 3. 更新後、recalculateDraft() で下書きランキングを自動再集計
+ * 4. 結果をレスポンスとして返す
+ */
+router.post('/admin/employee-master/sync-spreadsheet', async (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const { spreadsheetUrl } = req.body;
+
+    // バリデーション
+    if (!spreadsheetUrl || typeof spreadsheetUrl !== 'string') {
+      return res.status(400).json({
+        ok: false,
+        message: 'スプレッドシートURLが必要です',
+        errors: [],
+      });
+    }
+
+    const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+
+    console.log(`[Sheets連携] スプレッドシート同期を開始: ${spreadsheetUrl}`);
+
+    // Googleスプレッドシートから社員マスタを更新（非同期）
+    const result = await updateEmployeeMasterFromSpreadsheetUrl(spreadsheetUrl, masterJsonPath);
+
+    if (!result.ok) {
+      console.error(`[Sheets連携] エラー:`, result.message);
+      return res.status(400).json({
+        ok: false,
+        message: result.message,
+        errors: result.errors,
+      });
+    }
+
+    // 更新成功 → 下書きランキングを再集計
+    try {
+      console.log('[Sheets連携] 下書きランキングを再集計中...');
+      recalculateDraft();
+      console.log('[Sheets連携] 下書きランキングを再集計しました');
+    } catch (recalcErr) {
+      console.error('[Sheets連携] 再集計エラー:', recalcErr);
+      return res.status(500).json({
+        ok: false,
+        message: `再集計に失敗しました: ${recalcErr.message}`,
+        errors: [recalcErr.message],
+      });
+    }
+
+    // 現在の社員総数を取得
+    let totalEmployees = 0;
+    try {
+      const { loadEmployeeMaster } = require('../src/data/employeeMasterBuilder');
+      const master = loadEmployeeMaster(masterJsonPath);
+      totalEmployees = Object.keys(master.employees || {}).length;
+    } catch (countErr) {
+      console.warn('[Sheets連携] 社員総数の集計に失敗:', countErr.message);
+    }
+
+    // 成功レスポンス
+    res.json({
+      ok: true,
+      updateCount: result.updateCount,
+      deleteCount: result.deleteCount,
+      totalEmployees,
+      message: `${result.message}（社員総数: ${totalEmployees}名）`,
+    });
+  } catch (err) {
+    console.error('[Sheets連携] 予期しないエラー:', err);
+    res.status(500).json({
+      ok: false,
+      message: `エラー: ${err.message}`,
+      errors: [err.message],
+    });
+  }
+});
+
+/**
+ * Google OAuth 2.0 認証用 URL を取得するエンドポイント
+ *
+ * GET /api/admin/google/auth-url
+ * 応答: { url: "https://accounts.google.com/o/oauth2/v2/auth?..." }
+ */
+router.get('/admin/google/auth-url', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const url = getAuthUrl();
+    res.json({ ok: true, url });
+  } catch (err) {
+    console.error('[Google Auth] エラー:', err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+/**
+ * Google OAuth 2.0 コールバックエンドポイント
+ *
+ * GET /api/admin/google/callback?code=...&state=...
+ * 処理: 認可コードをトークンに変換し、トークンファイルに保存
+ * リダイレクト: 管理画面のデータ取込タブへ（/?mode=admin&key=...#import）
+ */
+router.get('/admin/google/callback', async (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const { code } = req.query;
+
+    if (!code) {
+      return res.status(400).json({ ok: false, error: 'code パラメータが必要です' });
+    }
+
+    console.log('[Google Auth] コールバック処理を開始します...');
+    const result = await handleCallback(code);
+
+    if (!result.ok) {
+      console.error('[Google Auth] コールバック失敗:', result.message);
+      // エラーでもリダイレクト（管理画面でエラーメッセージを表示）
+      return res.redirect(`/?mode=admin&key=${process.env.ADMIN_KEY || 'Incentive2026'}#import`);
+    }
+
+    console.log('[Google Auth] コールバック成功、管理画面へリダイレクト');
+    res.redirect(`/?mode=admin&key=${process.env.ADMIN_KEY || 'Incentive2026'}#import`);
+  } catch (err) {
+    console.error('[Google Auth] 予期しないエラー:', err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+/**
+ * Google OAuth 認証状態を確認するエンドポイント
+ *
+ * GET /api/admin/google/status
+ * 応答: { connected: boolean, message: string }
+ */
+router.get('/admin/google/status', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const status = getAuthStatus();
+    res.json({ ok: true, ...status });
+  } catch (err) {
+    console.error('[Google Status] エラー:', err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+/**
+ * Google Sheets から社員マスタを取得・更新するエンドポイント（OAuth 2.0 版）
+ *
+ * POST /api/admin/employee-master/sync-spreadsheet-oauth
+ * リクエスト: { spreadsheetId: string, sheetName?: string }
+ * 応答: { ok: true, updateCount, deleteCount, totalEmployees, message } または { ok: false, message, errors }
+ *
+ * 処理フロー:
+ * 1. Google Sheets API で指定スプレッドシート・シートの値を取得
+ * 2. updateEmployeeMasterFromSheetObjects() で employee_master.json を更新
+ * 3. recalculateDraft() で下書きランキングを自動再集計
+ * 4. 結果をレスポンスとして返す
+ */
+router.post('/admin/employee-master/sync-spreadsheet-oauth', async (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const { spreadsheetId, sheetName = '社員マスタ' } = req.body;
+
+    // バリデーション
+    if (!spreadsheetId || typeof spreadsheetId !== 'string') {
+      return res.status(400).json({
+        ok: false,
+        message: 'スプレッドシート ID が必要です',
+        errors: [],
+      });
+    }
+
+    const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+
+    console.log(`[OAuth Sheets連携] スプレッドシート同期を開始: ${spreadsheetId}, シート: ${sheetName}`);
+
+    // Google Sheets API からデータを取得
+    let records;
+    try {
+      records = await fetchSpreadsheetData(spreadsheetId, sheetName);
+    } catch (fetchErr) {
+      console.error(`[OAuth Sheets連携] データ取得エラー:`, fetchErr.message);
+      return res.status(400).json({
+        ok: false,
+        message: fetchErr.message,
+        errors: [fetchErr.message],
+      });
+    }
+
+    // 社員マスタを更新
+    const result = await updateEmployeeMasterFromSheetObjects(records, masterJsonPath);
+
+    if (!result.ok) {
+      console.error(`[OAuth Sheets連携] エラー:`, result.message);
+      return res.status(400).json({
+        ok: false,
+        message: result.message,
+        errors: result.errors,
+      });
+    }
+
+    // 更新成功 → 下書きランキングを再集計
+    try {
+      console.log('[OAuth Sheets連携] 下書きランキングを再集計中...');
+      recalculateDraft();
+      console.log('[OAuth Sheets連携] 下書きランキングを再集計しました');
+    } catch (recalcErr) {
+      console.error('[OAuth Sheets連携] 再集計エラー:', recalcErr);
+      return res.status(500).json({
+        ok: false,
+        message: `再集計に失敗しました: ${recalcErr.message}`,
+        errors: [recalcErr.message],
+      });
+    }
+
+    // 現在の社員総数を取得
+    let totalEmployees = 0;
+    try {
+      const { loadEmployeeMaster } = require('../src/data/employeeMasterBuilder');
+      const master = loadEmployeeMaster(masterJsonPath);
+      totalEmployees = Object.keys(master.employees || {}).length;
+    } catch (countErr) {
+      console.warn('[OAuth Sheets連携] 社員総数の集計に失敗:', countErr.message);
+    }
+
+    // 成功レスポンス
+    res.json({
+      ok: true,
+      updateCount: result.updateCount,
+      deleteCount: result.deleteCount,
+      totalEmployees,
+      message: `${result.message}（社員総数: ${totalEmployees}名）`,
+    });
+  } catch (err) {
+    console.error('[OAuth Sheets連携] 予期しないエラー:', err);
+    res.status(500).json({
+      ok: false,
+      message: `エラー: ${err.message}`,
+      errors: [err.message],
+    });
   }
 });
 

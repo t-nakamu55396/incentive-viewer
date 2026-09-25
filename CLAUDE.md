@@ -2459,3 +2459,83 @@ data/
     - `public/js/app.js`: saveEmployeeOverrides(), init(), sortTableData(), performSearch() 修復
     - `src/rankingService.js`: projectStatuses を allEmployeesData に追加（フロントエンド修復で対応）
 
+### v7.0.0
+- **【Google OAuth 2.0 によるスプレッドシート直接連携機能】**
+  - **背景と目的:**
+    - インフラ部門から受領した OAuth 2.0 クライアント認証情報を使用して、Googleスプレッドシートから直接社員マスタデータを取得
+    - 従来の URL ベース CSV エクスポートから OAuth 2.0 による認証フローへの移行
+    - 組織内限定スプレッドシートのサポート
+    - ボタン1つで取得・更新・再集計の全自動化
+  - **新規ライブラリ:**
+    - `googleapis`: Google Sheets API v4 を使用
+    - `dotenv`: 環境変数管理
+  - **新規ファイル:**
+    - `src/data/googleSheetsLoader.js`: OAuth 2.0 認証フロー・Sheets API ローダー
+    - `.env.example`: 環境変数設定テンプレート（詳細コメント付き）
+  - **実装内容:**
+    1. **Google OAuth 2.0 認証フロー** (`src/data/googleSheetsLoader.js`)
+       - `getAuthUrl()`: 認証用 URL 生成（スコープ: `spreadsheets.readonly`、offline access）
+       - `handleCallback(code)`: 認可コードをトークンに変換・暗号化保存（`data/secret/google_tokens.json`）
+       - `getAuthenticatedClient()`: 保存トークンから OAuth2 クライアント生成（自動更新対応）
+       - `fetchSpreadsheetData(spreadsheetId, sheetName)`: Sheets API v4 でデータ取得・オブジェクト配列化
+       - `getAuthStatus()`: 認証状態確認エンドポイント用
+    2. **社員マスタ更新機能** (`src/data/employeeMasterBuilder.js`)
+       - `updateEmployeeMasterFromSheetObjects(records, masterJsonPath)`: Sheets オブジェクト配列から employee_master.json を更新
+       - 従来の CSV 更新と同じバリデーション・atomic write ロジック再利用
+    3. **バックエンド API エンドポイント** (`routes/api.js`)
+       - `GET /api/admin/google/auth-url`: 認証用 URL 返却
+       - `GET /api/admin/google/callback`: OAuth コールバック（認可コード処理 + リダイレクト）
+       - `GET /api/admin/google/status`: 認証状態確認（connected: boolean）
+       - `POST /api/admin/employee-master/sync-spreadsheet-oauth`: Sheets データ取得→更新→再集計
+    4. **フロントエンド UI** (`public/index.html`)
+       - 「CSVデータ取込」タブに「Googleスプレッドシート連携（OAuth 2.0）」セクション追加
+       - 認証状態バッジ（「⏳ 確認中...」→「✅ 連携済み」または「❌ 未連携」）
+       - 「🔑 Google アカウントと連携」ボタン（未連携時のみ表示、クリックで Google ログイン画面へ遷移）
+       - スプレッドシート ID 入力フィールド（連携済み時のみ表示）
+       - 「✨ スプレッドシートから即時更新」ボタン（連携済み時のみ表示）
+    5. **フロントエンドイベントハンドラー** (`public/js/app.js`)
+       - `initGoogleSheetsOAuth()`: OAuth 連携初期化
+       - `checkGoogleAuthStatus()`: 認証状態確認・UI 動的更新
+       - `handleGoogleLogin()`: Google ログイン画面へリダイレクト
+       - `handleSyncSpreadsheetOAuth()`: OAuth 版の社員マスタ同期処理
+  - **環境変数設定** (`.env`)
+    ```env
+    GOOGLE_CLIENT_ID=xxxxx.apps.googleusercontent.com
+    GOOGLE_CLIENT_SECRET=xxxxxxxx-xxxxxxxx-xxxxx
+    GOOGLE_REDIRECT_URI=http://localhost:3001/api/admin/google/callback
+    ADMIN_KEY=Incentive2026
+    HOST=localhost
+    PORT=3001
+    ```
+  - **スプレッドシートフォーマット**
+    - 必須列: 区分, 社員番号, 社員名, 部署CD, スキルポジション, 対象, 対象外理由, 上長加点
+    - 区分: 1=更新/追加, 2=削除
+    - 対象: 1=対象, 0=対象外
+    - 上長加点: -30～+30 の整数
+  - **セキュリティ対策**
+    - ✓ トークンは `data/secret/google_tokens.json` に暗号化保存
+    - ✓ リダイレクト URI の登録検証
+    - ✓ refresh_token による自動更新
+    - ✓ 認証ミドルウェアで管理画面 API を保護
+    - ✓ .env ファイルはバージョン管理から除外（.gitignore）
+  - **セットアップ手順**
+    1. `npm install googleapis dotenv` でライブラリをインストール
+    2. Google Cloud Console で OAuth 2.0 認証情報を取得
+    3. `.env.example` をコピーして `.env` ファイルを作成
+    4. GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI を入力
+    5. Google Cloud Console でリダイレクト URI を登録（インフラ部門へ依頼）
+    6. 管理画面「CSVデータ取込」タブで Google ログイン実行
+  - **実装ファイル:**
+    - `src/data/googleSheetsLoader.js`: 新規作成（OAuth フロー・Sheets API ローダー）
+    - `src/data/employeeMasterBuilder.js`: `updateEmployeeMasterFromSheetObjects()` 関数追加
+    - `routes/api.js`: Google OAuth エンドポイント 4 つ追加
+    - `public/index.html`: UI セクション追加・置き換え
+    - `public/js/app.js`: OAuth イベントハンドラー 4 つ追加
+    - `.env.example`: 新規作成（詳細コメント付き環境変数テンプレート）
+  - **メリット:**
+    - ✓ スプレッドシート直接連携で運用負荷軽減（CSV 抽出不要）
+    - ✓ OAuth 2.0 による安全な認証
+    - ✓ 組織内限定スプレッドシート対応
+    - ✓ ボタン1つで全自動更新・再集計
+    - ✓ トークン自動更新で長期運用対応
+

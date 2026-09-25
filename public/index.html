@@ -658,6 +658,48 @@
             <div class="dz-alert" data-kind="employee-master" hidden></div>
           </section>
 
+          <!-- Googleスプレッドシート連携（OAuth 2.0） -->
+          <section class="glass-card p-6 border-2 border-blue-200 bg-blue-50/50">
+            <div class="flex items-start justify-between">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">🔗 Googleスプレッドシート連携（OAuth 2.0）</h3>
+                <p class="mt-1 text-xs text-slate-500">組織内スプレッドシートから直接社員マスタを取得・更新します。</p>
+              </div>
+              <div id="google-auth-badge" class="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
+                ⏳ 確認中...
+              </div>
+            </div>
+
+            <div class="mt-4 flex flex-col gap-3">
+              <!-- Google ログインボタン（未連携時のみ表示） -->
+              <button id="btn-google-login" type="button"
+                class="hidden rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md transition hover:bg-blue-700">
+                🔑 Google アカウントと連携
+              </button>
+
+              <!-- スプレッドシート ID 入力フィールド（連携済み時のみ表示） -->
+              <div id="spreadsheet-input-group" class="hidden">
+                <label class="block">
+                  <span class="mb-2 block text-xs font-semibold text-slate-600">スプレッドシート ID</span>
+                  <input id="cfg-spreadsheet-id" type="text"
+                    placeholder="1abc...xyz"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </label>
+                <p class="mt-1 text-xs text-slate-500">
+                  スプレッドシートの URL から ID の部分のみ抽出してください。例：https://docs.google.com/spreadsheets/d/<span class="font-mono font-bold">1abc...xyz</span>/edit
+                </p>
+              </div>
+
+              <!-- 更新ボタン（連携済み時のみ表示） -->
+              <button id="btn-sync-spreadsheet" type="button"
+                class="hidden rounded-lg bg-blue-600 px-6 py-2 text-sm font-bold text-white shadow-md transition hover:bg-blue-700 disabled:opacity-60">
+                ✨ スプレッドシートから即時更新
+              </button>
+            </div>
+
+            <div id="spreadsheet-sync-alert" class="mt-4 hidden rounded-lg border-l-4 border-blue-500 bg-blue-50 p-3 text-sm"></div>
+          </section>
+
           </div>
 
           <!-- サブビュー3: 社員情報検索-->

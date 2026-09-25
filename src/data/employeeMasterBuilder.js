@@ -552,10 +552,292 @@ function generateMasterDiffReport(draftDir) {
   }
 }
 
+/**
+ * Googleスプレッドシートから社員マスタを取得・更新する
+ *
+ * 処理フロー:
+ * 1. スプレッドシートURLからIDを抽出
+ * 2. CSVエクスポートURLを構築
+ * 3. fetch でCSVテキストを取得
+ * 4. 一時ファイルに保存
+ * 5. updateEmployeeMasterFromCsv() を呼び出し
+ *
+ * @param {string} spreadsheetUrl - スプレッドシート共有URL（例：https://docs.google.com/spreadsheets/d/1abc...xyz/edit）
+ * @param {string} masterJsonPath - employee_master.json の出力パス
+ * @returns {Promise<{ok: boolean, updateCount: number, deleteCount: number, errors: string[], message: string}>}
+ */
+async function updateEmployeeMasterFromSpreadsheetUrl(spreadsheetUrl, masterJsonPath) {
+  try {
+    // 1. スプレッドシートIDを抽出（URL形式：https://docs.google.com/spreadsheets/d/[ID]/edit...）
+    const idMatch = spreadsheetUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+    if (!idMatch || !idMatch[1]) {
+      throw new Error('スプレッドシートURLが無効です。https://docs.google.com/spreadsheets/d/[ID]/edit... 形式のURLを使用してください。');
+    }
+    const spreadsheetId = idMatch[1];
+    console.log(`[Sheets連携] スプレッドシートID: ${spreadsheetId}`);
+
+    // 2. CSVエクスポートURLを構築
+    const csvExportUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv`;
+    console.log(`[Sheets連携] CSVエクスポートURL: ${csvExportUrl}`);
+
+    // 3. fetch でCSVテキストを取得
+    let response;
+    try {
+      response = await fetch(csvExportUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Node.js)' },
+        timeout: 10000,
+      });
+    } catch (err) {
+      // Node.js v17以前で fetch が未対応の場合
+      if (typeof fetch === 'undefined') {
+        throw new Error('Node.js のバージョンが古い可能性があります（fetch 非対応）。Node.js v18以上を使用してください。');
+      }
+      throw err;
+    }
+
+    if (!response.ok) {
+      throw new Error(`スプレッドシート取得失敗（HTTP ${response.status}）。URLが正しく、共有設定で「リンクを知っている全員」が有効か確認してください。`);
+    }
+
+    const csvText = await response.text();
+    if (!csvText || csvText.trim().length === 0) {
+      throw new Error('スプレッドシートが空です。データを入力してからもう一度実行してください。');
+    }
+
+    // 4. 一時ファイルに保存
+    const tempDir = path.dirname(masterJsonPath);
+    if (!fs.existsSync(tempDir)) {
+      fs.mkdirSync(tempDir, { recursive: true });
+    }
+
+    const tempCsvPath = path.join(tempDir, `.employee_master_temp_${Date.now()}.csv`);
+    fs.writeFileSync(tempCsvPath, csvText, 'utf-8');
+    console.log(`[Sheets連携] 一時CSVを保存: ${tempCsvPath}`);
+
+    // 5. updateEmployeeMasterFromCsv() を呼び出し
+    try {
+      const result = updateEmployeeMasterFromCsv(tempCsvPath, masterJsonPath);
+      console.log(`[Sheets連携] 完了: 更新 ${result.updateCount}件、削除 ${result.deleteCount}件`);
+
+      return {
+        ok: true,
+        updateCount: result.updateCount,
+        deleteCount: result.deleteCount,
+        errors: result.errors,
+        message: `Googleスプレッドシートから社員マスタを更新しました（更新: ${result.updateCount}件、削除: ${result.deleteCount}件）`,
+      };
+    } finally {
+      // 一時ファイルをクリーンアップ
+      if (fs.existsSync(tempCsvPath)) {
+        fs.unlinkSync(tempCsvPath);
+        console.log(`[Sheets連携] 一時ファイルを削除: ${tempCsvPath}`);
+      }
+    }
+  } catch (err) {
+    console.error('[Sheets連携] エラー:', err.message);
+    return {
+      ok: false,
+      updateCount: 0,
+      deleteCount: 0,
+      errors: [err.message],
+      message: `エラー: ${err.message}`,
+    };
+  }
+}
+
+/**
+ * Google Sheets から取得したオブジェクト配列を使用して、社員マスタを更新する
+ *
+ * CSV アップロード処理と同じロジックを使用するため、
+ * レコード配列を CSV 形式の仮想オブジェクト配列として処理する。
+ *
+ * 入力フォーマット（Sheets から取得したオブジェクト配列）:
+ * [
+ *   { "区分": "1", "社員番号": "00056437", "社員名": "田中太郎", ... },
+ *   { "区分": "1", "社員番号": "00052852", "社員名": "山田花子", ... }
+ * ]
+ *
+ * @param {Array<Object>} records - スプレッドシートから取得したレコード配列
+ * @param {string} masterJsonPath - employee_master.json の出力パス
+ * @returns {Promise<{ok: boolean, updateCount: number, deleteCount: number, errors: string[], message: string}>}
+ */
+async function updateEmployeeMasterFromSheetObjects(records, masterJsonPath) {
+  try {
+    // バリデーション
+    if (!Array.isArray(records) || records.length === 0) {
+      throw new Error('レコード配列が空です');
+    }
+
+    // 必須列のチェック
+    const requiredColumns = ['社員番号', '対象'];
+    const firstRecord = records[0];
+    const missingColumns = requiredColumns.filter((col) => !(col in firstRecord));
+
+    if (missingColumns.length > 0) {
+      throw new Error(`必須列がありません: ${missingColumns.join(', ')}`);
+    }
+
+    // 既存の employee_master.json を読み込む、または新規作成
+    let master = {
+      generatedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      sourceVersion: {},
+      employees: {},
+    };
+
+    if (fs.existsSync(masterJsonPath)) {
+      try {
+        const existing = JSON.parse(fs.readFileSync(masterJsonPath, 'utf-8'));
+        master.employees = existing.employees || {};
+      } catch (err) {
+        console.warn(`既存 employee_master.json の読み込み失敗、新規作成します:`, err.message);
+      }
+    }
+
+    let updateCount = 0;
+    let deleteCount = 0;
+    const errors = [];
+
+    // Sheets レコードを CSV フォーマットと同じ方法で処理
+    for (let rowIndex = 0; rowIndex < records.length; rowIndex++) {
+      const record = records[rowIndex];
+
+      const kind = String(record['区分'] || '').trim();
+      const empNo = String(record['社員番号'] || '').trim();
+      const empName = String(record['社員名'] || '').trim();
+      const deptCd = String(record['部署CD'] || String(record['部署コード'] || '')).trim(); // 両形式対応
+      const skillPos = String(record['スキルポジション'] || '').trim();
+      const target = String(record['対象'] || '').trim();
+      const reason = String(record['対象外理由'] || '').trim();
+      const jochoKatenStr = String(record['上長加点'] || '').trim();
+
+      // 区分が空欄またはその他の値はスキップ
+      if (kind !== '1' && kind !== '2') {
+        continue;
+      }
+
+      // 必須項目のバリデーション（区分=1の場合）
+      if (kind === '1') {
+        const missingFields = [];
+        if (!empNo) missingFields.push('社員番号');
+        if (!empName) missingFields.push('社員名');
+        if (!deptCd) missingFields.push('部署CD');
+        if (!skillPos) missingFields.push('スキルポジション');
+        if (!target) missingFields.push('対象');
+
+        if (missingFields.length > 0) {
+          const msg = `行 ${rowIndex + 1}: 必須項目が空欄です（${missingFields.join(', ')}）- スキップします`;
+          errors.push(msg);
+          console.warn(msg);
+          continue;
+        }
+      }
+
+      if (kind === '1') {
+        // 更新/追加処理
+        const targetType = target === '1' ? '対象' : '対象外';
+
+        // 既存社員か確認
+        const isExisting = master.employees.hasOwnProperty(empNo);
+        const existingEmployee = isExisting ? master.employees[empNo] : null;
+
+        // 対象外の場合、理由が空欄なら警告と自動設定
+        let outOfScopeReason = '';
+        if (target === '0') {
+          if (!reason) {
+            console.warn(`[Sheets更新] ${empNo}: 対象外で理由が空欄のため、デフォルト "(理由未設定)" を設定します`);
+            outOfScopeReason = '(理由未設定)';
+          } else {
+            outOfScopeReason = reason;
+          }
+        }
+
+        // 上長加点を数値変換（空欄の場合は既存値または0）
+        let jochoKaten = 0;
+        if (jochoKatenStr) {
+          const parsed = parseInt(jochoKatenStr, 10);
+          jochoKaten = Number.isNaN(parsed) ? 0 : parsed;
+        } else if (isExisting && existingEmployee.jocho_katen !== undefined) {
+          jochoKaten = existingEmployee.jocho_katen;
+        }
+
+        // マージ処理（既存値を維持する項目がある場合）
+        master.employees[empNo] = {
+          emp_no: empNo,
+          emp_name: empName || (existingEmployee?.emp_name || ''),
+          dept_cd: deptCd || (existingEmployee?.dept_cd || ''),
+          skill_position: skillPos || (existingEmployee?.skill_position || ''),
+          target_type: targetType,
+          out_of_scope_reason: outOfScopeReason,
+          jocho_katen: jochoKaten,
+        };
+
+        updateCount++;
+        console.log(`[Sheets更新] ${empNo}: ${targetType}`);
+      } else if (kind === '2') {
+        // 削除処理
+        if (master.employees[empNo]) {
+          delete master.employees[empNo];
+          deleteCount++;
+          console.log(`[Sheets削除] ${empNo}`);
+        }
+      }
+    }
+
+    // ファイルシステムに保存（原子性を確保）
+    const masterDir = path.dirname(masterJsonPath);
+    if (!fs.existsSync(masterDir)) {
+      fs.mkdirSync(masterDir, { recursive: true });
+    }
+
+    const tempPath = `${masterJsonPath}.tmp`;
+    master.generatedAt = new Date().toISOString();
+    master.updatedAt = new Date().toISOString();
+
+    try {
+      fs.writeFileSync(tempPath, JSON.stringify(master, null, 2), 'utf-8');
+      // 原子的に置換
+      if (fs.existsSync(masterJsonPath)) {
+        fs.unlinkSync(masterJsonPath);
+      }
+      fs.renameSync(tempPath, masterJsonPath);
+    } catch (err) {
+      if (fs.existsSync(tempPath)) {
+        fs.unlinkSync(tempPath);
+      }
+      throw new Error(`employee_master.json の保存に失敗: ${err.message}`);
+    }
+
+    console.log(`[Sheets更新完了] 更新: ${updateCount}件、削除: ${deleteCount}件`);
+    if (errors.length > 0) {
+      console.warn(`[Sheets更新] バリデーションエラー: ${errors.length}件`);
+    }
+
+    return {
+      ok: true,
+      updateCount,
+      deleteCount,
+      errors,
+      message: `スプレッドシートから社員マスタを更新しました（更新: ${updateCount}件、削除: ${deleteCount}件）`,
+    };
+  } catch (err) {
+    console.error('[Sheets更新] エラー:', err.message);
+    return {
+      ok: false,
+      updateCount: 0,
+      deleteCount: 0,
+      errors: [err.message],
+      message: `エラー: ${err.message}`,
+    };
+  }
+}
+
 module.exports = {
   buildEmployeeMaster,
   loadEmployeeMaster,
   updateEmployeeMasterFromCsv,
+  updateEmployeeMasterFromSpreadsheetUrl,
+  updateEmployeeMasterFromSheetObjects,
   generateMasterDiffReport,
   computeFileHash,
   sourceHasChanged,

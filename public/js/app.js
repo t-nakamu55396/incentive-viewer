@@ -2188,6 +2188,218 @@ function initAdmin() {
       if (file) handleUpload(kind, zone, file);
     });
   });
+
+  // Googleスプレッドシート連携（OAuth 2.0）の初期化
+  if (isAdminMode) {
+    initGoogleSheetsOAuth();
+  }
+
+  // 旧版：Googleスプレッドシート連携ボタン（URL ベース）のイベントハンドラーを追加
+  const btnSyncSpreadsheet = document.getElementById('btn-sync-spreadsheet');
+  if (btnSyncSpreadsheet && !document.getElementById('btn-google-login')) {
+    // OAuth 版がない場合のみ従来版を使用
+    btnSyncSpreadsheet.addEventListener('click', async () => {
+      await handleSyncSpreadsheet();
+    });
+  }
+}
+
+/**
+ * Google Sheets OAuth 2.0 連携の初期化
+ */
+function initGoogleSheetsOAuth() {
+  // ページ読み込み時に認証状態を確認
+  checkGoogleAuthStatus();
+
+  // Google ログインボタンの イベントハンドラー
+  const btnLogin = document.getElementById('btn-google-login');
+  if (btnLogin) {
+    btnLogin.addEventListener('click', handleGoogleLogin);
+  }
+
+  // スプレッドシート更新ボタンのイベントハンドラー
+  const btnSync = document.getElementById('btn-sync-spreadsheet');
+  if (btnSync) {
+    btnSync.addEventListener('click', handleSyncSpreadsheetOAuth);
+  }
+}
+
+/**
+ * Google 認証状態を確認・UI を更新する
+ */
+async function checkGoogleAuthStatus() {
+  try {
+    const res = await adminFetch('/api/admin/google/status');
+    const status = await res.json();
+
+    const badge = document.getElementById('google-auth-badge');
+    const btnLogin = document.getElementById('btn-google-login');
+    const inputGroup = document.getElementById('spreadsheet-input-group');
+    const btnSync = document.getElementById('btn-sync-spreadsheet');
+
+    if (!badge) return;
+
+    if (status.connected) {
+      // 連携済み
+      badge.textContent = '✅ 連携済み';
+      badge.className = 'rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700';
+      btnLogin.classList.add('hidden');
+      inputGroup.classList.remove('hidden');
+      btnSync.classList.remove('hidden');
+    } else {
+      // 未連携
+      badge.textContent = '❌ 未連携';
+      badge.className = 'rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700';
+      btnLogin.classList.remove('hidden');
+      inputGroup.classList.add('hidden');
+      btnSync.classList.add('hidden');
+    }
+  } catch (err) {
+    console.error('[Google Auth Status] エラー:', err);
+    const badge = document.getElementById('google-auth-badge');
+    if (badge) {
+      badge.textContent = '⚠️ エラー';
+      badge.className = 'rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700';
+    }
+  }
+}
+
+/**
+ * Google ログインボタンの クリックハンドラー
+ */
+async function handleGoogleLogin() {
+  try {
+    const res = await adminFetch('/api/admin/google/auth-url');
+    const data = await res.json();
+
+    if (data.url) {
+      // Google ログイン画面へリダイレクト
+      window.location.href = data.url;
+    } else {
+      alert('Google 認証 URL の取得に失敗しました');
+    }
+  } catch (err) {
+    console.error('[Google Login] エラー:', err);
+    alert(`エラー: ${err.message}`);
+  }
+}
+
+/**
+ * Google Sheets から社員マスタを同期する処理（OAuth 2.0 版）
+ */
+async function handleSyncSpreadsheetOAuth() {
+  const idInput = document.getElementById('cfg-spreadsheet-id');
+  const btn = document.getElementById('btn-sync-spreadsheet');
+  const alertBox = document.getElementById('spreadsheet-sync-alert');
+
+  if (!idInput || !btn || !alertBox) return;
+
+  const spreadsheetId = idInput.value.trim();
+  if (!spreadsheetId) {
+    showAlert(alertBox, 'error', '<b>スプレッドシート ID を入力してください。</b>');
+    return;
+  }
+
+  btn.disabled = true;
+  showAlert(alertBox, 'warn', '<b>スプレッドシートから取得中…</b>お待ちください。');
+
+  try {
+    const res = await adminFetch('/api/admin/employee-master/sync-spreadsheet-oauth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spreadsheetId, sheetName: '社員マスタ' }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      const errors = data.errors || [];
+      const errorList = errors.length > 0 ? errors : [data.message || 'エラーが発生しました'];
+      showAlert(alertBox, 'error', `<b>${escapeHtml(data.message || 'エラー')}</b>`, errorList);
+      return;
+    }
+
+    // 成功
+    showAlert(alertBox, 'success', `<b>✨ 社員マスタを更新しました</b>`, [
+      `更新: ${data.updateCount}件`,
+      `削除: ${data.deleteCount}件`,
+      `社員総数: ${data.totalEmployees}名`,
+    ]);
+
+    // 画面を自動リロード（3秒後）
+    setTimeout(() => {
+      console.log('[OAuth Sheets連携] 3秒後に画面をリロード...');
+      location.reload();
+    }, 3000);
+  } catch (err) {
+    console.error('[OAuth Sheets連携] エラー:', err);
+    showAlert(alertBox, 'error', `<b>通信エラーが発生しました</b>`, [err.message]);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/**
+ * Googleスプレッドシートから社員マスタを同期する処理
+ */
+async function handleSyncSpreadsheet() {
+  const urlInput = document.getElementById('cfg-spreadsheet-url');
+  const btn = document.getElementById('btn-sync-spreadsheet');
+  const alertBox = document.getElementById('spreadsheet-sync-alert');
+
+  if (!urlInput) return;
+
+  const spreadsheetUrl = urlInput.value.trim();
+  if (!spreadsheetUrl) {
+    showAlert(alertBox, 'error', '<b>スプレッドシートURLを入力してください。</b>');
+    return;
+  }
+
+  // URLのフォーマット検証（簡易）
+  if (!spreadsheetUrl.includes('docs.google.com/spreadsheets')) {
+    showAlert(alertBox, 'error', '<b>Googleスプレッドシートの URLを入力してください。</b>', [
+      '例: https://docs.google.com/spreadsheets/d/1abc...xyz/edit',
+    ]);
+    return;
+  }
+
+  btn.disabled = true;
+  showAlert(alertBox, 'warn', '<b>スプレッドシートから取得中…</b>お待ちください。');
+
+  try {
+    const res = await adminFetch('/api/admin/employee-master/sync-spreadsheet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spreadsheetUrl }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      const errors = data.errors || [];
+      const errorList = errors.length > 0 ? errors : [data.message || 'エラーが発生しました'];
+      showAlert(alertBox, 'error', `<b>${escapeHtml(data.message || 'エラー')}</b>`, errorList);
+      return;
+    }
+
+    // 成功
+    showAlert(alertBox, 'success', `<b>✨ 社員マスタを更新しました</b>`, [
+      `更新: ${data.updateCount}件`,
+      `削除: ${data.deleteCount}件`,
+      `社員総数: ${data.totalEmployees}名`,
+    ]);
+
+    // 画面を自動リロード（3秒後）
+    setTimeout(() => {
+      console.log('[Sheets連携] 3秒後に画面をリロード...');
+      location.reload();
+    }, 3000);
+  } catch (err) {
+    console.error('[Sheets連携] エラー:', err);
+    showAlert(alertBox, 'error', `<b>通信エラーが発生しました</b>`, [err.message]);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 /** ファイルをbase64化してサーバーに送信し、結果アラートを描画する。 */
