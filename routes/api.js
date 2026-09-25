@@ -20,6 +20,8 @@ const { getAuthUrl, handleCallback, getAuthStatus, fetchSpreadsheetData } = requ
 // 【Phase 2】統合ストア API をインポート
 const {
   loadUnifiedStore,
+  loadUnifiedStoreSync,
+  saveUnifiedStore,
   updateEmployee,
   updateProject,
   copyBetweenModes,
@@ -460,14 +462,9 @@ router.post('/admin/upload', (req, res) => {
     if (!fs.existsSync(DRAFT_DATA_DIR)) {
       fs.mkdirSync(DRAFT_DATA_DIR, { recursive: true });
       // public フォルダからマスタファイルをコピー（初期化）
-      const csvNames = ['基準pt.csv', '集計.csv', '抽出データ(ALL).csv'];
-      for (const csvName of csvNames) {
-        const publicPath = path.join(PUBLIC_DATA_DIR, csvName);
-        const draftPath = path.join(DRAFT_DATA_DIR, csvName);
-        if (fs.existsSync(publicPath) && !fs.existsSync(draftPath)) {
-          fs.copyFileSync(publicPath, draftPath);
-        }
-      }
+      // 【v7.1.0】CSV 取込時の public → draft コピー処理削除
+      // 理由：不必要なファイル同期により、下書きデータが意図しないタイミングで上書きされるため
+      // draft フォルダが存在しない場合は、ディレクトリ作成時に自動処理される
     }
 
     // 1) 受信データを一時ファイルへ（元のバイト列＝文字コードを保持）
@@ -1937,73 +1934,111 @@ router.get('/admin/works-list', async (req, res) => {
       }
     });
 
-    // 対工期チェック用マップ（抽出データ.csv + 社員別対象フラグ考慮）
-    // user_overrides.json から社員別の対象/対象外フラグを読み込む
+    // 対工期チェック用マップ（抽出データ.csv + 社員別・工番別対象フラグ考慮）
+    // unified_store.json から社員レベル・工番レベルの対象/対象外フラグを読み込む
     let projectOverrides = {};
+    let employeeOverrides = {};
     let employeeMaster = {};
     try {
       const unifiedStore = await loadUnifiedStore('draft');
       projectOverrides = unifiedStore.overrides?.projects || {};
-      // 社員マスタを読み込む（employee_master.json の対象外判定に使用）
-      const masterJsonDir = path.join(DRAFT_DATA_DIR, 'master');
-      const masterData = loadMastersAuto(masterJsonDir);
+      employeeOverrides = unifiedStore.overrides?.employees || {};
+      // 【v7.2.6修復】社員マスタを直接読み込む（loadMastersAuto() では .employees が存在しないため）
+      // 【v7.2.7修復】employee_master.json は data/draft/ 直下に位置
+      const masterPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+      const masterData = JSON.parse(fs.readFileSync(masterPath, 'utf-8'));
       employeeMaster = masterData.employees || {};
     } catch (err) {
       // 読み込み失敗時は空のオブジェクト（検索ロジックには影響しない）
       console.warn('【v5.0.13】マスタ読み込みに失敗:', err.message);
     }
 
-    // 【v5.0.13修復 最終版】対工期未入力判定：対象外社員を完全除外・対象社員のみ対工期をチェック
+    // 【v7.2.5修復】ステップ 3 と 5 の一貫性確保
+    // ステップ 3・5 の両方で validEmpIds を使用するため、先に定義
+    const draftData = getDraftRanking();
+    const validEmpIds = new Set(
+      (draftData.allEmployees || []).map(e => String(e.社員番号 || '').trim())
+    );
+
+    // 【v7.2.4最適化】対工期未入力判定：単一ループで対象社員の存在と未入力を判定
     const hasNoPeriodMap = new Map();
+    const hasTargetEmployeeMap = new Map(); // 対象社員が1名以上存在する工番
 
     extractData.forEach(row => {
       const no = String(row.工番 || '').trim();
       const empId = String(row.社員番号 || '').trim();
-      const normEmpId = empId.padStart(8, '0'); // 社員番号をゼロ埋め正規化
+      const normEmpId = empId.padStart(8, '0');
       const csvTargetFlg = String(row.対象FLG || '').trim();
 
       if (!no || !empId) return;
 
-      // 【重要】社員レベル（employee_master.json）で対象外判定
-      const masterEmp = employeeMaster?.employees?.[normEmpId] || employeeMaster?.employees?.[empId];
+      // 【v7.2.5修復】allEmployees に存在する社員のみ処理
+      // ※ ステップ 5 の社員数カウントとの一貫性確保
+      if (!validEmpIds.has(empId)) return;
+
+      // --- 対象/対象外の5段階判定 ---
+      // 1. 社員マスタ (employee_master.json)
+      // 【v7.2.5修復】employeeMaster は既に employees オブジェクト（Line 1949）のため、.employees を削除
+      const masterEmp = employeeMaster?.[normEmpId] || employeeMaster?.[empId];
       if (masterEmp && masterEmp.target_type === '対象外') return;
 
-      // 工番×社員レベル（unified_store.overrides.projects）のオーバーライド情報を取得
-      const empProjectOverride = projectOverrides[no]?.[normEmpId] || projectOverrides[no]?.[empId];
+      // 2. 社員レベル手修正 (unified_store.overrides.employees)
+      const empOverride = employeeOverrides?.[normEmpId] || employeeOverrides?.[empId];
+      if (empOverride && empOverride.isTarget === false) return;
 
-      // 【重要】社員別の対象判定：explicit true のみ「対象」と判定（チェックON）
-      // オーバーライドが存在する場合は isTarget === true（明示的に対象）
-      // オーバーライドが未設定で CSV の対象FLG === '1' の場合は対象
-      const isTarget = empProjectOverride?.isTarget !== undefined
-        ? empProjectOverride.isTarget === true  // ← !== false から === true に厳格化
-        : csvTargetFlg === '1';
+      // 3. 工番レベル手修正 (unified_store.overrides.projects)
+      // 【v7.2.4修復】empId のゼロ埋めなしと両方をチェック
+      const empProjectOverride = projectOverrides[no]?.[normEmpId] || projectOverrides[no]?.[empId] || projectOverrides[no]?.[String(empId)];
 
-      // 対象外の社員（チェックOFF）はスキップ：対工期未入力の評価対象外
+      // 4. 最終的な isTarget の決定
+      // 【v7.2.4修復】工番レベル手修正を最優先（isTarget=false の場合は必ずスキップ）
+      let isTarget = false;
+      if (empProjectOverride !== undefined) {
+        // 工番レベル手修正が存在する場合、その isTarget を絶対優先
+        if (empProjectOverride.isTarget !== undefined) {
+          isTarget = empProjectOverride.isTarget === true;
+        } else {
+          // progress のみ存在する場合は、CSV値に基づく
+          isTarget = csvTargetFlg === '1';
+        }
+      } else if (empOverride !== undefined && empOverride.isTarget !== undefined) {
+        // 社員レベル手修正が存在する場合、その値を使用
+        isTarget = empOverride.isTarget === true;
+      } else {
+        // 手修正がない場合のみ、CSV の対象FLG を参照
+        isTarget = csvTargetFlg === '1';
+      }
+
+      // 対象外社員は完全スキップ（対工期未入力の評価対象外）
       if (!isTarget) return;
 
-      // 対象社員（チェックON）の対工期入力を検証
-      const overrideProgress = empProjectOverride?.progress;
-      // 【v5.0.14修復】CSV カラム名を「対工期（入力）」に修正（「対工期」は未定義）
-      const csvProgress = row['対工期（入力）'] || row.対工期;
+      // 【対象社員のみ到達】この工番には対象社員が存在することをフラグ化
+      hasTargetEmployeeMap.set(no, true);
 
-      // 値が存在するかチェック (null, undefined, 空文字 以外は「入力済み」とみなす。0 や 0.00 も入力済み扱い)
+      // 対工期の未入力判定
+      const overrideProgress = empProjectOverride?.progress;
+      const csvProgress = row['対工期（入力）'] || row.対工期;
       const rawProgress = (overrideProgress !== undefined && overrideProgress !== null && overrideProgress !== '')
         ? overrideProgress
         : csvProgress;
 
       const isBlank = (rawProgress === undefined || rawProgress === null || String(rawProgress).trim() === '');
 
-      // 対象社員（チェックON）で対工期が未入力の場合のみ未入力マップに登録
+      // 対象社員の中で対工期が未入力の場合のみ記録
       if (isBlank) {
         hasNoPeriodMap.set(no, true);
       }
     });
 
+    // 【クリーンアップ】対象社員が1人もいない工番（全員対象外）を未入力マップから確実に除外
+    for (const workNo of hasNoPeriodMap.keys()) {
+      if (!hasTargetEmployeeMap.has(workNo)) {
+        hasNoPeriodMap.delete(workNo);
+      }
+    }
+
     // 【v5.0.14修復最終版】社員数カウント（allEmployees に存在する社員のみ）
-    const draftData = getDraftRanking();
-    const validEmpIds = new Set(
-      (draftData.allEmployees || []).map(e => String(e.社員番号 || '').trim())
-    );
+    // 【v7.2.5修復】validEmpIds は Line 1955 で先に定義済み（重複定義削除）
 
     const csvEmpCountMap = new Map();
     extractData.forEach(row => {
@@ -2233,6 +2268,104 @@ router.delete('/admin/archive/:periodKey', (req, res) => {
   } catch (err) {
     console.error('アーカイブ削除エラー:', err);
     res.status(500).json({ ok: false, error: `アーカイブ削除に失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * 【v7.0.0】POST /api/admin/start-new-period
+ * 現在の draft ランキングをアーカイブとして保存、
+ * 手修正データをリセット、表示設定をクリアして新期を開始。
+ * Body: { termNo, quarter, periodLabel, periodKey? }
+ */
+router.post('/admin/start-new-period', (req, res) => {
+  try {
+    const { termNo, quarter, periodLabel, periodKey: clientPeriodKey } = req.body;
+
+    // 1. periodKey の決定
+    let periodKey = clientPeriodKey;
+    if (!periodKey && termNo && quarter) {
+      const quarterCode = String(quarter).replace(/[^\w]/g, '');
+      periodKey = `${termNo}_${quarterCode}`;
+    }
+    if (!periodKey || !periodLabel) {
+      return res.status(400).json({ ok: false, error: 'periodKey (または termNo+quarter) と periodLabel を指定してください。' });
+    }
+
+    initArchivesDir();
+
+    // 2. draft ランキングをアーカイブとして保存
+    const ranking = getDraftRanking();
+    const draftConfig = getDisplayConfig('draft');
+
+    // 受賞者情報を読み込み
+    let awardeeInfo = null;
+    const awardeeInfoPath = path.join(DRAFT_DATA_DIR, 'master', 'awardee_info.json');
+    if (fs.existsSync(awardeeInfoPath)) {
+      try {
+        awardeeInfo = JSON.parse(fs.readFileSync(awardeeInfoPath, 'utf8'));
+      } catch (e) {
+        console.warn('受賞者情報の読み込みに失敗:', e.message);
+      }
+    }
+
+    const archiveData = {
+      version: '1.0',
+      periodKey,
+      periodLabel,
+      savedAt: new Date().toISOString(),
+      ranking,
+      config: draftConfig,
+      awardeeInfo,
+      masters: ranking.masters || null,
+      departments: ranking.departments || null,
+    };
+
+    const archivePath = path.join(ARCHIVES_DIR, `${periodKey}.json`);
+    fs.writeFileSync(archivePath, JSON.stringify(archiveData, null, 2), 'utf8');
+    console.log(`【新期開始】アーカイブ保存: ${periodKey} (${periodLabel})`);
+
+    // 3. draft の overrides と config をリセット
+    const unifiedStore = loadUnifiedStoreSync('draft');
+
+    // overrides をクリア
+    unifiedStore.overrides = {
+      employees: {},
+      projects: {}
+    };
+
+    // config をクリア
+    unifiedStore.config = {
+      termNo: '',
+      quarter: '',
+      periodLabel: '',
+      startDate: '',
+      endDate: '',
+      title: '',
+      periodKey: '',
+      generatedAt: new Date().toISOString()
+    };
+
+    // 同期的に保存（atomic write: temp ファイル → rename）
+    const tempPath = path.join(DRAFT_DATA_DIR, 'unified_store.json.tmp');
+    fs.writeFileSync(tempPath, JSON.stringify(unifiedStore, null, 2), 'utf8');
+    fs.renameSync(tempPath, path.join(DRAFT_DATA_DIR, 'unified_store.json'));
+    console.log('【新期開始】draft の overrides と config をリセット');
+
+    // 4. draft ランキングを再集計
+    recalculateDraft();
+    console.log('【新期開始】draft ランキングを再集計');
+
+    // 5. 本番公開済みの設定を返す
+    const publicConfig = getDisplayConfig('public');
+
+    res.json({
+      ok: true,
+      message: `${periodLabel} をアーカイブ保存し、新期の準備が完了しました。`,
+      publicConfig
+    });
+  } catch (err) {
+    console.error('【新期開始】エラー:', err);
+    res.status(500).json({ ok: false, error: `新期開始に失敗しました: ${err.message}` });
   }
 });
 
