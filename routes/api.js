@@ -56,12 +56,6 @@ function buildColumnIndex(records) {
 // validate は「読込済みデータ配列」を検査する共通関数に委譲する。
 // 一時ファイル経由で読むことで、既存ローダーの文字コード判定をそのまま再利用する。
 const UPLOAD_TARGETS = {
-  // 【v6.0.0廃止】extract: 抽出データ.csv は廃止、extractAll から動的抽出に統一
-  // extract: {
-  //   label: '抽出データ.csv',
-  //   path: path.join(DRAFT_DATA_DIR, '抽出データ.csv'),
-  //   validate(tmpPath) { ... },
-  // },
   'extract-all': {
     label: '抽出データ(ALL).csv',
     path: path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv'),
@@ -70,28 +64,23 @@ const UPLOAD_TARGETS = {
       return validateAllExtractLayout(records, { label: '抽出データ(ALL).csv' });
     },
   },
-  // 注: v2.17.0 以降、集計.csv は自動生成キャッシュのため、手動アップロード機能は廃止
-  // アップロード要求があった場合はエラーを返す
+  // 集計.csv は自動生成キャッシュのため、手動アップロードは禁止
   shuukei: {
     label: '集計.csv',
     path: path.join(DRAFT_DATA_DIR, '集計.csv'),
     validate(tmpPath) {
-      // 集計.csv の手動アップロードは禁止（自動生成のみ）
       throw new Error('集計.csv は自動生成キャッシュです。手動アップロードはできません。マスタ変更後に自動的に再生成されます。');
     },
   },
-  // 社員マスタ.csv: 社員情報の更新・削除用（v2.18.0 以降）
   'employee-master': {
     label: '社員マスタ.csv',
     path: path.join(DRAFT_DATA_DIR, '社員マスタ.csv'),
     validate(tmpPath) {
-      // 基本的な CSV 読み込み可否をチェック
       try {
         const { records } = loadCsvObjects(tmpPath);
         if (!records || records.length === 0) {
           return { ok: false, errors: ['社員マスタ.csv が空です'], warnings: [] };
         }
-        // 必須列の存在確認
         const firstRecord = records[0];
         const requiredColumns = ['社員番号', '対象'];
         const missingColumns = requiredColumns.filter(col => !(col in firstRecord));
@@ -104,7 +93,6 @@ const UPLOAD_TARGETS = {
       }
     },
   },
-  // 注: v3.0以降、基準pt.csvはJSONマスタで管理。CSVアップロードは廃止予定（v4.0で完全削除予定）
 };
 
 /** 表示設定（タイトル・集計期間）を返す。 */

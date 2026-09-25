@@ -5,7 +5,7 @@ const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
 const { loadMastersAuto, validateMastersJson } = require('./data/masters');
 // 【v5.0.4修復】loadDeficiencyReasons 削除（不備理由廃止）
-const { loadExcludedEmployees, loadValidEmployeeIds, loadAiEvaluations, loadTargetFlags } = require('./data/shuukei');
+// 【v7.2.0】集計.csv 完全廃止に伴い、shuukei.js のインポート削除
 const { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours, loadAllExtractWorkDetails, loadFilteredRecordsFromAll } = require('./data/extractAll');
 const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
@@ -24,31 +24,23 @@ const PUBLIC_DATA_DIR = path.join(DATA_DIR, 'public');
 const DRAFT_DATA_DIR = path.join(DATA_DIR, 'draft');
 
 // 本番公開用・下書き用 CSV パスの取得関数
-// 【v6.0.0】data フィールド削除：抽出データ.csv は廃止、extractAll（抽出データ(ALL).csv）から動的抽出に一本化
 function getCsvPaths(mode = 'public') {
   const dir = mode === 'public' ? PUBLIC_DATA_DIR : DRAFT_DATA_DIR;
   return {
-    // data: path.join(dir, '抽出データ.csv'),  // 【v6.0.0廃止】extractAll から動的抽出に統一
     master: path.join(dir, '基準pt.csv'),
-    shuukei: path.join(dir, '集計.csv'),
     extractAll: path.join(dir, '抽出データ(ALL).csv'),
   };
 }
 
-// 本番公開用・下書き用 CSV パス（公開用は初期化時に）
-// 【v6.0.0廃止】DATA_CSV, DRAFT_DATA_CSV は extractAll から動的抽出に統一
-// const DATA_CSV = path.join(PUBLIC_DATA_DIR, '抽出データ.csv');  // 【v6.0.0廃止】
+// 本番公開用・下書き用 CSV パス
 const MASTER_CSV = path.join(PUBLIC_DATA_DIR, '基準pt.csv');
-const SHUUKEI_CSV = path.join(PUBLIC_DATA_DIR, '集計.csv');
 const EXTRACT_ALL_CSV = path.join(PUBLIC_DATA_DIR, '抽出データ(ALL).csv');
 
 // draft 用 CSV パス定義
-// const DRAFT_DATA_CSV = path.join(DRAFT_DATA_DIR, '抽出データ.csv');  // 【v6.0.0廃止】
 const DRAFT_MASTER_CSV = path.join(DRAFT_DATA_DIR, '基準pt.csv');
-const DRAFT_SHUUKEI_CSV = path.join(DRAFT_DATA_DIR, '集計.csv');
 const DRAFT_EXTRACT_ALL_CSV = path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv');
 
-// 【v3.0】部署マスタファイルのパス定義
+// 部署マスタファイルのパス定義
 function getDepartmentMasterPath(mode = 'public') {
   const dir = mode === 'public' ? PUBLIC_DATA_DIR : DRAFT_DATA_DIR;
   return path.join(dir, 'master', 'department_master.json');
@@ -235,33 +227,26 @@ function recalculateDraft() {
 function reload(mode = 'draft') {
   const dir = mode === 'public' ? PUBLIC_DATA_DIR : DRAFT_DATA_DIR;
   const csvPaths = getCsvPaths(mode);
-  // 【v6.0.0廃止】const dataCsvPath = csvPaths.data;  // extractAll から動的抽出に統一
   const masterCsvPath = csvPaths.master;
   const shuukeiCsvPath = csvPaths.shuukei;
   const extractAllCsvPath = csvPaths.extractAll;
 
   // 本番公開モードで初回読み込みの場合、data/ 直下にファイルが存在しれば public/ へコピー
-  // 【v6.0.0廃止】抽出データ.csv は不要（extractAll から動的抽出に統一）
   if (mode === 'public' && !fs.existsSync(PUBLIC_DATA_DIR)) {
     fs.mkdirSync(PUBLIC_DATA_DIR, { recursive: true });
-    // const legacyDataCsv = path.join(DATA_DIR, '抽出データ.csv');  // 【v6.0.0廃止】
     const legacyMasterCsv = path.join(DATA_DIR, '基準pt.csv');
     const legacyShuukeiCsv = path.join(DATA_DIR, '集計.csv');
     const legacyExtractAllCsv = path.join(DATA_DIR, '抽出データ(ALL).csv');
-    // if (fs.existsSync(legacyDataCsv)) fs.copyFileSync(legacyDataCsv, dataCsvPath);  // 【v6.0.0廃止】
     if (fs.existsSync(legacyMasterCsv)) fs.copyFileSync(legacyMasterCsv, masterCsvPath);
     if (fs.existsSync(legacyShuukeiCsv)) fs.copyFileSync(legacyShuukeiCsv, shuukeiCsvPath);
     if (fs.existsSync(legacyExtractAllCsv)) fs.copyFileSync(legacyExtractAllCsv, extractAllCsvPath);
   }
 
-  // ディレクトリが無ければ作成・初期化（draft mode）
-  // または、必要なファイルが不足していれば public からコピー
-  // 【v6.0.0廃止】抽出データ.csv は不要（extractAll から動的抽出に統一）
+  // 【v7.0.0修復】ディレクトリが無い初回起動時のみ作成・初期化
+  // draft フォルダが既に存在する場合は、一部ファイルが存在しなくても public からのコピーを行わない
+  // 理由：既存の下書きデータ（手修正、unified_store.json など）を保全するため
   const csvNames = ['基準pt.csv', '集計.csv', '抽出データ(ALL).csv'];  // 抽出データ.csv 削除
-  const masterFiles = ['基準pt.csv', '集計.csv', '抽出データ(ALL).csv'];
-  const needsInitialization = mode === 'draft' &&
-    (!fs.existsSync(DRAFT_DATA_DIR) ||
-     masterFiles.some(f => !fs.existsSync(path.join(DRAFT_DATA_DIR, f))));
+  const needsInitialization = mode === 'draft' && !fs.existsSync(DRAFT_DATA_DIR);
 
   if (needsInitialization) {
     if (!fs.existsSync(DRAFT_DATA_DIR)) {
@@ -318,18 +303,9 @@ function reload(mode = 'draft') {
     // ⚠️ 警告のみ（エラーではなく継続）
   }
 
-  // 集計.csv は無くても動作させる（対象外者除外・有効社員フィルタリングが無効になるだけ）。
-  // 【v5.0.4修復】不備理由は廃止（employee_master.json の out_of_scope_reason を使用）
+  // 【v7.2.0】集計.csv 完全廃止 - 対象外者除外・有効社員フィルタリングは employee_master.json ベースで管理
   let excluded = new Set();
-  let validEmployeeIds = new Set(); // 有効な社員番号（集計.csv の社員マスタ）
-  if (fs.existsSync(shuukeiCsvPath)) {
-    try {
-      excluded = loadExcludedEmployees(shuukeiCsvPath);
-      validEmployeeIds = loadValidEmployeeIds(shuukeiCsvPath);
-    } catch (e) {
-      console.warn(`${mode} の集計.csv の読み込みに失敗（対象外者除外・有効社員フィルタリングなしで継続）:`, e.message);
-    }
-  }
+  let validEmployeeIds = new Set();
   // 抽出データ(ALL).csv は無くても動作させる（対象外案件の表示が無効になるだけ）。
   let allWorks = new Map();
   // v3.4.0: 抽出データ.csv のデフォルト値設定用に、工番→時間情報も読み込む
@@ -345,29 +321,12 @@ function reload(mode = 'draft') {
       console.warn(`${mode} の抽出データ(ALL).csv の読み込みに失敗（対象外案件なしで継続）:`, e.message);
     }
   }
-  // 【v6.0.0廃止】抽出データ.csv から対象外理由を読み込む処理は削除
+
   // 対象外理由は employee_master.json の out_of_scope_reason から取得
   let outOfScopeReasons = new Map();  // 空Mapで初期化（後方互換性のため保持）
-  // AI評価は集計.csv から読み込む（AI評価列が無い場合は空Mapが返される）。
   let aiEvaluations = new Map();
-  if (fs.existsSync(shuukeiCsvPath)) {
-    try {
-      aiEvaluations = loadAiEvaluations(shuukeiCsvPath);
-    } catch (e) {
-      console.warn(`${mode} の集計.csv のAI評価読み込みに失敗（AI評価表示なしで継続）:`, e.message);
-    }
-  }
-  // 対象フラグを集計.csv から読み込む（v2.18.0 以降）
-  // 集計.csv の「支給対象区分」列から 社員番号 → "対象"/"対象外" のMapを構築
+  // 【v7.2.0】対象フラグは集計.csv から廃止 - employee_master.json のみから参照
   let targetFlags = new Map();
-  if (fs.existsSync(shuukeiCsvPath)) {
-    try {
-      targetFlags = loadTargetFlags(shuukeiCsvPath);
-      console.log(`${mode} モード: 集計.csv から ${targetFlags.size} 件の対象フラグを読み込みました`);
-    } catch (e) {
-      console.warn(`${mode} の集計.csv の対象フラグ読み込みに失敗（フィルタリングなしで継続）:`, e.message);
-    }
-  }
   // employee_master.json を読み込む（マスタ駆動型計算用）
   // ファイルパスを正確に指定（ディレクトリではなくファイルパスを渡す）
   const employeeMasterPath = fs.existsSync(path.join(masterJsonPath, 'employee_master.json'))
@@ -733,24 +692,10 @@ function reload(mode = 'draft') {
     })();
   }
 
-  // 【v2.17.0】集計.csv を自動生成するステップ
-  // draft モードのみ（public は手動で管理）
-  // buildRanking() の結果（rankingAllEmployees）を含む全ランキング（対象外含む）から集計.csv を生成
-  if (mode === 'draft') {
-    try {
-      // 全ランキング（対象・対象外両方）を CSV 形式に変換
-      // rankingAllEmployees は applyUserOverrides 前の全社員ランキング（不備フラグ付き）
-      const csvRows = rankingToCsv(rankingAllEmployees);
-      const csvText = csvRowsToText(csvRows);
-
-      // 下書き用集計.csv に書き込み
-      fs.writeFileSync(shuukeiCsvPath, csvText, 'utf-8');
-      console.log(`[${new Date().toISOString()}] 集計.csv を自動生成しました: ${shuukeiCsvPath}`);
-    } catch (err) {
-      console.warn(`[${new Date().toISOString()}] 集計.csv の自動生成に失敗（スキップします）:`, err.message);
-      // エラーが発生してもシステム継続（ユーザーには影響しない）
-    }
-  }
+  // 【v7.1.0】集計.csv 自動生成処理の完全停止
+  // 理由：サーバー起動時に集計.csv を上書きすると、手修正データ（unified_store.json や overrides）と矛盾が生じる
+  // ユーザーが CSV を手動取り込みするまで、既存の下書き集計.csv を保全する
+  // 集計.csv は下書きのポイント計算に影響しないため（buildRanking() 時点で集計済み）、自動生成不要
 
   console.log(`[${new Date().toISOString()}] ${mode} モードのデータを再読み込みしました（対象者: ${ranking.length}名）`);
   return newCache;
@@ -790,7 +735,7 @@ function publishDraft() {
   const csvFiles = [
     { draft: draftPaths.data, public: publicPaths.data },
     { draft: draftPaths.master, public: publicPaths.master },
-    { draft: draftPaths.shuukei, public: publicPaths.shuukei },
+    // 【v7.2.0】集計.csv のコピー削除
     { draft: draftPaths.extractAll, public: publicPaths.extractAll },
   ];
 
@@ -842,9 +787,21 @@ function publishDraft() {
     fs.copyFileSync(draftConfigFile, publicConfigFile);
   }
 
+  // 【v7.0.0】本番公開時にタイムスタンプを追加
+  const publishedAt = new Date().toISOString();
+  try {
+    if (fs.existsSync(publicConfigFile)) {
+      const config = JSON.parse(fs.readFileSync(publicConfigFile, 'utf8'));
+      config.updatedAt = publishedAt;
+      fs.writeFileSync(publicConfigFile, JSON.stringify(config, null, 2), 'utf8');
+    }
+  } catch (e) {
+    console.warn('本番公開時のタイムスタンプ追加に失敗:', e.message);
+  }
+
   // 2) メモリ: draft → public へのディープコピー（独立性を保証）
   cachePublic = JSON.parse(JSON.stringify(cacheDraft));
-  console.log(`[${new Date().toISOString()}] 本番公開実行: 下書きデータ（CSV + JSON マスタ + キャッシュ）が public へ反映されました`);
+  console.log(`[${publishedAt}] 本番公開実行: 下書きデータ（CSV + JSON マスタ + キャッシュ）が public へ反映されました`);
   return cachePublic;
 }
 
@@ -885,12 +842,9 @@ module.exports = {
   applyUserOverrides,
   initializeCache,
   getCsvPaths,
-  // 【v6.0.0廃止】DATA_CSV, DRAFT_DATA_CSV は削除（extractAll から動的抽出に統一）
   MASTER_CSV,
-  SHUUKEI_CSV,
   EXTRACT_ALL_CSV,
   DRAFT_MASTER_CSV,
-  DRAFT_SHUUKEI_CSV,
   DRAFT_EXTRACT_ALL_CSV,
   PUBLIC_DATA_DIR,
   DRAFT_DATA_DIR,
