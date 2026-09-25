@@ -2459,6 +2459,70 @@ data/
     - `public/js/app.js`: saveEmployeeOverrides(), init(), sortTableData(), performSearch() 修復
     - `src/rankingService.js`: projectStatuses を allEmployeesData に追加（フロントエンド修復で対応）
 
+### v5.4.0
+- **【新機能】アーカイブ・過去データ管理機能の完全実装**
+  - **背景と目的:**
+    - 過去期のランキング・配置・受賞者情報をスナップショット保存
+    - period パラメータで過去データ表示切り替え可能
+    - 新期開始時のデータ分離
+  - **実装内容:**
+    1. **API エンドポイント:**
+       - `POST /api/admin/archive`: 本番公開済みデータをスナップショット保存
+       - `GET /api/archives`: 保存済みアーカイブ一覧取得
+       - `DELETE /api/admin/archive/:periodKey`: アーカイブ削除
+       - `GET /api/ranking-archive?period=[periodKey]`: アーカイブまたは公開データ取得
+    2. **フロントエンド:**
+       - `loadArchivesList()`: アーカイブ一覧読み込み・表示
+       - `showArchiveViewBadge()`: アーカイブ表示中の表示バッジ
+       - UI セクション: `cfg-archives-container` でアーカイブ一覧表示
+    3. **スナップショット構造:**
+       - ranking, config, awardeeInfo, masters, departments を保存
+       - period URL パラメータで過去データへ切り替え表示可能
+  - **実装ファイル:** routes/api.js, public/js/app.js, public/index.html
+  - **メリット:**
+    - ✓ 過去期のデータが永続化され復元可能
+    - ✓ ?period=[periodKey] で過去データを一般ユーザーに表示可能
+    - ✓ 新期スタート時の clean slate 実現
+
+### v5.5.0-v5.5.2
+- **【表示設定の draft/public 分離管理】**
+  - **背景:** タイトル・集計期間を draft/public で独立管理
+  - **実装:**
+    - `GET /config` → `getDisplayConfig('public')` で一般ユーザーに公開データを返す
+    - `GET /api/admin/config` → `getDisplayConfig('draft')` で管理者用下書きを返す（管理画面でのみ使用、adminFetch で認証）
+    - `POST /api/admin/config` → `saveDisplayConfig(..., 'draft')` で管理者編集を下書きに保存
+    - `publishDraft()` で display-config.json を draft → public にコピー
+  - **効果:** 下書き編集後、本番公開ボタンを押すまで一般表示に反映されない
+
+### v7.0.0 追加（新期開始ワークフロー）
+- **【新機能】新期開始ワークフロー機能の完全実装**
+  - **背景と目的:**
+    - 現在の draft ランキングをアーカイブ保存
+    - 手修正（overrides）と表示設定（config）をリセット
+    - 新期の集計開始
+  - **実装内容:**
+    1. **エンドポイント: POST /api/admin/start-new-period**
+       - 入力パラメータ: { termNo, quarter, periodLabel, periodKey? }
+       - 処理フロー：
+         - draft ランキングを periodKey で archives/ へ保存（アーカイブ化）
+         - unified_store.overrides 完全クリア（全手修正削除）
+         - unified_store.config クリア（表示設定リセット）
+         - draft ランキング再集計実行（新マスタ反映）
+       - 確認ダイアログで多重実行防止
+    2. **フロントエンド:**
+       - 「🚀 この期を確定し、新期集計を開始」ボタン（管理画面表示設定タブ）
+       - 処理後、警告バナー表示（新期設定入力を促す）
+       - 本番公開済み設定（public config）を返却・表示
+    3. **ロジック:**
+       - overrides リセット → employee/project の手修正が全削除
+       - config リセット → termNo/quarter/periodLabel/集計期間がリセット
+       - 再集計実行 → CSV 基本値のみでランキング再計算
+  - **実装ファイル:** routes/api.js, public/js/app.js
+  - **メリット:**
+    - ✓ 新期スタートの完全なリセットフロー
+    - ✓ 過去期のデータがアーカイブで保全される
+    - ✓ 手修正データが新期に引き継がれない
+
 ### v7.0.0
 - **【Google OAuth 2.0 によるスプレッドシート直接連携機能】**
   - **背景と目的:**
@@ -2538,4 +2602,22 @@ data/
     - ✓ 組織内限定スプレッドシート対応
     - ✓ ボタン1つで全自動更新・再集計
     - ✓ トークン自動更新で長期運用対応
+
+### v7.2.5-v7.2.7
+- **【重大修復】対工期未入力検索の根本バグ修復：employee_master.json 読み込み統一**
+  - **問題：**
+    - 工番「428548-00」など全員対象外の工番が「対工期未入力検索」に表示される
+    - employee_master.json の対象外設定が参照されていない
+  - **根本原因：**
+    - loadMastersAuto() の戻り値に `.employees` フィールドが存在しない
+    - routes/api.js で `employeeMaster = masterData.employees || {}` → 空オブジェクト
+    - 対象外判定ロジックがスキップ → CSV 対象FLG で再判定される
+  - **修復内容：**
+    1. employee_master.json を直接読み込みに統一（工番詳細編集モーダルと統一）
+    2. validEmpIds 重複定義を削除
+    3. パス修正: `data/draft/master/` → `data/draft/`（直接読み込み対応）
+  - **修復効果：**
+    - ✓ 全員対象外の工番（428548-00, 423197-01等）が検索結果から正しく除外
+    - ✓ 5段階判定ロジックが buildRanking() と完全整合
+  - **実装ファイル:** routes/api.js, INVESTIGATION_428548_BUG.md
 
