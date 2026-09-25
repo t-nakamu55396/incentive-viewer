@@ -433,10 +433,11 @@ function reload(mode = 'draft') {
       const allInfo = empWorksMap.get(workNo);
       const hours = Number.isFinite(allInfo.時間) ? allInfo.時間 : 0;
 
-      // 時間が20以下の場合、対象FLGを0に設定
-      if (hours <= 20) {
+      // 時間が20未満の場合、対象FLGを0に設定（20時間はセーフ）
+      if (hours < 20) {
         const beforeFlg = String(rec[COL_DATA_CSV.targetFlg] || '').trim();
         rec[COL_DATA_CSV.targetFlg] = '0';
+        rec[COL_DATA_CSV.reason] = '20時間未満のため';
 
         // ログ用の詳細情報を記録
         const modRecord = {
@@ -445,20 +446,15 @@ function reload(mode = 'draft') {
           hours,
           before: beforeFlg || '未設定',
           after: '0',
-          reasonSet: false,
+          reasonSet: true,
         };
 
-        // 時間が20未満の場合、対象外理由を設定
-        if (hours < 20) {
-          rec[COL_DATA_CSV.reason] = '20時間未満のため';
-          modRecord.reasonSet = true;
-          // outOfScopeReasons にも反映（ツールチップの対象外案件表示用）
-          // 社員ごとに管理するため、社員番号のMapから取得または作成
-          if (!outOfScopeReasons.has(empId)) {
-            outOfScopeReasons.set(empId, new Map());
-          }
-          outOfScopeReasons.get(empId).set(workNo, '20時間未満のため');
+        // outOfScopeReasons にも反映（ツールチップの対象外案件表示用）
+        // 社員ごとに管理するため、社員番号のMapから取得または作成
+        if (!outOfScopeReasons.has(empId)) {
+          outOfScopeReasons.set(empId, new Map());
         }
+        outOfScopeReasons.get(empId).set(workNo, '20時間未満のため');
 
         debugModifiedRecords.push(modRecord);
       }
