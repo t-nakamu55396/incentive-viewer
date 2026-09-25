@@ -242,6 +242,10 @@ function applyDisplayConfig(cfg) {
 }
 
 async function render(data) {
+  // 【修復】「読み込み中...」表示を非表示にする
+  const metaEl = document.getElementById('meta');
+  if (metaEl) metaEl.textContent = '';
+
   const ranking = data.ranking || [];
   // 一覧表示される有効な対象者の総数（対象外者は除外済み・FLG0表示者も算入）
   currentTotal = data.totalEmployees ?? ranking.length;
@@ -836,8 +840,6 @@ function renderCriteria(quality, scale) {
 
 // ===== 表彰台コメント表示（テーマカラー適用） =====
 function renderPodiumComment(row, position = 1) {
-  // v4.1.0: awardeeComment（管理画面で登録）のみを使用
-  // 受賞者コメント.csv は廃止し、管理画面での一元管理に移行
   const comment = row.awardeeComment || '';
 
   const styleDefinitions = {
@@ -859,28 +861,24 @@ function renderPodiumComment(row, position = 1) {
 
   if (!comment || comment.trim() === '') {
     return `
-      <div class="mt-4 rounded-xl p-3.5 shadow-sm relative text-left" style="${styles.rankStyle}">
-        <div class="flex items-center gap-1.5 mb-1.5">
+      <div class="mt-4 rounded-xl p-3 shadow-sm relative text-left" style="${styles.rankStyle}">
+        <div class="flex items-center gap-1.5 mb-0">
           <span style="font-size: 0.85rem;">💬</span>
           <span class="text-[11px] font-bold tracking-wider uppercase" style="color: ${styles.labelColor};">VOICE / 受賞者コメント</span>
         </div>
-        <p class="text-base sm:text-lg text-slate-400 leading-relaxed italic">
-          🔜 Coming Soon...
-        </p>
+        <p class="m-0 pt-0.5 text-base sm:text-lg text-slate-400 leading-snug italic">🔜 Coming Soon...</p>
       </div>`;
   }
 
   const safeComment = escapeHtml(comment).replace(/\r\n|\n/g, '<br>');
 
   return `
-    <div class="mt-4 rounded-xl p-3.5 shadow-sm relative text-left" style="${styles.rankStyle}">
-      <div class="flex items-center gap-1.5 mb-1.5">
+    <div class="mt-4 rounded-xl p-3 shadow-sm relative text-left" style="${styles.rankStyle}">
+      <div class="flex items-center gap-1.5 mb-0">
         <span style="font-size: 0.85rem;">💬</span>
         <span class="text-[11px] font-bold tracking-wider uppercase" style="color: ${styles.labelColor};">VOICE / 受賞者コメント</span>
       </div>
-      <p class="text-base sm:text-lg text-slate-800 leading-relaxed whitespace-pre-line">
-        ${safeComment}
-      </p>
+      <p class="m-0 pt-0.5 text-base sm:text-lg text-slate-800 leading-snug whitespace-pre-line">${safeComment}</p>
     </div>`;
 }
 
@@ -1820,12 +1818,69 @@ function initConfigForm() {
   const periodFromEl = document.getElementById('cfg-period-from');
   const periodToEl = document.getElementById('cfg-period-to');
   const saveBtn = document.getElementById('cfg-save');
-  const archiveSaveBtn = document.getElementById('cfg-archive-save');
+  const startNewPeriodBtn = document.getElementById('cfg-start-new-period');
+  const archiveSaveBtn = document.getElementById('cfg-archive-save'); // 【修復】HTML に存在しない可能性があるため安全に取得
   const alertBox = document.getElementById('cfg-alert');
   const titlePreviewEl = document.getElementById('cfg-title-preview-text');
   const periodPreviewEl = document.getElementById('cfg-period-preview-text');
 
-  if (!termNoEl || !quarterSelectEl || !saveBtn) return;
+  if (!termNoEl || !quarterSelectEl || !saveBtn) {
+    console.warn('initConfigForm: 必須要素が見つかりません。処理をスキップします。');
+    return;
+  }
+
+  // 【v7.0.0】本番公開中の設定を読み込んで右側に表示
+  function loadPublicConfig() {
+    try {
+      fetch('/api/config')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((cfg) => {
+        if (!cfg) {
+          console.warn('本番設定が取得できません');
+          return;
+        }
+
+        // 期・四半期を抽出して表示
+        const titleText = String(cfg.title || '').trim();
+        const termMatch = titleText.match(/(\d+)期/);
+        const quarterMatch = titleText.match(/(第[1-4]四半期|上期|下期|通期)/);
+
+        const termEl = document.getElementById('public-cfg-term');
+        const quarterEl = document.getElementById('public-cfg-quarter');
+        if (termMatch && termEl) termEl.textContent = `${termMatch[1]}期`;
+        if (quarterMatch && quarterEl) quarterEl.textContent = quarterMatch[1];
+
+        // タイトルを表示
+        const titleEl = document.getElementById('public-cfg-title');
+        if (titleEl) titleEl.textContent = titleText || '-';
+
+        // 集計期間を表示
+        const periodText = String(cfg.periodLabel || '').trim();
+        const periodEl = document.getElementById('public-cfg-period');
+        if (periodEl) periodEl.textContent = periodText || '-';
+
+        // 最終更新日時を表示
+        const updatedEl = document.getElementById('public-cfg-updated');
+        if (updatedEl) {
+          const updatedAt = cfg.updatedAt || new Date().toISOString();
+          const date = new Date(updatedAt);
+          updatedEl.textContent = date.toLocaleString('ja-JP');
+        }
+      })
+        .catch((err) => {
+          console.warn('本番設定の読み込みに失敗:', err.message);
+        });
+    } catch (err) {
+      console.error('loadPublicConfig エラー:', err.message);
+    }
+  }
+
+  // 初期化時に本番設定を読み込み
+  try {
+    loadPublicConfig();
+  } catch (err) {
+    console.error('本番設定の読み込み呼び出し失敗:', err.message);
+  }
 
   // 現在の保存値をフォームへ読み込む
   // 【v5.5.0】管理者モード時は draft の設定を取得
@@ -1983,65 +2038,158 @@ function initConfigForm() {
     }
   });
 
-  // 「この期を確定し、アーカイブへ保存」ボタン
-  archiveSaveBtn.addEventListener('click', async () => {
-    if (!validateInputs()) return;
+  // 【v7.0.0】「🚀 この期を確定し、新期集計を開始」ボタン
+  // アーカイブ保存 + 手修正リセット + 表示設定クリア + 再集計
+  if (startNewPeriodBtn) {
+    startNewPeriodBtn.addEventListener('click', async () => {
+      if (!validateInputs()) return;
 
-    const term = termNoEl.value.trim();
-    const quarter = quarterSelectEl.value.trim();
-    const periodLabel = `${term}期${quarter}`;
-    const periodKey = `${term}_${quarter.replace(/[^\w]/g, '')}`;
+      const term = termNoEl.value.trim();
+      const quarter = quarterSelectEl.value.trim();
+      const periodLabel = `${term}期${quarter}`;
+      const periodKey = `${term}_${quarter.replace(/[^\w]/g, '')}`;
 
-    // 同名アーカイブの確認
-    try {
-      const res = await fetch('/api/archives');
-      const data = await res.json();
-      const existing = data.data?.find(a => a.periodKey === periodKey);
-      if (existing) {
-        const confirmed = confirm(`⚠️ すでに [${periodLabel}] のアーカイブデータが存在します。最新の画面データで上書きしますか？`);
-        if (!confirmed) return;
+      // 確認ダイアログ
+      const confirmed = confirm(
+        `⚠️  以下の処理を実行します。\n\n` +
+        `• ${periodLabel} のデータをアーカイブとして保存\n` +
+        `• 手修正データ（overrides）をリセット\n` +
+        `• 表示設定をクリア\n` +
+        `• 新期の集計を開始\n\n` +
+        `ご確認の上、実行してください。`
+      );
+      if (!confirmed) return;
+
+      startNewPeriodBtn.disabled = true;
+      try {
+        // POST /api/admin/start-new-period を呼び出し
+        const res = await adminFetch('/api/admin/start-new-period', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            termNo: parseInt(term),
+            quarter,
+            periodLabel,
+            periodKey
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          showAlert(alertBox, 'error', '<b>新期開始に失敗しました。</b>', [data.error || data.message]);
+          return;
+        }
+
+        showAlert(
+          alertBox,
+          'success',
+          `<b>${periodLabel} を確定しました。</b><br/>` +
+          `アーカイブを保存し、新期の準備が完了しました。` +
+          `<br/><br/>新期の表示設定を入力してください。`
+        );
+
+        // アーカイブ一覧を更新
+        loadArchivesList();
+
+        // 下書きフォームをクリア（新期開始を示唆）
+        setTimeout(() => {
+          termNoEl.value = '';
+          quarterSelectEl.value = '';
+          periodFromEl.value = '';
+          periodToEl.value = '';
+          updatePreviews();
+
+          // 本番公開済み設定を更新
+          loadPublicConfig();
+
+          // 画面上部に警告バナーを表示（新期入力が必要なことを示唆）
+          const importView = document.getElementById('admin-view-import');
+          if (importView) {
+            const existingBanner = importView.querySelector('.new-period-banner');
+            if (existingBanner) existingBanner.remove();
+
+            const banner = document.createElement('div');
+            banner.className = 'new-period-banner bg-amber-50 border border-amber-300 rounded-lg p-4 mb-4 flex items-start gap-3';
+            banner.innerHTML = `
+              <span class="text-xl">⚠️</span>
+              <div class="flex-1">
+                <p class="font-semibold text-amber-900">新期の表示設定を入力してください</p>
+                <p class="text-sm text-amber-800 mt-1">上記の「下書き設定」エリアから、新期の期・四半期・集計期間を設定して保存してください。</p>
+              </div>
+              <button class="text-amber-600 hover:text-amber-900" onclick="this.parentElement.remove()">✕</button>
+            `;
+            importView.insertBefore(banner, importView.firstChild);
+          }
+        }, 500);
+      } catch (err) {
+        showAlert(alertBox, 'error', '<b>新期開始に失敗しました。</b>', [escapeHtml(err.message)]);
+      } finally {
+        startNewPeriodBtn.disabled = false;
       }
-    } catch (e) {
-      console.warn('アーカイブ確認エラー:', e.message);
-    }
+    });
+  }
 
-    // 表示設定を先に保存
-    const title = `${term}期${quarter} 開発インセンティブ ランキング`;
-    const from = periodFromEl.value.trim();
-    const to = periodToEl.value.trim();
-    const periodLabelFull = `${from.replace('-', '/')}～${to.replace('-', '/')}`;
+  // 「この期を確定し、アーカイブへ保存」ボタン（レガシー、非推奨）
+  if (archiveSaveBtn) {
+    archiveSaveBtn.addEventListener('click', async () => {
+      if (!validateInputs()) return;
 
-    archiveSaveBtn.disabled = true;
-    try {
-      // ① 表示設定保存
-      const configRes = await adminFetch('/api/admin/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, periodLabel: periodLabelFull, periodKey }),
-      });
-      if (!configRes.ok) {
-        throw new Error('表示設定の保存に失敗しました');
+      const term = termNoEl.value.trim();
+      const quarter = quarterSelectEl.value.trim();
+      const periodLabel = `${term}期${quarter}`;
+      const periodKey = `${term}_${quarter.replace(/[^\w]/g, '')}`;
+
+      // 同名アーカイブの確認
+      try {
+        const res = await fetch('/api/archives');
+        const data = await res.json();
+        const existing = data.data?.find(a => a.periodKey === periodKey);
+        if (existing) {
+          const confirmed = confirm(`⚠️ すでに [${periodLabel}] のアーカイブデータが存在します。最新の画面データで上書きしますか？`);
+          if (!confirmed) return;
+        }
+      } catch (e) {
+        console.warn('アーカイブ確認エラー:', e.message);
       }
 
-      // ② アーカイブ保存
-      const archiveRes = await adminFetch('/api/admin/archive', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ termNo: parseInt(term), quarter, periodLabel, periodKey }),
-      });
-      const archiveData = await archiveRes.json();
-      if (!archiveRes.ok || !archiveData.ok) {
-        showAlert(alertBox, 'error', '<b>アーカイブ保存に失敗しました。</b>', [archiveData.error || archiveData.message]);
-        return;
+      // 表示設定を先に保存
+      const title = `${term}期${quarter} 開発インセンティブ ランキング`;
+      const from = periodFromEl.value.trim();
+      const to = periodToEl.value.trim();
+      const periodLabelFull = `${from.replace('-', '/')}～${to.replace('-', '/')}`;
+
+      archiveSaveBtn.disabled = true;
+      try {
+        // ① 表示設定保存
+        const configRes = await adminFetch('/api/admin/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, periodLabel: periodLabelFull, periodKey }),
+        });
+        if (!configRes.ok) {
+          throw new Error('表示設定の保存に失敗しました');
+        }
+
+        // ② アーカイブ保存
+        const archiveRes = await adminFetch('/api/admin/archive', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ termNo: parseInt(term), quarter, periodLabel, periodKey }),
+        });
+        const archiveData = await archiveRes.json();
+        if (!archiveRes.ok || !archiveData.ok) {
+          showAlert(alertBox, 'error', '<b>アーカイブ保存に失敗しました。</b>', [archiveData.error || archiveData.message]);
+          return;
+        }
+        showAlert(alertBox, 'success', `<b>${periodLabel}</b> をアーカイブ保存しました。`);
+        loadArchivesList();
+      } catch (err) {
+        showAlert(alertBox, 'error', '<b>アーカイブ保存に失敗しました。</b>', [escapeHtml(err.message)]);
+      } finally {
+        archiveSaveBtn.disabled = false;
       }
-      showAlert(alertBox, 'success', `<b>${periodLabel}</b> をアーカイブ保存しました。`);
-      loadArchivesList();
-    } catch (err) {
-      showAlert(alertBox, 'error', '<b>アーカイブ保存に失敗しました。</b>', [escapeHtml(err.message)]);
-    } finally {
-      archiveSaveBtn.disabled = false;
-    }
-  });
+    });
+  }
 
   // アーカイブ一覧を読み込んで表示
   function loadArchivesList() {
@@ -2094,8 +2242,13 @@ function initConfigForm() {
       .catch(() => { /* 読み込み失敗時は表示しない */ });
   }
 
-  loadArchivesList();
-  updatePreviews();
+  try {
+    loadArchivesList();
+    updatePreviews();
+  } catch (err) {
+    // 【修復】アーカイブ一覧やプレビュー更新でエラーが発生した場合でも、初期化処理を継続
+    console.error('initConfigForm の最終処理でエラー:', err.message);
+  }
 }
 
 /**

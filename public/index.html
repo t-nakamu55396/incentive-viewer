@@ -549,72 +549,116 @@
           <section class="glass-card mb-6 p-6">
             <h3 class="text-base font-bold text-slate-900">表示設定</h3>
             <p class="mt-1 text-xs text-slate-500">
-              ランキング・部署集計の最上部に表示する「メインタイトル」と「集計期間」を変更できます。保存すると即時に反映されます。
+              ランキング・部署集計の最上部に表示する「メインタイトル」と「集計期間」を設定します。
             </p>
 
-            <!-- 【v5.4.0】新レイアウト：期・四半期＋集計期間の固定フォーム -->
+            <!-- 【v7.0.0】2カラムレイアウト：左側は下書き（Draft）フォーム、右側は本番公開中の設定 -->
             <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <!-- 左側：メインタイトル構成 -->
+              <!-- 左側：下書き（Draft）設定フォーム -->
               <div>
-                <h4 class="text-sm font-semibold text-slate-700 mb-3">メインタイトル</h4>
-                <div class="grid grid-cols-3 gap-2 items-end">
-                  <label class="block">
-                    <span class="mb-1 block text-xs font-semibold text-slate-600">期</span>
-                    <input id="cfg-term-no" type="number" min="1" max="99"
-                      class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30"
-                      placeholder="55" />
-                  </label>
-                  <label class="block">
-                    <span class="mb-1 block text-xs font-semibold text-slate-600">四半期</span>
-                    <select id="cfg-quarter-select"
-                      class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30">
-                      <option value="">（選択）</option>
-                      <option value="第1四半期">第1四半期</option>
-                      <option value="第2四半期">第2四半期</option>
-                      <option value="第3四半期">第3四半期</option>
-                      <option value="第4四半期">第4四半期</option>
-                    </select>
-                  </label>
-                  <div class="px-2 py-2 text-sm font-bold text-slate-700 bg-slate-50 rounded-lg border border-slate-200 text-center">
-                    開発インセンティブ ランキング
+                <h4 class="text-sm font-semibold text-slate-700 mb-3">📝 下書き設定</h4>
+
+                <!-- メインタイトル構成 -->
+                <div class="mb-4">
+                  <label class="block text-xs font-semibold text-slate-600 mb-2">メインタイトル</label>
+                  <div class="grid grid-cols-3 gap-2 items-end">
+                    <label class="block">
+                      <span class="mb-1 block text-xs text-slate-600">期</span>
+                      <input id="cfg-term-no" type="number" min="1" max="99"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30"
+                        placeholder="※新期の情報を入力してください" />
+                    </label>
+                    <label class="block">
+                      <span class="mb-1 block text-xs text-slate-600">四半期</span>
+                      <select id="cfg-quarter-select"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30">
+                        <option value="">（選択）</option>
+                        <option value="第1四半期">第1四半期</option>
+                        <option value="第2四半期">第2四半期</option>
+                        <option value="第3四半期">第3四半期</option>
+                        <option value="第4四半期">第4四半期</option>
+                      </select>
+                    </label>
+                    <div class="px-2 py-2 text-sm font-bold text-slate-700 bg-slate-50 rounded-lg border border-slate-200 text-center">
+                      開発インセンティブ ランキング
+                    </div>
+                  </div>
+                  <div id="cfg-title-preview" class="mt-2 p-2 bg-amber-50 rounded border border-amber-200 text-sm text-slate-700">
+                    プレビュー: <span class="font-semibold" id="cfg-title-preview-text">-</span>
                   </div>
                 </div>
-                <div id="cfg-title-preview" class="mt-3 p-2 bg-amber-50 rounded border border-amber-200 text-sm text-slate-700">
-                  プレビュー: <span class="font-semibold" id="cfg-title-preview-text">-</span>
+
+                <!-- 集計期間 -->
+                <div class="mb-4">
+                  <label class="block text-xs font-semibold text-slate-600 mb-2">集計期間</label>
+                  <div class="grid grid-cols-2 gap-3 items-end">
+                    <label class="block">
+                      <span class="mb-1 block text-xs text-slate-600">From</span>
+                      <input id="cfg-period-from" type="month"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30" />
+                    </label>
+                    <label class="block">
+                      <span class="mb-1 block text-xs text-slate-600">To</span>
+                      <input id="cfg-period-to" type="month"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30" />
+                    </label>
+                  </div>
+                  <div id="cfg-period-preview" class="mt-2 p-2 bg-blue-50 rounded border border-blue-200 text-sm text-slate-700">
+                    プレビュー: <span class="font-semibold" id="cfg-period-preview-text">-</span>
+                  </div>
                 </div>
+
+                <!-- 下書き設定を保存ボタン -->
+                <button id="cfg-save" type="button"
+                  class="w-full rounded-lg bg-grad-gold px-5 py-2 text-sm font-bold text-ink-900 shadow-glow transition hover:brightness-105 disabled:opacity-60">
+                  💾 下書き設定を保存
+                </button>
               </div>
 
-              <!-- 右側：集計期間 -->
-              <div>
-                <h4 class="text-sm font-semibold text-slate-700 mb-3">集計期間</h4>
-                <div class="grid grid-cols-2 gap-3 items-end">
-                  <label class="block">
-                    <span class="mb-1 block text-xs font-semibold text-slate-600">From</span>
-                    <input id="cfg-period-from" type="month"
-                      class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30" />
-                  </label>
-                  <label class="block">
-                    <span class="mb-1 block text-xs font-semibold text-slate-600">To</span>
-                    <input id="cfg-period-to" type="month"
-                      class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 transition focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/30" />
-                  </label>
-                </div>
-                <div id="cfg-period-preview" class="mt-3 p-2 bg-blue-50 rounded border border-blue-200 text-sm text-slate-700">
-                  プレビュー: <span class="font-semibold" id="cfg-period-preview-text">-</span>
+              <!-- 右側：本番公開中の設定カード -->
+              <div class="bg-gradient-to-br from-blue-50 to-sky-50 border border-blue-200 rounded-lg p-5">
+                <h4 class="text-sm font-semibold text-blue-900 mb-4">🌐 現在本番公開中の設定</h4>
+
+                <div class="space-y-3">
+                  <div>
+                    <span class="block text-xs font-semibold text-blue-700 mb-1">期・四半期</span>
+                    <div class="text-sm text-blue-900">
+                      <span id="public-cfg-term" class="font-semibold">-</span>
+                      <span id="public-cfg-quarter" class="font-semibold">-</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span class="block text-xs font-semibold text-blue-700 mb-1">タイトル</span>
+                    <div class="text-sm font-semibold text-blue-900 p-2 bg-white rounded border border-blue-200">
+                      <span id="public-cfg-title">-</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span class="block text-xs font-semibold text-blue-700 mb-1">集計期間</span>
+                    <div class="text-sm text-blue-900">
+                      <span id="public-cfg-period">-</span>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-blue-200 pt-3 mt-3">
+                    <span class="block text-xs text-blue-600">最終更新:</span>
+                    <span class="text-xs font-semibold text-blue-700" id="public-cfg-updated">-</span>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- ボタン群 -->
-            <div class="mt-6 flex gap-3 flex-wrap">
-              <button id="cfg-save" type="button"
-                class="rounded-lg bg-grad-gold px-5 py-2 text-sm font-bold text-ink-900 shadow-glow transition hover:brightness-105 disabled:opacity-60">
-                💾 設定を保存
+            <!-- 下部：新期開始ボタン -->
+            <div class="mt-6 border-t border-slate-200 pt-6">
+              <button id="cfg-start-new-period" type="button"
+                class="w-full rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-3 text-sm font-bold text-white shadow-lg transition hover:brightness-110 disabled:opacity-60">
+                🚀 この期を確定し、新期集計を開始（アーカイブ保存＆リセット）
               </button>
-              <button id="cfg-archive-save" type="button"
-                class="rounded-lg bg-gradient-to-r from-slate-400 to-slate-500 px-5 py-2 text-sm font-bold text-white shadow transition hover:brightness-105 disabled:opacity-60">
-                📦 この期を確定し、アーカイブへ保存
-              </button>
+              <p class="mt-2 text-xs text-slate-600">
+                現在の下書きデータをアーカイブとして保存し、表示設定をリセットして新期の集計を開始します。
+              </p>
             </div>
 
             <!-- アーカイブ一覧 -->

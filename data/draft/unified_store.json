@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "generatedAt": "2026-09-11T05:40:30.082Z",
-  "lastModifiedAt": "2026-09-24T10:02:14.942Z",
+  "lastModifiedAt": "2026-09-25T07:16:47.915Z",
   "masters": {
     "targetFlags": {},
     "qualities": [],
@@ -5523,11 +5523,11 @@
         "部署名": "デジ開・グル・推進",
         "スキルポジション": "ベーシック",
         "品質": 40,
-        "生産性": 4.01,
+        "生産性": 4.03,
         "収益力": 50,
         "上長加点": 0,
-        "合計": 94.01,
-        "評価合計": 94.01,
+        "合計": 94.03,
+        "評価合計": 94.03,
         "対象区分": "対象",
         "不備": false,
         "out_of_scope_reason": "",
@@ -5633,10 +5633,10 @@
             "対工期": 100,
             "品質pt": 40,
             "品質範囲": "98.00%～103.99%",
-            "算出対象時間": 19.92,
-            "総労働時間": 19.92,
-            "工番別合計時間": 19.92,
-            "収益対応時間": 19.92,
+            "算出対象時間": 20,
+            "総労働時間": 20,
+            "工番別合計時間": 20,
+            "収益対応時間": 20,
             "生産性": null,
             "収益金額": 13902312,
             "規模範囲": "10,000,000円～19,999,999円",
@@ -8604,11 +8604,11 @@
         "部署名": "デジ開・グル・大阪",
         "スキルポジション": "アソシエイト",
         "品質": 40,
-        "生産性": 6.69,
-        "収益力": 30,
+        "生産性": 10.4,
+        "収益力": 40,
         "上長加点": 0,
-        "合計": 76.69,
-        "評価合計": 76.69,
+        "合計": 90.4,
+        "評価合計": 90.4,
         "対象区分": "対象",
         "不備": false,
         "out_of_scope_reason": "",
@@ -8770,17 +8770,16 @@
             "対工期": 100,
             "品質pt": 40,
             "品質範囲": "98.00%～103.99%",
-            "算出対象時間": 0,
+            "算出対象時間": 20,
             "総労働時間": 20,
             "工番別合計時間": 138.5,
-            "収益対応時間": null,
+            "収益対応時間": 20,
             "生産性": null,
-            "収益金額": null,
-            "規模範囲": "—",
-            "収益力pt": null,
-            "対象FLG": 0,
-            "対象外理由": "20時間未満のため",
-            "isIncludedInScoring": false,
+            "収益金額": 886420,
+            "規模範囲": "500,000円～999,999円",
+            "収益力pt": 5,
+            "対象FLG": 1,
+            "isIncludedInScoring": true,
             "isFromAllData": false
           }
         ],
@@ -8830,8 +8829,8 @@
           },
           {
             "workNo": "429710-00",
-            "isTarget": false,
-            "reason": "20時間未満のため",
+            "isTarget": true,
+            "reason": "",
             "progress": 100
           },
           {
@@ -39841,11 +39840,11 @@
         "部署名": "事業・シス・開発小",
         "スキルポジション": "ﾕﾆｯﾄ長(ｱｿｼｴｲﾄ)",
         "品質": 40,
-        "生産性": 54.9,
+        "生産性": 58.73,
         "収益力": 50,
         "上長加点": 0,
-        "合計": 144.9,
-        "評価合計": 144.9,
+        "合計": 148.73,
+        "評価合計": 148.73,
         "対象区分": "対象",
         "不備": false,
         "out_of_scope_reason": "",
@@ -39951,17 +39950,16 @@
             "対工期": 100,
             "品質pt": 40,
             "品質範囲": "98.00%～103.99%",
-            "算出対象時間": 0,
+            "算出対象時間": 20,
             "総労働時間": 20,
             "工番別合計時間": 68,
-            "収益対応時間": null,
+            "収益対応時間": 20,
             "生産性": null,
-            "収益金額": null,
-            "規模範囲": "—",
-            "収益力pt": null,
-            "対象FLG": 0,
-            "対象外理由": "20時間未満のため",
-            "isIncludedInScoring": false,
+            "収益金額": 1658728,
+            "規模範囲": "1,000,000円～1,999,999円",
+            "収益力pt": 10,
+            "対象FLG": 1,
+            "isIncludedInScoring": true,
             "isFromAllData": false
           },
           {
@@ -40110,8 +40108,8 @@
           },
           {
             "workNo": "427317-00",
-            "isTarget": false,
-            "reason": "WBS確認中",
+            "isTarget": true,
+            "reason": "",
             "progress": 100
           },
           {
@@ -45063,7 +45061,7 @@
         "isTarget": true,
         "outOfScopeReason": "",
         "johoKaten": 0,
-        "updatedAt": "2026-09-15T02:22:13.746Z"
+        "updatedAt": "2026-09-25T07:05:05.708Z"
       },
       "00056025": {
         "isTarget": true,
@@ -45837,7 +45835,7 @@
         "isTarget": true,
         "outOfScopeReason": "",
         "johoKaten": 0,
-        "updatedAt": "2026-09-24T09:47:16.975Z"
+        "updatedAt": "2026-09-25T07:16:47.220Z"
       },
       "00885596": {
         "isTarget": true,
@@ -45995,7 +45993,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-15T02:22:13.794Z"
+          "updatedAt": "2026-09-25T07:05:05.757Z"
         },
         "00056025": {
           "isTarget": false,
@@ -46481,7 +46479,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-24T09:47:17.092Z"
+          "updatedAt": "2026-09-25T07:16:47.370Z"
         },
         "00885596": {
           "isTarget": false,
@@ -46571,7 +46569,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-15T02:22:13.864Z"
+          "updatedAt": "2026-09-25T07:05:05.856Z"
         },
         "00051413": {
           "isTarget": false,
@@ -46751,7 +46749,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-15T02:22:13.829Z"
+          "updatedAt": "2026-09-25T07:05:05.802Z"
         },
         "00054359": {
           "isTarget": false,
@@ -46835,7 +46833,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-15T02:22:13.892Z"
+          "updatedAt": "2026-09-25T07:05:05.898Z"
         },
         "00051664": {
           "isTarget": false,
@@ -47214,7 +47212,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-15T02:22:13.924Z"
+          "updatedAt": "2026-09-25T07:05:05.938Z"
         },
         "00051664": {
           "isTarget": false,
@@ -47261,10 +47259,10 @@
       },
       "427317-00": {
         "00053493": {
-          "isTarget": false,
-          "reason": "WBS確認中",
+          "isTarget": true,
+          "reason": "",
           "progress": 100,
-          "updatedAt": "2026-09-15T02:22:13.954Z"
+          "updatedAt": "2026-09-25T07:05:05.975Z"
         },
         "00056677": {
           "isTarget": true,
@@ -47278,7 +47276,7 @@
           "isTarget": false,
           "reason": "20時間未満のため",
           "progress": 0,
-          "updatedAt": "2026-09-15T02:22:13.991Z"
+          "updatedAt": "2026-09-25T07:05:06.016Z"
         }
       },
       "428733-05": {
@@ -47286,7 +47284,7 @@
           "isTarget": true,
           "reason": "",
           "progress": 100,
-          "updatedAt": "2026-09-15T02:22:14.022Z"
+          "updatedAt": "2026-09-25T07:05:06.065Z"
         },
         "00053681": {
           "isTarget": true,
@@ -47306,7 +47304,7 @@
           "isTarget": true,
           "reason": "",
           "progress": 100,
-          "updatedAt": "2026-09-15T02:22:14.054Z"
+          "updatedAt": "2026-09-25T07:05:06.104Z"
         },
         "00056677": {
           "isTarget": true,
@@ -47320,7 +47318,7 @@
           "isTarget": false,
           "reason": "20時間未満のため",
           "progress": 0,
-          "updatedAt": "2026-09-15T02:22:14.088Z"
+          "updatedAt": "2026-09-25T07:05:06.142Z"
         },
         "00056677": {
           "isTarget": false,
@@ -47340,7 +47338,7 @@
           "isTarget": true,
           "reason": "",
           "progress": 100,
-          "updatedAt": "2026-09-15T02:22:14.116Z"
+          "updatedAt": "2026-09-25T07:05:06.175Z"
         }
       },
       "450184-00": {
@@ -47348,7 +47346,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-15T02:22:14.144Z"
+          "updatedAt": "2026-09-25T07:05:06.212Z"
         },
         "00051965": {
           "isTarget": false,
@@ -48732,7 +48730,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-24T09:47:17.017Z"
+          "updatedAt": "2026-09-25T07:16:47.286Z"
         }
       },
       "009999-03": {
@@ -48836,7 +48834,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-24T09:47:17.054Z"
+          "updatedAt": "2026-09-25T07:16:47.332Z"
         }
       },
       "009999-98": {
@@ -49526,7 +49524,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-24T09:47:17.197Z"
+          "updatedAt": "2026-09-25T07:16:47.483Z"
         },
         "00885596": {
           "isTarget": false,
@@ -49588,7 +49586,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-24T09:47:17.232Z"
+          "updatedAt": "2026-09-25T07:16:47.531Z"
         },
         "00885596": {
           "isTarget": false,
@@ -49708,7 +49706,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-24T09:47:17.164Z"
+          "updatedAt": "2026-09-25T07:16:47.438Z"
         },
         "00885596": {
           "isTarget": false,
@@ -50170,7 +50168,7 @@
           "isTarget": true,
           "reason": "",
           "progress": 100,
-          "updatedAt": "2026-09-24T09:47:17.272Z"
+          "updatedAt": "2026-09-25T07:16:47.627Z"
         },
         "00885596": {
           "isTarget": false,
@@ -50225,10 +50223,10 @@
           "updatedAt": "2026-09-24T09:33:01.188Z"
         },
         "00881139": {
-          "isTarget": false,
-          "reason": "20時間未満のため",
+          "isTarget": true,
+          "reason": "",
           "progress": 100,
-          "updatedAt": "2026-09-24T09:47:17.307Z"
+          "updatedAt": "2026-09-25T07:16:47.676Z"
         },
         "00885596": {
           "isTarget": false,
@@ -53208,7 +53206,7 @@
           "isTarget": false,
           "reason": "開発作業外の工番",
           "progress": null,
-          "updatedAt": "2026-09-24T09:47:17.130Z"
+          "updatedAt": "2026-09-25T07:16:47.404Z"
         },
         "00885596": {
           "isTarget": false,

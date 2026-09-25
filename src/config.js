@@ -129,6 +129,10 @@ function getDisplayConfig(mode = 'public') {
     if (typeof saved.periodKey === 'string' && saved.periodKey.trim()) {
       cfg.periodKey = saved.periodKey.trim();
     }
+    // 【v7.0.0】本番公開時のタイムスタンプを返す
+    if (typeof saved.updatedAt === 'string') {
+      cfg.updatedAt = saved.updatedAt;
+    }
   }
   return cfg;
 }
