@@ -246,6 +246,29 @@ async function render(data) {
   const metaEl = document.getElementById('meta');
   if (metaEl) metaEl.textContent = '';
 
+  // 【v7.2.8】CSV 不在時の警告バナーを表示
+  if (data.warning && isAdminMode) {
+    const adminViewImport = document.getElementById('admin-view-import');
+    if (adminViewImport) {
+      // 既存の警告バナーを削除
+      const existingBanner = adminViewImport.querySelector('.csv-missing-warning-banner');
+      if (existingBanner) existingBanner.remove();
+
+      // 新しい警告バナーを作成
+      const banner = document.createElement('div');
+      banner.className = 'csv-missing-warning-banner bg-amber-50 border-2 border-amber-400 rounded-lg p-4 mb-4 flex items-start gap-3';
+      banner.innerHTML = `
+        <span class="text-2xl">⚠️</span>
+        <div class="flex-1">
+          <p class="font-semibold text-amber-900">${data.warning.message}</p>
+          <p class="text-sm text-amber-800 mt-2">${data.warning.instruction}</p>
+        </div>
+        <button class="text-amber-600 hover:text-amber-900 font-bold" onclick="this.parentElement.remove()">✕</button>
+      `;
+      adminViewImport.insertBefore(banner, adminViewImport.firstChild);
+    }
+  }
+
   const ranking = data.ranking || [];
   // 一覧表示される有効な対象者の総数（対象外者は除外済み・FLG0表示者も算入）
   currentTotal = data.totalEmployees ?? ranking.length;

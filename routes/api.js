@@ -633,6 +633,17 @@ router.get('/admin/draft-data', (req, res) => {
   setNoCacheHeaders(res);
   try {
     const data = getDraftRanking();
+
+    // 【v7.2.8】CSV ファイル不在時の警告フラグを追加
+    const extractAllCsvPath = path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv');
+    if (!fs.existsSync(extractAllCsvPath)) {
+      data.warning = {
+        type: 'missing-csv',
+        message: '抽出データ(ALL).csv が見つかりません。ランキングなしの状態で表示します。',
+        instruction: '新期のランキングを表示するには、抽出データ(ALL).csv をアップロードしてください。'
+      };
+    }
+
     res.json(data);
   } catch (err) {
     console.error('下書きデータ取得エラー:', err);

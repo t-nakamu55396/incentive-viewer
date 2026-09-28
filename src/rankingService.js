@@ -291,7 +291,15 @@ function reload(mode = 'draft') {
   }
 
   // 【v6.0.0】抽出データ.csv 廃止：extractAll から動的抽出に統一
-  const { records } = loadFilteredRecordsFromAll(extractAllCsvPath);
+  // 【v7.2.8】CSV ファイル不在時の警告処理
+  let records = [];
+  if (!fs.existsSync(extractAllCsvPath)) {
+    console.warn(`⚠️ [${mode}] 抽出データ(ALL).csv が見つかりません。ランキングなしの状態で表示します。`);
+    console.warn(`    新期のランキングを表示するには、抽出データ(ALL).csv をアップロードしてください。`);
+  } else {
+    const result = loadFilteredRecordsFromAll(extractAllCsvPath);
+    records = result.records || [];
+  }
   const masterJsonDir = path.join(dir, 'master');
   const masters = loadMastersAuto(masterJsonDir, masterCsvPath);
 
