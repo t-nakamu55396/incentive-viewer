@@ -2312,7 +2312,7 @@ router.post('/admin/start-new-period', (req, res) => {
     fs.writeFileSync(archivePath, JSON.stringify(archiveData, null, 2), 'utf8');
     console.log(`【新期開始】アーカイブ保存: ${periodKey} (${periodLabel})`);
 
-    // 3. draft の overrides と config をリセット
+    // 3. draft の overrides、config、受賞者情報、表示設定をリセット
     const unifiedStore = loadUnifiedStoreSync('draft');
 
     // overrides をクリア
@@ -2338,6 +2338,16 @@ router.post('/admin/start-new-period', (req, res) => {
     fs.writeFileSync(tempPath, JSON.stringify(unifiedStore, null, 2), 'utf8');
     fs.renameSync(tempPath, path.join(DRAFT_DATA_DIR, 'unified_store.json'));
     console.log('【新期開始】draft の overrides と config をリセット');
+
+    // draft の awardee_info.json をクリア（受賞者情報・コメント削除）
+    const draftAwardeeInfoPath = path.join(DRAFT_DATA_DIR, 'master', 'awardee_info.json');
+    fs.writeFileSync(draftAwardeeInfoPath, JSON.stringify({}, null, 2), 'utf8');
+    console.log('【新期開始】draft の awardee_info.json をクリア');
+
+    // draft の display-config.json をクリア（タイトル・期間削除）
+    const draftDisplayConfigPath = path.join(DRAFT_DATA_DIR, 'display-config.json');
+    fs.writeFileSync(draftDisplayConfigPath, JSON.stringify({}, null, 2), 'utf8');
+    console.log('【新期開始】draft の display-config.json をクリア');
 
     // 4. draft ランキングを再集計
     recalculateDraft();

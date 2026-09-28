@@ -2102,24 +2102,8 @@ function initConfigForm() {
           // 本番公開済み設定を更新
           loadPublicConfig();
 
-          // 画面上部に警告バナーを表示（新期入力が必要なことを示唆）
-          const importView = document.getElementById('admin-view-import');
-          if (importView) {
-            const existingBanner = importView.querySelector('.new-period-banner');
-            if (existingBanner) existingBanner.remove();
-
-            const banner = document.createElement('div');
-            banner.className = 'new-period-banner bg-amber-50 border border-amber-300 rounded-lg p-4 mb-4 flex items-start gap-3';
-            banner.innerHTML = `
-              <span class="text-xl">⚠️</span>
-              <div class="flex-1">
-                <p class="font-semibold text-amber-900">新期の表示設定を入力してください</p>
-                <p class="text-sm text-amber-800 mt-1">上記の「下書き設定」エリアから、新期の期・四半期・集計期間を設定して保存してください。</p>
-              </div>
-              <button class="text-amber-600 hover:text-amber-900" onclick="this.parentElement.remove()">✕</button>
-            `;
-            importView.insertBefore(banner, importView.firstChild);
-          }
+          // 【修復】ページをリロードして、前期情報（写真・タイトル・コメント・ランキング）をクリア
+          location.reload();
         }, 500);
       } catch (err) {
         showAlert(alertBox, 'error', '<b>新期開始に失敗しました。</b>', [escapeHtml(err.message)]);
