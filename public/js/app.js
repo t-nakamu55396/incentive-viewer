@@ -267,6 +267,16 @@ async function render(data) {
       `;
       adminViewImport.insertBefore(banner, adminViewImport.firstChild);
     }
+  } else if (isAdminMode && !data.warning) {
+    // 【v7.2.8】警告がない場合、既存バナーを削除（CSV アップロード成功時）
+    const adminViewImport = document.getElementById('admin-view-import');
+    if (adminViewImport) {
+      const existingBanner = adminViewImport.querySelector('.csv-missing-warning-banner');
+      if (existingBanner) {
+        existingBanner.remove();
+        console.log('警告バナーを削除しました（CSV アップロード成功）');
+      }
+    }
   }
 
   const ranking = data.ranking || [];

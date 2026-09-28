@@ -576,6 +576,8 @@ router.post('/admin/upload', (req, res) => {
       warnings,
       totalEmployees: data.totalEmployees,
       generatedAt: data.generatedAt,
+      // 【v7.2.8】CSV アップロード成功を明示（フロントで警告バナー削除用）
+      warning: false,
     });
   } catch (err) {
     // 失敗時は一時ファイルを掃除（既存CSVは無傷）
