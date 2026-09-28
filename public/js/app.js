@@ -1249,7 +1249,7 @@ function tipTotal(row) {
     `・【生産性】「収益対応時間<span class="text-amber-300 font-semibold">${fmtHours(targetHours)}</span>時間÷総労働時間<span class="text-amber-300 font-semibold">${fmtHours(allHours)}</span>時間」 ⇒<span class="text-amber-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
 
   // ========== 収益力 ==========
-  const totalRevenue = stats.totalRevenueAmount || 0;
+  const totalRevenue = stats.totalRevenueAmountValue || 0;  // 【v7.2.8修復】金額値を参照（ポイント値ではなく）
   const revenueText =
     `・【収益力】収益金額合計<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt`;
 
