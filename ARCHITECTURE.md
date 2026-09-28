@@ -1,0 +1,403 @@
+# 開発インセンティブ ランキング - アーキテクチャ & 設計書
+
+> このファイルは詳細な設計書・アーキテクチャ・バージョン履歴を記載しています。
+> AI 向けの簡潔なガイドラインは [CLAUDE.md](CLAUDE.md) を参照してください。
+
+---
+
+## プロジェクト概要
+
+システム開発部の開発インセンティブ制度に基づく、社員のランキング・部署別集計・評価基準を表示するWebアプリケーション。
+
+- **起動方法**: `npm start` または `npm run dev`
+- **URL**: http://localhost:3000
+- **技術スタック**: Node.js + Express + バニラ JavaScript + Tailwind CSS
+- **最新バージョン**: v7.2.8
+
+---
+
+## データソース（SSOT - Single Source of Truth）
+
+### v7.2.8 現在（最新）
+
+| データ種別 | ファイル | パス | 用途 |
+|---|---|---|---|
+| 社員マスタ | employee_master.json | data/draft/master/ | 対象/対象外判定、社員属性 |
+| 工番実績 | 抽出データ.csv | data/draft/ | ランキング計算の基本データ |
+| 工番参考 | 抽出データ(ALL).csv | data/draft/ | 対象外工番判定、工番名参照 |
+| **統合ストア** | **unified_store.json** | **data/draft/** | **オーバーライド・ランキング・マスタ集約** |
+| 手修正データ | user_overrides.json | data/draft/ | 社員・工番別の対象/対点 |
+| マスタ | quality_master.json | data/draft/master/ | 品質評価ランク |
+| マスタ | scale_master.json | data/draft/master/ | 規模評価ランク |
+| マスタ | department_master.json | data/draft/master/ | 部署マスタ |
+| マスタ | award_master.json | data/draft/master/ | 賞判定条件 |
+| 表示設定 | display-config.json | data/draft/ | タイトル・集計期間 |
+| 受賞者情報 | awardee_info.json | data/draft/master/ | 写真・コメント・タイトル |
+
+**廃止ファイル:**
+- ❌ 集計.csv（v7.2.0 以降）：自動生成キャッシュから unified_store ベースへ移行
+- ❌ 基準pt.csv：JSON マスタへ一本化
+- ❌ user_overrides.json（v5.0.0 以降）：unified_store.overrides に統合
+
+---
+
+## アーキテクチャ（v7.2.0 以降）
+
+### unified_store.json 統合ストア
+
+```json
+{
+  "version": "2.0",
+  "masters": {
+    "employees": { "id": {...} },
+    "targetFlags": { "empId": "対象" | "対象外" },
+    "qualities": [{ "id", "label", "lowerBound", "point" }],
+    "scales": [{ "id", "label", "lowerBound", "point" }],
+    "departments": [{ "id", "name", "display_order" }],
+    "awards": [{ "key", "name", "maxRank" }]
+  },
+  "overrides": {
+    "employees": {
+      "empId": {
+        "johoKaten": -30～+30,
+        "out_of_scope_reason": "..."
+      }
+    },
+    "projects": {
+      "workNo": {
+        "empId": {
+          "isTarget": true | false,
+          "reason": "...",
+          "progress": 0～100
+        }
+      }
+    }
+  },
+  "rankings": {
+    "data": [{ ...employee ranking... }],
+    "summary": { "awardSummary": {}, "departmentSummary": {} }
+  },
+  "metadata": {
+    "generatedAt": "2026-09-11T12:00:00Z",
+    "recordsCount": 123
+  }
+}
+```
+
+### ランキング計算フロー
+
+```
+CSV読込（社員・工番実績）
+  ↓
+employee_master.json 読込（対象者判定）
+  ↓
+validEmployeeIds 構築（191人対象者）
+  ↓
+buildRanking() 実行
+  - 優先度: employee_master > unified_store.overrides > CSV値
+  - 対象工番のみ品質・生産性・収益力を計算
+  - 対象外工番は別途リスト化
+  ↓
+applyUserOverrides() で手修正適用
+  ↓
+recalculateRanks() で順位採番
+  ↓
+ランキング確定
+  → ツールチップ情報（targetDetails）も含む
+  → API レスポンスに統一データを返却
+```
+
+---
+
+## ランキング計算ロジック（v7.2.0 以降）
+
+### buildRanking() シグネチャ（旧形式・互換性維持）
+
+```javascript
+buildRanking(
+  records,                // 抽出データ CSV レコード配列
+  masters,                // JSON マスタ（品質・規模・部署・賞）
+  excluded,               // 対象外社員ID Set（廃止予定）
+  allWorks,               // 抽出データ(ALL) Map
+  aiEvaluations,          // AI評価 Map（集計.csv由来、廃止予定）
+  validEmployeeIds,       // 有効社員ID Set
+  outOfScopeReasons,      // 対象外理由 Map（廃止予定）
+  employeeMaster,         // employee_master.json
+  projectOverrides,       // 工番別オーバーライド（user_overrides）
+  allWorksWithHours,      // 工番別時間情報
+  employeeOverrides,      // 社員別オーバーライド（上長加点）
+  departmentMaster,       // department_master.json
+  workDetails             // 社員別工番詳細
+)
+```
+
+**パラメータ優先度:**
+- 工番対象判定: projectOverrides（unified_store.overrides.projects） > CSV対象FLG
+- 社員対象判定: employee_master.json > unified_store.targetFlags > CSV有効社員フラグ
+- 上長加点: unified_store.overrides.employees.johoKaten
+
+### 集計対象者
+
+- **全対象者**: employee_master.json で target_type=「対象」の社員（191人）
+- **フィルタ**: 対象工番（isTarget=true）のみランキング掲載
+- **スコア**: 品質pt + 生産性pt + 収益力pt + 上長加点
+
+### 対象外理由（ツールチップ表示）
+
+- 20時間未満の工番: 「20時間未満のため」（自動判定）
+- 手修正対象外: unified_store.overrides.projects[workNo][empId].reason
+- 社員対象外: unified_store.overrides.employees[empId].out_of_scope_reason
+
+---
+
+## ファイル構成
+
+```
+src/
+├── config.js                           # 設定・表示オプション管理
+├── rankingService.js                   # ランキング集計サービス（メインロジック）
+├── data/
+│   ├── csvLoader.js                   # CSV 読み込み（Shift_JIS/UTF-8対応）
+│   ├── masters.js                     # マスタデータ処理（JSON優先）
+│   ├── unifiedStoreLoader.js          # unified_store.json I/O
+│   ├── extractAll.js                  # 抽出データ(ALL).csv 処理
+│   ├── validation.js                  # データバリデーション
+│   ├── rules.json                     # ルール画面定義（10セクション）
+│   └── googleSheetsLoader.js          # Google Sheets OAuth 2.0（v7.0.0～）
+├── scoring/
+│   ├── aggregate.js                   # ランキング集計エンジン
+│   ├── departmentSummary.js           # 部署別集計エンジン
+│   └── rules.js                       # スコアリング・ユーティリティ
+└── styles/
+    └── input.css                      # CSS 原本（Tailwind ビルド対象）
+
+public/
+├── index.html                         # フロント HTML
+├── js/app.js                          # UI描画・管理画面
+└── css/tailwind.css                   # ビルド済み CSS
+
+data/
+├── public/                            # 本番公開用データ
+├── draft/                             # 管理者下書きデータ
+└── draft/master/                      # JSON マスタ
+
+routes/
+├── api.js                             # API エンドポイント
+└── admin.js                           # 管理者ルート（v7.0.0～）
+
+scripts/
+├── exportRankingCsv.js                # ランキングエクスポート
+└── v5-migration/                      # v5.0.0 マイグレーション
+    └── initializeUnifiedStore.js      # unified_store 初期化
+```
+
+---
+
+## バージョン履歴（v2.2.0～v7.2.8）
+
+### v2.2.0～v2.16.0
+- UI 刷新（表彰台・サマリーバッジ・グラフ）
+- ツールチップマルチウィンドウ化
+- ルール画面 JSON 外部化
+- CSS パフォーマンス最適化
+
+### v2.17.0：集計.csv 自動生成キャッシュ化
+- ファイルサイズ 40~50KB → 5~10KB
+- 手動編集廃止
+
+### v2.18.0～v2.21.0：マスタ分離方式確立
+- employee_master.json 優先判定
+- CSV フォールバック廃止（v3.3.0）
+
+### v3.0.0～v3.4.0：工番別制御
+- 工番ごとの対象/対象外切替
+- 20時間未満自動対象外
+- ALL由来工番の識別
+
+### v4.2.0～v5.0.0：統合ストア基盤・受賞者情報管理
+- unified_store.json 導入
+- awardee_info.json（写真・コメント）
+- user_overrides.json 廃止
+
+### v5.0.6～v5.0.13：ツールチップ統計値一元化
+- API ベース統計値（targetDetails）
+- 対工期・上長加点フィールド追加
+
+### v5.4.0～v5.5.2：アーカイブ・表示設定 draft/public 分離
+- 過去期スナップショット機能
+- period URL パラメータ
+
+### v6.0.0：社員情報検索タブ保持
+- sessionStorage でソート・検索条件保存
+
+### v7.0.0：Google OAuth 2.0 連携
+- スプレッドシート直接取込
+- `.env` 環境変数管理
+
+### v7.2.0：unified_store 主導・集計.csv 廃止
+- buildRanking() 13パラメータ統一
+- 判定ロジック完全整合化
+
+### v7.2.1～v7.2.7：サーバー再起動時データ同期・キャッシュ安定化
+- 本番公開後 reload('public') で unified_store.json 再読み込み
+- ツールチップ統計値・対象外案件表示修復
+
+### v7.2.8：賞判定ロジック修復
+- 【修復】116位以降が誤って期待賞になる問題を完全修復
+- 原因：recalculateRanks() で masters.awards が undefined → DEFAULT_AWARD_TIERS（150位）が使用
+- 解決：rankingService.js の reload() で newCache.masters に awards を追加
+- 効果：award_master.json の正確な賞判定（115位）が recalculateRanks() でも正しく反映
+
+---
+
+## 主要機能実装
+
+### 1. ランキング表示
+- 表彰台（Top 3）
+- ランキング表（フルリスト）
+- マルチウィンドウツールチップ（クリック表示）
+- ツールチップ統計値（API一元化）
+
+### 2. 部署別集計ダッシュボード
+- 賞別・部署内訳詳細テーブル（ヒートマップ）
+- 部署別バーチャート（SVG実装）
+- 部署別詳細集計表
+
+### 3. 管理画面
+- **社員情報検索**: 対象/対象外切替、上長加点入力
+- **工番情報検索**: 工番別対象制御、対工期変更
+- **部署マスタ**: ▲/▼ボタン移動、display_order自動採番
+- **品質・規模マスタ**: インライン編集、ラベル自動計算、ソート自動挿入
+- **賞判定マスタ**: 固定6行、maxRank 昇順チェック
+- **受賞者情報**: 写真・タイトル・コメント管理
+- **表示設定**: タイトル・集計期間（draft/public分離）
+- **CSV取込**: 抽出データ.csv, 抽出データ(ALL).csv, Google Sheets
+- **本番公開**: draft/public 同期、unified_store・awardee_info コピー
+
+### 4. ルール画面
+- JSON 外部化（10セクション、100項目以上）
+- テーブル・画像・計算例ボックス対応
+
+### 5. アーカイブ・過去期管理
+- スナップショット保存（archives/ フォルダ）
+- period URL パラメータで表示切替
+
+---
+
+## API エンドポイント（v7.2.0 以降）
+
+### 公開 API（認証不要）
+
+| エンドポイント | 方式 | 説明 |
+|---|---|---|
+| `GET /api/ranking` | GET | 本番公開ランキングデータ（統一データ返却） |
+| `GET /api/summary` | GET | 本番公開集計サマリー |
+| `GET /api/config` | GET | 本番公開表示設定 |
+| `GET /api/rules` | GET | ルール定義 JSON |
+| `GET /api/awardee-info` | GET | 本番公開受賞者情報 |
+| `GET /api/ranking-archive?period=...` | GET | アーカイブランキング |
+| `GET /api/archives` | GET | アーカイブ一覧 |
+
+### 管理 API（x-admin-token ヘッダー必須）
+
+| エンドポイント | 方式 | 説明 |
+|---|---|---|
+| `GET /api/admin/draft-data` | GET | 下書きランキング + 全従業員 |
+| `GET /api/admin/config` | GET | 下書き表示設定 |
+| `POST /api/admin/config` | POST | 表示設定保存 |
+| `GET /api/admin/employee-master` | GET | 社員マスタ |
+| `POST /api/admin/employee-master/update` | POST | 社員情報修正 |
+| `GET /api/admin/works-list` | GET | 工番情報検索 |
+| `GET /api/admin/work-detail/:workNo` | GET | 工番詳細（社員別） |
+| `POST /api/admin/save-work-overrides` | POST | 工番対象制御保存 |
+| `POST /api/admin/masters/*` | POST | マスタ保存（品質・規模・部署・賞） |
+| `POST /api/admin/awardee-info` | POST | 受賞者情報保存 |
+| `POST /api/admin/upload` | POST | CSV アップロード |
+| `POST /api/admin/publish` | POST | 本番公開処理 |
+| `POST /api/admin/archive` | POST | アーカイブ保存 |
+| `POST /api/admin/start-new-period` | POST | 新期開始（overrides リセット） |
+| `GET /api/admin/google/auth-url` | GET | Google OAuth 認証URL |
+| `GET /api/admin/google/callback` | GET | OAuth コールバック |
+| `GET /api/admin/google/status` | GET | Google 認証状態 |
+| `POST /api/admin/employee-master/sync-spreadsheet-oauth` | POST | Sheets 同期 |
+
+---
+
+## セキュリティ・認証
+
+### 管理者モードアクセス
+
+```
+URL: http://localhost:3000?mode=admin&key=ADMIN_KEY
+     ↓
+initAdminMode() で key 検証
+     ↓
+sessionStorage に adminToken 保存
+     ↓
+以後、adminFetch() で x-admin-token ヘッダー付与
+     ↓
+サーバー認証ミドルウェアで検証 (server.js line 18-32)
+```
+
+### 環境変数
+
+```env
+ADMIN_KEY=Incentive2026             # 管理者秘密鍵
+GOOGLE_CLIENT_ID=xxxxx              # OAuth 2.0 クライアント ID
+GOOGLE_CLIENT_SECRET=xxxxx          # OAuth 2.0 クライアント秘密
+GOOGLE_REDIRECT_URI=http://...      # OAuth 2.0 リダイレクト URI
+HOST=localhost
+PORT=3001
+```
+
+---
+
+## トラブルシューティング
+
+### 「集計.csv は自動生成キャッシュです」エラー
+→ 集計.csv のアップロードは v7.2.0 以降禁止。抽出データ.csv のみアップロード対象。
+
+### 対工期が初回表示で「—」で表示
+→ API レスポンスに対工期フィールドが含まれているか確認。工番情報検索で削除された工番の可能性。
+
+### 「対工期未入力」検索が空
+→ employee_master.json で社員が対象外（target_type=「対象外」）の可能性。unified_store.overrides.projects で対象/対象外を確認。
+
+### Google Sheets 連携できない
+→ .env ファイルに GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI が設定されているか確認。Google Cloud Console でリダイレクト URI を登録済みか確認。
+
+---
+
+## 開発・テスト
+
+### テスト実行
+```bash
+npm test                              # unified_store テスト（14/14 成功）
+```
+
+### CSS ビルド
+```bash
+npm run build:css                     # Tailwind CSS ビルド
+```
+
+### デバッグログ
+- `src/rankingService.js`: reload() で「集計対象: XXX 人」ログ
+- `routes/api.js`: unified_store.json I/O ログ
+- `public/js/app.js`: ツールチップ統計値ログ
+
+---
+
+## コード安全性ガイドライン
+
+### 禁止事項
+1. **集計.csv 生成・参照禁止**: v7.2.0 以降、unified_store ベース
+2. **user_overrides.json 直接操作禁止**: unifiedStoreLoader.js 経由のみ
+3. **DOM 丸ごと再生成禁止**: innerHTML で親要素破棄は禁止（document.createElement 使用）
+4. **2重管理禁止**: CSV と JSON の同時参照禁止（unified_store 一本化）
+
+### 必須チェック
+1. **変更前に対象ファイルを直接確認**: grep / grep -r で現状把握
+2. **ビルド後の構文チェック**: node -c で SyntaxError 確認
+3. **サーバー再起動テスト**: npm start でサーバー起動確認
+4. **API レスポンス検証**: ブラウザの F12 DevTools で確認
+
