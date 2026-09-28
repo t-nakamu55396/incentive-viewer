@@ -2630,8 +2630,12 @@ async function handleUpload(kind, zone, file) {
     if (data.warnings && data.warnings.length) extra.push(...data.warnings.map((w) => `⚠️ ${w}`));
     showAlert(alertBox, 'success', `<b>${escapeHtml(data.label)} を更新しました。</b>下書きランキングを再集計しました。`, extra);
 
-    // 下書きランキング／部署集計を最新化（画面を開き直さなくても反映）
-    await refreshDraftData();
+    // 【v7.2.8】CSV アップロード後は警告バナーをクリアするため、ページをリロード
+    // 現在のタブ情報は sessionStorage に保存済みなので、リロード後に復元される
+    setTimeout(() => {
+      console.log('CSV アップロード完了。ページをリロードして警告バナーをクリアします...');
+      location.reload();
+    }, 1500);
   } catch (err) {
     showAlert(alertBox, 'error', '<b>アップロードに失敗しました。</b>', [escapeHtml(err.message)]);
   } finally {
