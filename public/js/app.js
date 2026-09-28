@@ -2632,10 +2632,11 @@ async function handleUpload(kind, zone, file) {
 
     // 【v7.2.8】CSV アップロード後は動的に警告バナーを更新（リロードなし）
     // ページをリロードせず、refreshDraftData() で新データを取得・表示
+    // 遅延時間を1秒に設定してファイル保存を待つ
     setTimeout(async () => {
       console.log('CSV アップロード完了。下書きデータを更新します...');
       await refreshDraftData();
-    }, 500);
+    }, 1000);
   } catch (err) {
     showAlert(alertBox, 'error', '<b>アップロードに失敗しました。</b>', [escapeHtml(err.message)]);
   } finally {
