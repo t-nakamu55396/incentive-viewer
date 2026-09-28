@@ -639,8 +639,9 @@ function reload(mode = 'draft') {
     ranking,
     allEmployees,
     departments,
-    // 品質・収益力の判定基準（基準pt.csv 由来）をフロントの常時固定表示用に同梱。
-    masters: { quality: masters.quality, scale: masters.scale },
+    // 品質・収益力・賞判定の判定基準（基準pt.csv 由来）をフロントの常時固定表示用に同梱。
+    // 【修復】awards を追加: recalculateRanks() で正しい賞判定マスタを参照させるため必須
+    masters: { quality: masters.quality, scale: masters.scale, awards: masters.awards },
     config: getDisplayConfig(mode), // v5.5.0: draft/public で分離
     generatedAt: new Date().toISOString(),
     // 一覧表示される全対象者（対象外者を除外後）の人数。
