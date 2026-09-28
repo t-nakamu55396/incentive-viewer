@@ -2349,9 +2349,16 @@ router.post('/admin/start-new-period', (req, res) => {
     fs.writeFileSync(draftDisplayConfigPath, JSON.stringify({}, null, 2), 'utf8');
     console.log('【新期開始】draft の display-config.json をクリア');
 
+    // draft の抽出データ(ALL).csv をクリア（ランキングなし状態で開始）
+    const draftExtractAllPath = path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv');
+    if (fs.existsSync(draftExtractAllPath)) {
+      fs.unlinkSync(draftExtractAllPath);
+      console.log('【新期開始】draft の 抽出データ(ALL).csv をクリア');
+    }
+
     // 4. draft ランキングを再集計
     recalculateDraft();
-    console.log('【新期開始】draft ランキングを再集計');
+    console.log('【新期開始】draft ランキングを再集計（ランキングなし状態）');
 
     // 5. 本番公開済みの設定を返す
     const publicConfig = getDisplayConfig('public');
