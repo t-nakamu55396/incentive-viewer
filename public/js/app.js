@@ -209,35 +209,23 @@ async function init() {
     switchView(savedTab);
     sessionStorage.removeItem('activeTab'); // 一度だけ使用
 
-    // 管理タブであれば、保存されたサブタブとを復元
+    // 管理タブであれば、保存された検索条件で検索結果を再表示
     if (savedTab === 'admin') {
-      // 【v7.2.8】CSV アップロード後のサブタブ復元
-      const savedAdminSubTab = sessionStorage.getItem('activeAdminSubTab');
-      if (savedAdminSubTab === 'import') {
-        const tabImport = document.getElementById('admin-tab-import');
-        if (tabImport) {
-          tabImport.click();
-          console.log('CSV インポートタブを復元しました');
-        }
-        sessionStorage.removeItem('activeAdminSubTab'); // 一度だけ使用
-      } else {
-        // 通常の検索条件復元処理
-        const savedSearchConditions = sessionStorage.getItem('searchConditions');
-        if (savedSearchConditions) {
-          try {
-            const conditions = JSON.parse(savedSearchConditions);
-            // 検索フォームに条件を入力
-            if (conditions.deptCd) document.getElementById('search-dept-cd').value = conditions.deptCd;
-            if (conditions.empId) document.getElementById('search-emp-id').value = conditions.empId;
-            if (conditions.empName) document.getElementById('search-emp-name').value = conditions.empName;
-            if (conditions.targetType) document.getElementById('search-target-type').value = conditions.targetType;
+      const savedSearchConditions = sessionStorage.getItem('searchConditions');
+      if (savedSearchConditions) {
+        try {
+          const conditions = JSON.parse(savedSearchConditions);
+          // 検索フォームに条件を入力
+          if (conditions.deptCd) document.getElementById('search-dept-cd').value = conditions.deptCd;
+          if (conditions.empId) document.getElementById('search-emp-id').value = conditions.empId;
+          if (conditions.empName) document.getElementById('search-emp-name').value = conditions.empName;
+          if (conditions.targetType) document.getElementById('search-target-type').value = conditions.targetType;
 
-            // 検索実行
-            performSearch();
-            sessionStorage.removeItem('searchConditions'); // 一度だけ使用
-          } catch (err) {
-            console.warn('検索条件の復元に失敗:', err);
-          }
+          // 検索実行
+          performSearch();
+          sessionStorage.removeItem('searchConditions'); // 一度だけ使用
+        } catch (err) {
+          console.warn('検索条件の復元に失敗:', err);
         }
       }
     }
@@ -2642,14 +2630,12 @@ async function handleUpload(kind, zone, file) {
     if (data.warnings && data.warnings.length) extra.push(...data.warnings.map((w) => `⚠️ ${w}`));
     showAlert(alertBox, 'success', `<b>${escapeHtml(data.label)} を更新しました。</b>下書きランキングを再集計しました。`, extra);
 
-    // 【v7.2.8】CSV アップロード後は警告バナーをクリアするため、ページをリロード
-    // 管理画面の CSV インポートタブを表示したままにする
-    setTimeout(() => {
-      console.log('CSV アップロード完了。ページをリロードして警告バナーをクリアします...');
-      sessionStorage.setItem('activeTab', 'admin');
-      sessionStorage.setItem('activeAdminSubTab', 'import');
-      location.reload();
-    }, 1500);
+    // 【v7.2.8】CSV アップロード後は動的に警告バナーを更新（リロードなし）
+    // ページをリロードせず、refreshDraftData() で新データを取得・表示
+    setTimeout(async () => {
+      console.log('CSV アップロード完了。下書きデータを更新します...');
+      await refreshDraftData();
+    }, 500);
   } catch (err) {
     showAlert(alertBox, 'error', '<b>アップロードに失敗しました。</b>', [escapeHtml(err.message)]);
   } finally {
