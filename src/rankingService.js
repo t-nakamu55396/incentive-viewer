@@ -369,36 +369,38 @@ function reload(mode = 'draft') {
   let projectOverrides = new Map();
   let employeeOverrides = {};
 
-  // 【抜本修復】unified_store.json から overrides を同期的に読み込む（優先）
+  // 【抜本修復・v7.2.8修復】unified_store.json から overrides を同期的に読み込む（優先）
+  // 【修正】mode パラメータに応じて、public/draft の対応する unified_store.json を読み込む
+  // 従来は `if (mode === 'draft')` で draft のみ読み込んでいたが、これが原因で
+  // reload('public') 実行時に overrides が読み込まれず、サーバー再起動後に
+  // 本番公開画面のポイント計算結果が下書きと食い違う問題が発生していた
   const { loadUnifiedStoreSync } = require('./data/unifiedStoreLoader');
-  if (mode === 'draft') {
-    try {
-      const unifiedStore = loadUnifiedStoreSync('draft');
-      if (unifiedStore && unifiedStore.overrides) {
-        // overrides.employees を読み込み（社員対象/上長加点/対象外理由）
-        if (unifiedStore.overrides.employees) {
-          employeeOverrides = unifiedStore.overrides.employees;
-          console.log(`[${mode}] 【抜本修復】unified_store.json から ${Object.keys(employeeOverrides).length} 件の社員 overrides を読み込みました`);
-        }
+  try {
+    const unifiedStore = loadUnifiedStoreSync(mode);  // 【修正】mode に応じた unified_store.json を読み込む
+    if (unifiedStore && unifiedStore.overrides) {
+      // overrides.employees を読み込み（社員対象/上長加点/対象外理由）
+      if (unifiedStore.overrides.employees) {
+        employeeOverrides = unifiedStore.overrides.employees;
+        console.log(`[${mode}] 【抜本修復】unified_store.json から ${Object.keys(employeeOverrides).length} 件の社員 overrides を読み込みました`);
+      }
 
-        // 【Phase 1】overrides.projects を読み込み（工番別対象/理由、工番キーの Map に変換）
-        if (unifiedStore.overrides.projects) {
-          for (const [workNo, empDict] of Object.entries(unifiedStore.overrides.projects)) {
-            // 構造: projectOverrides[workNo] = {empId: {isTarget, reason, progress}}
-            // buildRanking() では projectOverridesMap.get(workNo_str)[empId] で参照
-            projectOverrides.set(workNo, empDict);
-          }
-          if (projectOverrides.size > 0) {
-            console.log(`[${mode}] 【Phase 1】unified_store.json から ${projectOverrides.size} 件の工番 overrides を読み込みました`);
-          }
+      // 【Phase 1】overrides.projects を読み込み（工番別対象/理由、工番キーの Map に変換）
+      if (unifiedStore.overrides.projects) {
+        for (const [workNo, empDict] of Object.entries(unifiedStore.overrides.projects)) {
+          // 構造: projectOverrides[workNo] = {empId: {isTarget, reason, progress}}
+          // buildRanking() では projectOverridesMap.get(workNo_str)[empId] で参照
+          projectOverrides.set(workNo, empDict);
+        }
+        if (projectOverrides.size > 0) {
+          console.log(`[${mode}] 【Phase 1】unified_store.json から ${projectOverrides.size} 件の工番 overrides を読み込みました`);
         }
       }
-    } catch (err) {
-      console.error(`[${mode}] 【抜本修復】unified_store.json の読み込みに失敗しました: ${err.message}`);
-      console.error('    unified_store.json が存在しないか、形式が不正です。');
-      console.error('    >> 対応: node scripts/v5-migration/initializeUnifiedStore.js draft を実行してください');
-      // エラーで継続（overrides 無しで動作）
     }
+  } catch (err) {
+    console.error(`[${mode}] 【抜本修復】unified_store.json の読み込みに失敗しました: ${err.message}`);
+    console.error('    unified_store.json が存在しないか、形式が不正です。');
+    console.error('    >> 対応: node scripts/v5-migration/initializeUnifiedStore.js ' + mode + ' を実行してください');
+    // エラーで継続（overrides 無しで動作）
   }
 
   // 【v6.0.0削減】v3.4.0: 抽出データ.csv の対象FLGをデフォルト値で設定（ALL ベース）
@@ -795,8 +797,18 @@ function publishDraft() {
     console.warn('本番公開時のタイムスタンプ追加に失敗:', e.message);
   }
 
-  // 2) メモリ: draft → public へのディープコピー（独立性を保証）
-  cachePublic = JSON.parse(JSON.stringify(cacheDraft));
+  // 【v7.2.8修復】本番公開直後に reload('public') を呼び出して cachePublic を更新
+  // これにより、本番ファイル（unified_store.json 含む）から overrides が正しく読み込まれ、
+  // サーバー再起動後も本番公開画面のポイント計算結果が正しく維持される
+  try {
+    reload('public');
+    console.log(`[${publishedAt}] 本番公開実行: public キャッシュを reload() で更新しました（overrides 再読み込み）`);
+  } catch (err) {
+    console.error(`本番公開後の public キャッシュ更新に失敗（スキップしますが影響あり）: ${err.message}`);
+    // フォールバック：ディープコピーで対応（ただし overrides が反映されない可能性）
+    cachePublic = JSON.parse(JSON.stringify(cacheDraft));
+  }
+
   console.log(`[${publishedAt}] 本番公開実行: 下書きデータ（CSV + JSON マスタ + キャッシュ）が public へ反映されました`);
   return cachePublic;
 }
