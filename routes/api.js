@@ -182,6 +182,26 @@ router.post('/reload', (req, res) => {
 router.get('/summary', (req, res) => {
   setNoCacheHeaders(res);
   try {
+    const { period } = req.query;
+
+    if (period) {
+      // 【v7.2.9修復】period指定 → アーカイブスナップショットから部署集計を返す
+      initArchivesDir();
+      const archivePath = path.join(ARCHIVES_DIR, `${period}.json`);
+
+      if (!fs.existsSync(archivePath)) {
+        return res.status(404).json({ error: 'アーカイブが見つかりません。', period });
+      }
+
+      const archiveData = JSON.parse(fs.readFileSync(archivePath, 'utf8'));
+      return res.json({
+        departments: archiveData.departments,
+        totalEmployees: archiveData.ranking?.totalEmployees || archiveData.ranking?.ranking?.length || 0,
+        generatedAt: archiveData.savedAt,
+      });
+    }
+
+    // 通常 → public サマリーを返す（最新データ）
     const data = getRanking();
     res.json({
       departments: data.departments,
@@ -2280,27 +2300,23 @@ router.delete('/admin/archive/:periodKey', (req, res) => {
  */
 router.post('/admin/start-new-period', (req, res) => {
   try {
-    const { termNo, quarter, periodLabel, periodKey: clientPeriodKey } = req.body;
-
-    // 1. periodKey の決定
-    let periodKey = clientPeriodKey;
-    if (!periodKey && termNo && quarter) {
-      const quarterCode = String(quarter).replace(/[^\w]/g, '');
-      periodKey = `${termNo}_${quarterCode}`;
-    }
-    if (!periodKey || !periodLabel) {
-      return res.status(400).json({ ok: false, error: 'periodKey (または termNo+quarter) と periodLabel を指定してください。' });
-    }
-
     initArchivesDir();
 
-    // 2. draft ランキングをアーカイブとして保存
-    const ranking = getDraftRanking();
-    const draftConfig = getDisplayConfig('draft');
+    // 1. 本番公開の設定から periodKey と periodLabel を取得（アーカイブは public のその時点の期）
+    const archiveConfig = getDisplayConfig('public');
+    const periodKey = archiveConfig.periodKey || '';
+    const periodLabel = archiveConfig.periodLabel || '';
+
+    if (!periodKey || !periodLabel) {
+      return res.status(400).json({ ok: false, error: '本番公開の表示設定が未設定です。アーカイブに必要な期情報を確認してください。' });
+    }
+
+    // 2. 本番公開のランキングをアーカイブとして保存
+    const ranking = getRanking();
 
     // 受賞者情報を読み込み
     let awardeeInfo = null;
-    const awardeeInfoPath = path.join(DRAFT_DATA_DIR, 'master', 'awardee_info.json');
+    const awardeeInfoPath = path.join(PUBLIC_DATA_DIR, 'master', 'awardee_info.json');
     if (fs.existsSync(awardeeInfoPath)) {
       try {
         awardeeInfo = JSON.parse(fs.readFileSync(awardeeInfoPath, 'utf8'));
@@ -2315,7 +2331,7 @@ router.post('/admin/start-new-period', (req, res) => {
       periodLabel,
       savedAt: new Date().toISOString(),
       ranking,
-      config: draftConfig,
+      config: archiveConfig,
       awardeeInfo,
       masters: ranking.masters || null,
       departments: ranking.departments || null,
