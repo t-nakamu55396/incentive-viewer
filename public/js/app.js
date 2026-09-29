@@ -211,6 +211,13 @@ async function init() {
 
     // 管理タブであれば、保存された検索条件で検索結果を再表示
     if (savedTab === 'admin') {
+      // 【v7.2.9】サブタブも復元（新期処理完了後のCSV取込タブ切り替え等）
+      const savedSubTab = sessionStorage.getItem('activeSubTab');
+      if (savedSubTab) {
+        activateAdminSubTab(savedSubTab);
+        sessionStorage.removeItem('activeSubTab'); // 一度だけ使用
+      }
+
       const savedSearchConditions = sessionStorage.getItem('searchConditions');
       if (savedSearchConditions) {
         try {
@@ -497,7 +504,8 @@ const fmtRatio = (n) => `${Number(n || 0).toFixed(1)}%`;
 function generateBarChart(title, data, barColor, unit, chartId) {
   if (!data || !data.length) return '';
 
-  const maxValue = Math.max(...data.map(d => d.value));
+  // ゼロ除算ガード：maxValue が 0 の場合は 1 に設定
+  const maxValue = Math.max(...data.map(d => d.value)) || 1;
   const barHeight = 36;
   const margin = { top: 40, right: 80, bottom: 30, left: 150 };
   const height = data.length * barHeight + margin.top + margin.bottom;
@@ -2037,9 +2045,9 @@ function initConfigForm() {
     return true;
   }
 
-  // 「設定を保存」ボタン
-  saveBtn.addEventListener('click', async () => {
-    if (!validateInputs()) return;
+  // 表示設定を保存する関数（cfg-save ボタンと新期モーダルで再利用）
+  async function saveDisplayConfig() {
+    if (!validateInputs()) return false;
 
     const term = termNoEl.value.trim();
     const quarter = quarterSelectEl.value.trim();
@@ -2060,88 +2068,65 @@ function initConfigForm() {
       const data = await res.json();
       if (!res.ok || !data.ok) {
         showAlert(alertBox, 'error', '<b>設定の保存に失敗しました。</b>', data.errors || []);
-        return;
+        return false;
       }
       applyDisplayConfig(data.config);
       showAlert(alertBox, 'success', `<b>表示設定を保存しました。</b>「${periodLabel}」に更新されました。`);
+      return true;
     } catch (err) {
       showAlert(alertBox, 'error', '<b>設定の保存に失敗しました。</b>', [escapeHtml(err.message)]);
+      return false;
     } finally {
       saveBtn.disabled = false;
     }
-  });
+  }
 
-  // 【v7.0.0】「🚀 この期を確定し、新期集計を開始」ボタン
-  // アーカイブ保存 + 手修正リセット + 表示設定クリア + 再集計
+  // グローバルに公開（新期モーダルからアクセス可能に）
+  window.saveDisplayConfig = saveDisplayConfig;
+
+  // 「設定を保存」ボタン
+  saveBtn.addEventListener('click', saveDisplayConfig);
+
+  // 【v7.3.0】「🚀 この期を確定し、新期集計を開始」ボタン
+  // モーダルを表示して新期情報入力を促す
   if (startNewPeriodBtn) {
-    startNewPeriodBtn.addEventListener('click', async () => {
-      if (!validateInputs()) return;
-
-      const term = termNoEl.value.trim();
-      const quarter = quarterSelectEl.value.trim();
-      const periodLabel = `${term}期${quarter}`;
-      const periodKey = `${term}_${quarter.replace(/[^\w]/g, '')}`;
-
-      // 確認ダイアログ
-      const confirmed = confirm(
-        `⚠️  以下の処理を実行します。\n\n` +
-        `• ${periodLabel} のデータをアーカイブとして保存\n` +
-        `• 手修正データ（overrides）をリセット\n` +
-        `• 表示設定をクリア\n` +
-        `• 新期の集計を開始\n\n` +
-        `ご確認の上、実行してください。`
-      );
-      if (!confirmed) return;
-
-      startNewPeriodBtn.disabled = true;
+    startNewPeriodBtn.addEventListener('click', () => {
+      // 本番公開中の期情報を取得
+      let publicTerm = '-';
+      let publicQuarter = '-';
       try {
-        // POST /api/admin/start-new-period を呼び出し
-        const res = await adminFetch('/api/admin/start-new-period', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            termNo: parseInt(term),
-            quarter,
-            periodLabel,
-            periodKey
-          }),
-        });
+        const termEl = document.getElementById('public-cfg-term');
+        const quarterEl = document.getElementById('public-cfg-quarter');
+        if (termEl?.textContent?.trim()) publicTerm = termEl.textContent.trim();
+        if (quarterEl?.textContent?.trim()) publicQuarter = quarterEl.textContent.trim();
+      } catch (e) {
+        console.warn('本番公開中の期情報取得に失敗:', e.message);
+      }
 
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          showAlert(alertBox, 'error', '<b>新期開始に失敗しました。</b>', [data.error || data.message]);
-          return;
-        }
+      // モーダル内のメッセージを更新
+      const archiveMsg = document.getElementById('new-period-archive-msg');
+      const clearMsg = document.getElementById('new-period-clear-msg');
+      if (archiveMsg) archiveMsg.textContent = `${publicTerm}${publicQuarter}のデータをアーカイブとして保存`;
+      if (clearMsg) clearMsg.textContent = `${publicTerm}${publicQuarter}のデータをクリア`;
 
-        showAlert(
-          alertBox,
-          'success',
-          `<b>${periodLabel} を確定しました。</b><br/>` +
-          `アーカイブを保存し、新期の準備が完了しました。` +
-          `<br/><br/>新期の表示設定を入力してください。`
-        );
+      // エラーメッセージをクリア
+      const errorMsg = document.getElementById('new-period-error');
+      if (errorMsg) {
+        errorMsg.textContent = '';
+        errorMsg.classList.add('hidden');
+      }
 
-        // アーカイブ一覧を更新
-        loadArchivesList();
+      // モーダル内のフォームをクリア
+      document.getElementById('new-period-term-no').value = '';
+      document.getElementById('new-period-quarter').value = '';
+      document.getElementById('new-period-from').value = '';
+      document.getElementById('new-period-to').value = '';
+      updateNewPeriodPreview();
 
-        // 下書きフォームをクリア（新期開始を示唆）
-        setTimeout(() => {
-          termNoEl.value = '';
-          quarterSelectEl.value = '';
-          periodFromEl.value = '';
-          periodToEl.value = '';
-          updatePreviews();
-
-          // 本番公開済み設定を更新
-          loadPublicConfig();
-
-          // 【修復】ページをリロードして、前期情報（写真・タイトル・コメント・ランキング）をクリア
-          location.reload();
-        }, 500);
-      } catch (err) {
-        showAlert(alertBox, 'error', '<b>新期開始に失敗しました。</b>', [escapeHtml(err.message)]);
-      } finally {
-        startNewPeriodBtn.disabled = false;
+      // モーダルを表示
+      const newPeriodModal = document.getElementById('new-period-modal');
+      if (newPeriodModal) {
+        newPeriodModal.classList.remove('hidden');
       }
     });
   }
@@ -2372,6 +2357,180 @@ function initAdmin() {
       await handleSyncSpreadsheet();
     });
   }
+
+  // 【v7.3.0】新期情報入力モーダルを初期化（initConfigForm() 内）
+  function initNewPeriodModal() {
+    const newPeriodModal = document.getElementById('new-period-modal');
+    const newPeriodTermNo = document.getElementById('new-period-term-no');
+    const newPeriodQuarter = document.getElementById('new-period-quarter');
+    const newPeriodFrom = document.getElementById('new-period-from');
+    const newPeriodTo = document.getElementById('new-period-to');
+    const newPeriodCancelBtn = document.getElementById('new-period-cancel');
+    const newPeriodOkBtn = document.getElementById('new-period-ok');
+
+    if (!newPeriodModal) return;
+
+    // プレビュー更新関数
+    window.updateNewPeriodPreview = function() {
+      const term = newPeriodTermNo.value.trim();
+      const quarter = newPeriodQuarter.value.trim();
+      const from = newPeriodFrom.value.trim();
+      const to = newPeriodTo.value.trim();
+
+      const titlePreview = document.getElementById('new-period-title-preview');
+      const labelPreview = document.getElementById('new-period-label-preview');
+
+      if (titlePreview) {
+        titlePreview.textContent = term && quarter
+          ? `${term}期${quarter} 開発インセンティブ ランキング`
+          : '-';
+      }
+
+      if (labelPreview) {
+        labelPreview.textContent = from && to
+          ? `${from.replace('-', '/')}～${to.replace('-', '/')}`
+          : '-';
+      }
+    };
+
+    // 入力フィールドのプレビュー更新
+    [newPeriodTermNo, newPeriodQuarter, newPeriodFrom, newPeriodTo].forEach(el => {
+      if (el) el.addEventListener('change', window.updateNewPeriodPreview);
+      if (el) el.addEventListener('input', window.updateNewPeriodPreview);
+    });
+
+    // キャンセルボタン
+    if (newPeriodCancelBtn) {
+      newPeriodCancelBtn.addEventListener('click', () => {
+        newPeriodModal.classList.add('hidden');
+      });
+    }
+
+    // OK ボタン
+    if (newPeriodOkBtn) {
+      newPeriodOkBtn.addEventListener('click', async () => {
+        const errorMsg = document.getElementById('new-period-error');
+
+        // 入力チェック
+        const term = newPeriodTermNo.value.trim();
+        const quarter = newPeriodQuarter.value.trim();
+        const from = newPeriodFrom.value.trim();
+        const to = newPeriodTo.value.trim();
+
+        let errors = [];
+        if (!term || term === '') {
+          errors.push('期を入力してください');
+        }
+        if (!quarter || quarter === '') {
+          errors.push('四半期を選択してください');
+        }
+        if (!from || from === '') {
+          errors.push('集計期間の「From」を入力してください');
+        }
+        if (!to || to === '') {
+          errors.push('集計期間の「To」を入力してください');
+        }
+        if (from && to && from >= to) {
+          errors.push('集計期間は「From」<「To」である必要があります');
+        }
+
+        // エラーが存在する場合
+        if (errors.length > 0) {
+          if (errorMsg) {
+            errorMsg.innerHTML = '<strong>入力エラー：</strong><br/>' + errors.map(e => '・' + e).join('<br/>');
+            errorMsg.classList.remove('hidden');
+          }
+          return;
+        }
+
+        // エラーメッセージをクリア
+        if (errorMsg) {
+          errorMsg.textContent = '';
+          errorMsg.classList.add('hidden');
+        }
+
+        newPeriodOkBtn.disabled = true;
+        try {
+          // ① /api/admin/start-new-period を実行（アーカイブ保存、draft リセット）
+          const startRes = await adminFetch('/api/admin/start-new-period', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              termNo: parseInt(term),
+              quarter,
+              periodLabel: `${term}期${quarter}`,
+              periodKey: `${term}_${quarter.replace(/[^\w]/g, '')}`
+            }),
+          });
+
+          const startData = await startRes.json();
+          if (!startRes.ok || !startData.ok) {
+            if (errorMsg) {
+              errorMsg.innerHTML = '<strong>新期開始に失敗しました：</strong><br/>' + (startData.error || startData.message);
+              errorMsg.classList.remove('hidden');
+            }
+            return;
+          }
+
+          // ② モーダルの入力値をメインフォーム要素にセット（安全に値をセット）
+          const mainTermNo = document.getElementById('cfg-term-no');
+          const mainQuarterSelect = document.getElementById('cfg-quarter-select');
+          const mainPeriodFrom = document.getElementById('cfg-period-from');
+          const mainPeriodTo = document.getElementById('cfg-period-to');
+
+          if (mainTermNo) mainTermNo.value = term;
+          if (mainQuarterSelect) mainQuarterSelect.value = quarter;
+          if (mainPeriodFrom) mainPeriodFrom.value = from;
+          if (mainPeriodTo) mainPeriodTo.value = to;
+
+          // プレビュー更新（window スコープから呼び出し）
+          if (typeof window.updateNewPeriodPreview === 'function') {
+            window.updateNewPeriodPreview();
+          }
+
+          // ③ 新期情報を保存（window スコープから呼び出し）
+          const success = await window.saveDisplayConfig();
+          if (!success) {
+            if (errorMsg) {
+              errorMsg.innerHTML = '<strong>設定の保存に失敗しました</strong>';
+              errorMsg.classList.remove('hidden');
+            }
+            return;
+          }
+
+          // ④ モーダルを非表示
+          newPeriodModal.classList.add('hidden');
+
+          // 【v7.2.9】新期処理完了後にCSV取込タブへ自動切り替え
+          sessionStorage.setItem('activeTab', 'admin');
+          sessionStorage.setItem('activeSubTab', 'admin-tab-import');
+
+          // ⑤ 1秒後にページをリロード
+          setTimeout(() => {
+            location.reload();
+          }, 1000);
+        } catch (err) {
+          if (errorMsg) {
+            errorMsg.innerHTML = '<strong>エラーが発生しました：</strong><br/>' + escapeHtml(err.message);
+            errorMsg.classList.remove('hidden');
+          }
+          console.error('新期開始処理エラー:', err);
+        } finally {
+          newPeriodOkBtn.disabled = false;
+        }
+      });
+    }
+
+    // 背景クリック時に閉じる
+    newPeriodModal.addEventListener('click', (e) => {
+      if (e.target === newPeriodModal) {
+        newPeriodModal.classList.add('hidden');
+      }
+    });
+  }
+
+  // モーダルを初期化
+  initNewPeriodModal();
 }
 
 /**
@@ -4253,6 +4412,99 @@ function refreshDepartmentOrder() {
       }
     }
   });
+}
+
+/** 【v7.2.9】指定されたサブタブをアクティブ化（sessionStorage から復元用） */
+function activateAdminSubTab(tabId) {
+  const tabEl = document.getElementById(tabId);
+  if (!tabEl) return;
+
+  // タブボタンとビュー要素を取得
+  const tabMasters = document.getElementById('admin-tab-masters');
+  const tabImport = document.getElementById('admin-tab-import');
+  const tabEdit = document.getElementById('admin-tab-edit');
+  const tabWork = document.getElementById('admin-tab-work');
+  const tabRules = document.getElementById('admin-tab-rules');
+  const tabAwardee = document.getElementById('admin-tab-awardee');
+  const tabInspection = document.getElementById('admin-tab-inspection');
+
+  const viewMasters = document.getElementById('admin-view-masters');
+  const viewImport = document.getElementById('admin-view-import');
+  const viewEdit = document.getElementById('admin-view-edit');
+  const viewWork = document.getElementById('admin-view-work');
+  const viewRulesEdit = document.getElementById('admin-view-rules-edit');
+  const viewAwardee = document.getElementById('admin-view-awardee');
+  const viewInspection = document.getElementById('admin-view-inspection');
+
+  // すべてのタブを非アクティブ化
+  const deactivateAllTabs = () => {
+    if (tabMasters) tabMasters.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-emerald-500');
+    if (tabMasters) tabMasters.classList.add('text-slate-500', 'border-transparent');
+    if (tabImport) tabImport.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
+    if (tabImport) tabImport.classList.add('text-slate-500', 'border-transparent');
+    if (tabEdit) tabEdit.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-blue-500');
+    if (tabEdit) tabEdit.classList.add('text-slate-500', 'border-transparent');
+    if (tabWork) tabWork.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-green-500');
+    if (tabWork) tabWork.classList.add('text-slate-500', 'border-transparent');
+    if (tabRules) tabRules.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-purple-500');
+    if (tabRules) tabRules.classList.add('text-slate-500', 'border-transparent');
+    if (tabAwardee) tabAwardee.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-rose-500');
+    if (tabAwardee) tabAwardee.classList.add('text-slate-500', 'border-transparent');
+    if (tabInspection) tabInspection.classList.remove('admin-sub-tab-active', 'text-slate-700', 'border-indigo-500');
+    if (tabInspection) tabInspection.classList.add('text-slate-500', 'border-transparent');
+  };
+
+  // すべてのビューを非表示
+  const hideAllViews = () => {
+    if (viewMasters) viewMasters.classList.add('hidden');
+    if (viewImport) viewImport.classList.add('hidden');
+    if (viewEdit) viewEdit.classList.add('hidden');
+    if (viewWork) viewWork.classList.add('hidden');
+    if (viewRulesEdit) viewRulesEdit.classList.add('hidden');
+    if (viewAwardee) viewAwardee.classList.add('hidden');
+    if (viewInspection) viewInspection.classList.add('hidden');
+  };
+
+  deactivateAllTabs();
+  hideAllViews();
+
+  // 指定されたタブをアクティブ化
+  if (tabId === 'admin-tab-masters') {
+    if (tabMasters) {
+      tabMasters.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-emerald-500');
+      if (viewMasters) viewMasters.classList.remove('hidden');
+    }
+  } else if (tabId === 'admin-tab-import') {
+    if (tabImport) {
+      tabImport.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-amber-500');
+      if (viewImport) viewImport.classList.remove('hidden');
+    }
+  } else if (tabId === 'admin-tab-edit') {
+    if (tabEdit) {
+      tabEdit.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-blue-500');
+      if (viewEdit) viewEdit.classList.remove('hidden');
+    }
+  } else if (tabId === 'admin-tab-work') {
+    if (tabWork) {
+      tabWork.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-green-500');
+      if (viewWork) viewWork.classList.remove('hidden');
+    }
+  } else if (tabId === 'admin-tab-rules') {
+    if (tabRules) {
+      tabRules.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-purple-500');
+      if (viewRulesEdit) viewRulesEdit.classList.remove('hidden');
+    }
+  } else if (tabId === 'admin-tab-awardee') {
+    if (tabAwardee) {
+      tabAwardee.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-rose-500');
+      if (viewAwardee) viewAwardee.classList.remove('hidden');
+    }
+  } else if (tabId === 'admin-tab-inspection') {
+    if (tabInspection) {
+      tabInspection.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-indigo-500');
+      if (viewInspection) viewInspection.classList.remove('hidden');
+    }
+  }
 }
 
 /** 管理画面内のサブナビゲーション（タブ切り替え）を初期化 */

@@ -12,13 +12,13 @@
 - **起動方法**: `npm start` または `npm run dev`
 - **URL**: http://localhost:3000
 - **技術スタック**: Node.js + Express + バニラ JavaScript + Tailwind CSS
-- **最新バージョン**: v7.2.8
+- **最新バージョン**: v7.2.9
 
 ---
 
 ## データソース（SSOT - Single Source of Truth）
 
-### v7.2.8 現在（最新）
+### v7.2.9 現在（最新）
 
 | データ種別 | ファイル | パス | 用途 |
 |---|---|---|---|
@@ -246,6 +246,18 @@ scripts/
 - 【修復】116位以降が誤って期待賞になる問題を完全修復
 - 原因：recalculateRanks() で masters.awards が undefined → DEFAULT_AWARD_TIERS（150位）が使用
 - 解決：rankingService.js の reload() で newCache.masters に awards を追加
+
+### v7.2.9：新期処理後の画面遷移最適化
+- 【改善】新期処理完了後にCSVデータ取込タブへ自動切り替え
+- **sessionStorage タブ復元機能の拡張:**
+  - `activeTab`：メインタブ（'admin' など）の保存・復元
+  - `activeSubTab`（新規）：管理画面内のサブタブ（'admin-tab-import' など）の保存・復元
+- **新規関数 activateAdminSubTab()：**
+  - 指定されたサブタブをアクティブ化（initAdminSubNav と同じスタイル・表示ロジック）
+  - ページリロード後にサブタブを自動選択する際の処理を整理
+- **効果：**
+  - 新期開始後、管理画面 → CSVデータ取込タブが自動表示
+  - ユーザーが次のステップ（データ取込）へスムーズに遷移
 - 効果：award_master.json の正確な賞判定（115位）が recalculateRanks() でも正しく反映
 
 ---
