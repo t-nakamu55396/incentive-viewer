@@ -41,7 +41,7 @@ const COL_EXTRACT = {
  *   - 工番収支区分: "00"（収支対応工番）または "25"（ソフトウェア仮勘定工番）
  *   - 10扱い: "07"（システム開発）
  *
- * 加えて、20時間以下のレコードには自動的に以下を設定：
+ * 加えて、20時間未満のレコードには自動的に以下を設定：
  *   - 対象FLG: "0"（対象外）
  *   - 対象外理由: "20時間未満のため"
  *
@@ -70,7 +70,7 @@ function loadFilteredRecordsFromAll(filePath) {
     const actualHours = Number.isFinite(hours) ? hours : 0;
 
     const processedRec = { ...rec };
-    if (actualHours <= 20) {
+    if (actualHours < 20) {
       processedRec['対象FLG'] = '0';
       processedRec['対象外理由'] = '20時間未満のため';
     } else {
