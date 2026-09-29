@@ -7,6 +7,9 @@
  * 算出理由のツールチップを表示する。
  */
 
+// 【v7.2.9修復】アーカイブ表示時の period パラメータを保持（タブ切り替え後も period を維持）
+let currentPeriodKey = null;
+
 // メダルごとの見た目設定（1〜3位）
 const MEDALS = {
   1: { grad: 'bg-grad-gold', label: '1st', glow: '' },
@@ -173,6 +176,9 @@ async function init() {
     // 【v5.4.0】URL パラメータ ?period=... をチェック
     const urlParams = new URLSearchParams(window.location.search);
     const periodKey = urlParams.get('period');
+
+    // 【v7.2.9修復】グローバル変数に保存（タブ切り替え後も period を維持）
+    currentPeriodKey = periodKey;
 
     // 管理者モードと一般モード＋アーカイブ表示の分岐
     let apiUrl;
@@ -2841,7 +2847,11 @@ function showAlert(box, type, headlineHtml, items = []) {
 /** ランキングデータを再取得して画面を更新する（本番公開データ）。 */
 async function refreshData() {
   try {
-    const res = await fetch('/api/ranking');
+    // 【v7.2.9修復】period パラメータを保持（アーカイブ表示時も同じデータを取得）
+    const apiUrl = currentPeriodKey
+      ? `/api/ranking?period=${encodeURIComponent(currentPeriodKey)}`
+      : '/api/ranking';
+    const res = await fetch(apiUrl);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     render(await res.json());
   } catch (err) {
