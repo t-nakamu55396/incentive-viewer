@@ -144,6 +144,7 @@ router.get('/ranking', (req, res) => {
       // スナップショット全体（ranking, config, awardeeInfo, departments, masters）を返す
       const responseData = {
         ...archiveData.ranking,  // ranking の中身を展開
+        periodLabel: archiveData.periodLabel,  // 【v7.2.9】アーカイブバッジ表示用に periodLabel を追加
         config: archiveData.config,
         awardeeInfo: archiveData.awardeeInfo,
         departments: archiveData.departments,
