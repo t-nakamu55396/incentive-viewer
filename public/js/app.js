@@ -2260,6 +2260,30 @@ function initConfigForm() {
 }
 
 /**
+ * 【v7.2.9】アーカイブ表示時にヘッダーにバッジを表示する。
+ * period パラメータが指定されている場合、「○○期のアーカイブを表示中」という視覚的インジケータを表示。
+ */
+function showArchiveViewBadge(periodLabel, periodKey) {
+  const container = document.getElementById('archive-menu-container');
+  if (!container) return;
+
+  // 既存のバッジを削除（再レンダリング時の重複防止）
+  const existingBadge = container.querySelector('#archive-view-badge');
+  if (existingBadge) existingBadge.remove();
+
+  // バッジ要素を作成
+  const badge = document.createElement('div');
+  badge.id = 'archive-view-badge';
+  badge.className = 'inline-flex items-center gap-2 px-4 py-2 bg-amber-50 border border-amber-300 rounded-lg text-sm font-semibold text-amber-900';
+  badge.innerHTML = `
+    <span aria-hidden="true">📜</span>
+    <span>${escapeHtml(periodLabel)} のアーカイブを表示中</span>
+  `;
+
+  container.appendChild(badge);
+}
+
+/**
  * 【v5.4.0】ヘッダー右端に「過去のランキング」プルダウンを配置。
  */
 function loadArchiveMenuDropdown() {
