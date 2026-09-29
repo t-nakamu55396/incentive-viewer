@@ -136,7 +136,7 @@ function validateScaleMaster(items) {
  * @param {Object} opts - オプション
  *   - oldItems: 既存の部署マスタ項目配列（コード変更検出用）
  *   - employeeMasterPath: 社員マスタJSONのパス（削除制限チェック用）
- *   - extractDataPath: 抽出データ.csvのパス（削除制限チェック用）
+ *   - extractDataPath: 抽出データ(ALL).csvのパス（削除制限チェック用。v7.2.0以降は(ALL)版のみ有効）
  * @returns {{ok: boolean, errors: Array, warnings: Array}}
  */
 function validateDepartmentMaster(items, opts = {}) {
@@ -219,7 +219,7 @@ function validateDepartmentMaster(items, opts = {}) {
         }
       }
 
-      // 抽出データ.csv から使用中の部署コードを収集
+      // 抽出データ(ALL).csv から使用中の部署コードを収集（v7.2.0以降）
       if (fs.existsSync(extractDataPath)) {
         try {
           const { loadCsvObjects } = require('./csvLoader');
@@ -228,7 +228,7 @@ function validateDepartmentMaster(items, opts = {}) {
             if (record['部署CD']) usedDeptCds.add(record['部署CD']);
           });
         } catch (err) {
-          console.warn(`抽出データ.csv の読み込みに失敗: ${err.message}`);
+          console.warn(`抽出データ(ALL).csv の読み込みに失敗: ${err.message}`);
         }
       }
 

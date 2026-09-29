@@ -23,19 +23,19 @@
 | データ種別 | ファイル | パス | 用途 |
 |---|---|---|---|
 | 社員マスタ | employee_master.json | data/draft/master/ | 対象/対象外判定、社員属性 |
-| 工番実績 | 抽出データ.csv | data/draft/ | ランキング計算の基本データ |
-| 工番参考 | 抽出データ(ALL).csv | data/draft/ | 対象外工番判定、工番名参照 |
+| 工番実績 | 抽出データ(ALL).csv | data/draft/ | ランキング計算の基本データ（工番・工番名・社員別時間） |
 | **統合ストア** | **unified_store.json** | **data/draft/** | **オーバーライド・ランキング・マスタ集約** |
-| 手修正データ | user_overrides.json | data/draft/ | 社員・工番別の対象/対点 |
 | マスタ | quality_master.json | data/draft/master/ | 品質評価ランク |
 | マスタ | scale_master.json | data/draft/master/ | 規模評価ランク |
 | マスタ | department_master.json | data/draft/master/ | 部署マスタ |
 | マスタ | award_master.json | data/draft/master/ | 賞判定条件 |
 | 表示設定 | display-config.json | data/draft/ | タイトル・集計期間 |
 | 受賞者情報 | awardee_info.json | data/draft/master/ | 写真・コメント・タイトル |
+| 社員マスタ（CSV形式） | 社員マスタ.csv | data/draft/ | 社員属性アップロード（補足用） |
 
 **廃止ファイル:**
-- ❌ 集計.csv（v7.2.0 以降）：自動生成キャッシュから unified_store ベースへ移行
+- ❌ 抽出データ.csv（v7.2.0 以降）：抽出データ(ALL).csv へ統一。アップロード対象から削除
+- ❌ 集計.csv（v7.2.0 以降）：自動生成キャッシュから unified_store ベースへ移行。手動アップロード禁止
 - ❌ 基準pt.csv：JSON マスタへ一本化
 - ❌ user_overrides.json（v5.0.0 以降）：unified_store.overrides に統合
 
@@ -111,30 +111,31 @@ recalculateRanks() で順位採番
 
 ## ランキング計算ロジック（v7.2.0 以降）
 
-### buildRanking() シグネチャ（旧形式・互換性維持）
+### buildRanking() シグネチャ（旧形式・互換性維持 v7.2.0以降）
 
 ```javascript
 buildRanking(
-  records,                // 抽出データ CSV レコード配列
-  masters,                // JSON マスタ（品質・規模・部署・賞）
+  records,                // 抽出データ(ALL).csv レコード配列
+  masters,                // JSON マスタ（quality/scale/department/award）
   excluded,               // 対象外社員ID Set（廃止予定）
-  allWorks,               // 抽出データ(ALL) Map
-  aiEvaluations,          // AI評価 Map（集計.csv由来、廃止予定）
-  validEmployeeIds,       // 有効社員ID Set
+  allWorks,               // 抽出データ(ALL) Map（工番→工番名マッピング）
+  aiEvaluations,          // AI評価 Map（【廃止】集計.csvは自動生成キャッシュ化）
+  validEmployeeIds,       // 有効社員ID Set（employee_master.json から構築）
   outOfScopeReasons,      // 対象外理由 Map（廃止予定）
   employeeMaster,         // employee_master.json
-  projectOverrides,       // 工番別オーバーライド（user_overrides）
-  allWorksWithHours,      // 工番別時間情報
-  employeeOverrides,      // 社員別オーバーライド（上長加点）
+  projectOverrides,       // 工番別オーバーライド（unified_store.overrides.projects）
+  allWorksWithHours,      // 工番別時間情報（抽出データ(ALL).csv の累積）
+  employeeOverrides,      // 社員別オーバーライド（unified_store.overrides.employees.johoKaten）
   departmentMaster,       // department_master.json
-  workDetails             // 社員別工番詳細
+  workDetails             // 社員別工番詳細（unified_store.overrides.projects）
 )
 ```
 
-**パラメータ優先度:**
+**パラメータ優先度（判定ロジック）:**
 - 工番対象判定: projectOverrides（unified_store.overrides.projects） > CSV対象FLG
-- 社員対象判定: employee_master.json > unified_store.targetFlags > CSV有効社員フラグ
-- 上長加点: unified_store.overrides.employees.johoKaten
+- 社員対象判定: employee_master.json（target_type） > unified_store.targetFlags > CSV値
+- 上長加点: unified_store.overrides.employees[empId].johoKaten
+- 20時間未満自動対象外: allWorksWithHours の累積時間 < 20 時間
 
 ### 集計対象者
 
@@ -297,7 +298,7 @@ scripts/
 - **賞判定マスタ**: 固定6行、maxRank 昇順チェック
 - **受賞者情報**: 写真・タイトル・コメント管理
 - **表示設定**: タイトル・集計期間（draft/public分離）
-- **CSV取込**: 抽出データ.csv, 抽出データ(ALL).csv, Google Sheets
+- **CSV取込**: 抽出データ(ALL).csv、社員マスタ.csv、Google Sheets（v7.0.0～）
 - **本番公開**: draft/public 同期、unified_store・awardee_info コピー
 
 ### 4. ルール画面
@@ -380,7 +381,10 @@ PORT=3001
 ## トラブルシューティング
 
 ### 「集計.csv は自動生成キャッシュです」エラー
-→ 集計.csv のアップロードは v7.2.0 以降禁止。抽出データ.csv のみアップロード対象。
+→ 集計.csv のアップロードは v7.2.0 以降禁止。抽出データ(ALL).csv、社員マスタ.csv のみが有効なアップロード対象。
+
+### 「抽出データ.csv が見つかりません」等のアップロードエラー
+→ v7.2.0 以降、抽出データ.csv は廃止。代わりに抽出データ(ALL).csv をアップロード。
 
 ### 対工期が初回表示で「—」で表示
 → API レスポンスに対工期フィールドが含まれているか確認。工番情報検索で削除された工番の可能性。

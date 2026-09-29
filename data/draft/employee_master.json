@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-09-01T07:09:15.168Z",
-  "updatedAt": "2026-09-11T05:49:24.829Z",
+  "generatedAt": "2026-09-29T08:33:54.603Z",
+  "updatedAt": "2026-09-29T08:33:54.603Z",
   "sourceVersion": {},
   "employees": {
     "99999999": {
@@ -984,15 +984,6 @@
       "out_of_scope_reason": "",
       "jocho_katen": 0
     },
-    "00056025": {
-      "emp_no": "00056025",
-      "emp_name": "古瀨　真由",
-      "dept_cd": "KB10",
-      "skill_position": "アソシエイト",
-      "target_type": "対象",
-      "out_of_scope_reason": "",
-      "jocho_katen": 0
-    },
     "00056036": {
       "emp_no": "00056036",
       "emp_name": "田中　一成",
@@ -1134,7 +1125,7 @@
       "dept_cd": "KB10",
       "skill_position": "ベーシック",
       "target_type": "対象外",
-      "out_of_scope_reason": "常駐作業者のため",
+      "out_of_scope_reason": "常駐のため",
       "jocho_katen": 0
     },
     "00056877": {
@@ -1252,7 +1243,7 @@
       "skill_position": "アソシエイト",
       "target_type": "対象",
       "out_of_scope_reason": "",
-      "jocho_katen": 0
+      "jocho_katen": 1
     },
     "01030907": {
       "emp_no": "01030907",
@@ -1718,6 +1709,24 @@
       "emp_name": "廣瀬　創士",
       "dept_cd": "KB30",
       "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056253": {
+      "emp_no": "00056253",
+      "emp_name": "永野　皓人",
+      "dept_cd": "KB10",
+      "skill_position": "ベーシック",
+      "target_type": "対象",
+      "out_of_scope_reason": "",
+      "jocho_katen": 0
+    },
+    "00056025": {
+      "emp_no": "00056025",
+      "emp_name": "古瀨　真由",
+      "dept_cd": "KB10",
+      "skill_position": "アソシエイト",
       "target_type": "対象",
       "out_of_scope_reason": "",
       "jocho_katen": 0

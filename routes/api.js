@@ -6,8 +6,6 @@ const express = require('express');
 const { getRanking, getDraftRanking, publishDraft, reload, recalculateDraft, getCsvPaths, DRAFT_DATA_DIR, PUBLIC_DATA_DIR } = require('../src/rankingService');
 const { loadCsvObjects, loadCsvRows, normalizeHeader, parsePercent } = require('../src/data/csvLoader');
 const {
-  validateIncentiveData,
-  validateShuukeiLayout,
   validateAllExtractLayout,
 } = require('../src/data/validation');
 const { getDisplayConfig, saveDisplayConfig, formatFromTermQuarter, formatFromYearMonth } = require('../src/config');
@@ -545,9 +543,9 @@ router.post('/admin/upload', (req, res) => {
     // その他の CSV: 通常の上書き処理
     fs.renameSync(tmpPath, target.path);
 
-    // 【未登録社員検出】抽出データ.csv の場合のみ警告を追加
+    // 【未登録社員検出】抽出データ(ALL).csv の場合のみ警告を追加（v7.2.0以降）
     let warnings = result.warnings || [];
-    if (kind === 'extract') {
+    if (kind === 'extract-all') {
       try {
         const { records } = loadCsvObjects(target.path);
         const colIndex = buildColumnIndex(records);
@@ -1404,7 +1402,7 @@ router.post('/admin/masters/:type', (req, res) => {
       validationResult = validateDepartmentMaster(items, {
         oldItems: oldDepartment.items || [],
         employeeMasterPath: path.join(DRAFT_DATA_DIR, 'employee_master.json'),
-        extractDataPath: path.join(DRAFT_DATA_DIR, '抽出データ.csv'),
+        extractDataPath: path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv'),  // v7.2.0以降のみ有効
         checkDeletion: true,
       });
     } else if (type === 'award') {
@@ -1956,8 +1954,8 @@ router.get('/admin/works-list', async (req, res) => {
       }
     });
 
-    // 対工期チェック用マップ（抽出データ.csv + 社員別・工番別対象フラグ考慮）
-    // unified_store.json から社員レベル・工番レベルの対象/対象外フラグを読み込む
+    // 対工期チェック用マップ（v7.2.0以降: unified_store.json + employee_master.json から読み込み）
+    // 社員別・工番別対象フラグ（projectOverrides / employeeOverrides）を unified_store.json から取得
     let projectOverrides = {};
     let employeeOverrides = {};
     let employeeMaster = {};

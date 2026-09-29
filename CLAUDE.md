@@ -31,11 +31,16 @@
 |---|---|---|
 | **社員マスタ** | employee_master.json | 対象/対象外判定（最優先） |
 | **手修正・オーバーライド** | unified_store.json | 上長加点・工番別対象制御 |
-| **工番実績** | 抽出データ.csv | ランキング計算基本データ |
-| **工番参考** | 抽出データ(ALL).csv | 対象外工番・工番名参照 |
-| **マスタ** | quality_master.json, scale_master.json 他 | ランク定義 |
+| **工番実績・工番参考** | 抽出データ(ALL).csv | ランキング計算基本データ（v7.2.0以降のみ有効） |
+| **マスタ** | quality_master.json, scale_master.json, department_master.json, award_master.json | ランク・部署・賞判定定義 |
 
-**ファイルを読む順序:** `employee_master.json` → `unified_store.json` → CSV
+**廃止ファイル（アップロード対象外）:**
+- ❌ **抽出データ.csv** （v7.2.0 以降）→ 抽出データ(ALL).csv で統一
+- ❌ **集計.csv** （v7.2.0 以降）→ 自動生成キャッシュ（手動アップロード禁止）
+- ❌ **基準pt.csv** → JSON マスタ化
+- ❌ **user_overrides.json** → unified_store.overrides に統合
+
+**ファイルを読む順序:** `employee_master.json` → `unified_store.json` → `抽出データ(ALL).csv`
 
 ---
 
@@ -99,7 +104,10 @@
 ## 🔍 よくある問題と解決策
 
 ### 「アップロードできない」エラー
-→ 集計.csv 対象外をアップロードしていないか確認。v7.2.0 以降は抽出データ.csv のみ。
+→ v7.2.0 以降は有効なアップロードファイルは：
+  - **抽出データ(ALL).csv** ランキング計算用（必須）
+  - **社員マスタ.csv** 社員属性更新用（オプション）
+  - ❌ 抽出データ.csv（廃止）❌ 集計.csv（自動生成、手動禁止）
 
 ### ツールチップに「対象案件」が表示されない
 → buildRanking() で targetDetails が構築されているか確認。API レスポンスに targetDetails.items が含まれるか確認。

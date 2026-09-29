@@ -163,13 +163,14 @@ function recalculateRanks(ranking) {
  * 用途: 社員情報を手修正（対象/対象外切り替え、上長加点変更）した後、
  *      ランキングに即座に反映させるために管理画面から呼び出される。
  *
- * 処理フロー（recalculateDraft → reload('draft') の内部処理）:
+ * 処理フロー（recalculateDraft → reload('draft') の内部処理 v7.2.0 以降）:
  * 1. cacheDraft = null でクリア
  * 2. reload('draft') を実行：
- *    - CSV ファイル群（抽出データ.csv 等）を読み込む
- *    - buildEmployeeMaster() で employee_master.json を再生成（CSV 変更検知）
+ *    - CSV ファイル群（抽出データ(ALL).csv、社員マスタ.csv）を読み込む
+ *    - JSON マスタ（quality/scale/department/award_master.json）を読み込む
+ *    - employee_master.json を確認（対象/対象外判定の最優先）
  *    - buildRanking() で初期ランキング生成
- *    - applyUserOverrides() で user_overrides.json を適用
+ *    - applyUserOverrides() で unified_store.json の overrides を適用
  *    - 対象外社員を除外、1 から連番で順位を採番
  *    - 新しい cacheDraft を生成
  * 3. 一般ユーザーに見える public キャッシュは変更されない
@@ -196,17 +197,17 @@ function recalculateDraft() {
 /**
  * CSV ファイルを読み込んで集計し直し、キャッシュを更新する（重要な核関数）。
  *
- * 処理フロー（マスター分離方式の実装）:
+ * 処理フロー（マスター分離方式の実装 v7.2.0 以降）:
  * 1. CSV ファイル読み込み（data/public or data/draft）
- *    - 抽出データ.csv → buildRanking() 入力
- *    - 基準pt.csv → マスターデータ（賞判定等）
- *    - 集計.csv → 不備理由、有効社員フィルタ、AI評価
- *    - 抽出データ(ALL).csv → 対象外案件判定
+ *    - 抽出データ(ALL).csv → buildRanking() 入力（【廃止】v7.2.0 以降、抽出データ.csv はアップロード対象外）
+ *    - 社員マスタ.csv → employee_master.json 補足用（オプション）
+ *    - 集計.csv → 自動生成キャッシュ化（【廃止】v7.2.0 以降、手動アップロード禁止）
+ *    - JSON マスタ → quality/scale/department/award_master.json から読み込み
  *
  * 2. buildRanking() で初期ランキング生成
  *    - すべての社員でランキング作成（品質・生産性・収益力計算）
- *    - 対象FLG=0 の社員も「不備」としてランキングに含める
- *    - 対象外者（集計.csv の対象外リスト）は除外
+ *    - 対象判定優先度: employee_master.json > unified_store.overrides > CSV値
+ *    - 対象外者は別途リスト化（unified_store.json の overrides で管理）
  *
  * 3. user_overrides.json の適用（draft モードのみ）
  *    - mode === 'draft' のみ applyUserOverrides() を実行
