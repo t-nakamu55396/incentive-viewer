@@ -247,7 +247,7 @@ scripts/
 - 原因：recalculateRanks() で masters.awards が undefined → DEFAULT_AWARD_TIERS（150位）が使用
 - 解決：rankingService.js の reload() で newCache.masters に awards を追加
 
-### v7.2.9：新期処理後の画面遷移最適化
+### v7.2.9：新期処理後の画面遷移最適化 & アーカイブ表示時のデータ一貫性修復
 - 【改善】新期処理完了後にCSVデータ取込タブへ自動切り替え
 - **sessionStorage タブ復元機能の拡張:**
   - `activeTab`：メインタブ（'admin' など）の保存・復元
@@ -255,10 +255,18 @@ scripts/
 - **新規関数 activateAdminSubTab()：**
   - 指定されたサブタブをアクティブ化（initAdminSubNav と同じスタイル・表示ロジック）
   - ページリロード後にサブタブを自動選択する際の処理を整理
+- 【修復】**アーカイブ表示時のデータ一貫性問題を解決:**
+  - **バックエンド**: `/api/summary` に `period` パラメータのサポートを追加
+    - `period` 指定時：アーカイブから部署集計を取得
+    - 通常：最新の public データを返す
+  - **フロントエンド**: グローバル変数 `currentPeriodKey` でperiod を保持
+    - 初期化時に URL から `period` パラメータを取得・保存
+    - タブ切り替え時に `refreshData()` が `currentPeriodKey` を含めた URL で API 呼び出し
+  - **効果**: アーカイブ表示中のタブ切り替え時、ランキングと部署集計が同じタイミングのデータで統一
 - **効果：**
   - 新期開始後、管理画面 → CSVデータ取込タブが自動表示
   - ユーザーが次のステップ（データ取込）へスムーズに遷移
-- 効果：award_master.json の正確な賞判定（115位）が recalculateRanks() でも正しく反映
+  - award_master.json の正確な賞判定（115位）が recalculateRanks() でも正しく反映
 
 ---
 
@@ -302,12 +310,11 @@ scripts/
 
 | エンドポイント | 方式 | 説明 |
 |---|---|---|
-| `GET /api/ranking` | GET | 本番公開ランキングデータ（統一データ返却） |
-| `GET /api/summary` | GET | 本番公開集計サマリー |
+| `GET /api/ranking[?period=...]` | GET | 本番公開ランキングデータ（period 指定時はアーカイブ） |
+| `GET /api/summary[?period=...]` | GET | 本番公開集計サマリー（period 指定時はアーカイブの部署集計） |
 | `GET /api/config` | GET | 本番公開表示設定 |
 | `GET /api/rules` | GET | ルール定義 JSON |
 | `GET /api/awardee-info` | GET | 本番公開受賞者情報 |
-| `GET /api/ranking-archive?period=...` | GET | アーカイブランキング |
 | `GET /api/archives` | GET | アーカイブ一覧 |
 
 ### 管理 API（x-admin-token ヘッダー必須）
