@@ -778,6 +778,7 @@ function publishDraft() {
       'scale_point_master.json',
       'award_master.json',
       'awardee_info.json', // v4.1.0: 受賞者情報
+      'rules.json', // v7.2.10: ルール設定の draft/public 分離
     ];
     for (const masterFile of masterFiles) {
       const draftMasterPath = path.join(draftMasterDir, masterFile);

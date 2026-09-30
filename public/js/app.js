@@ -334,7 +334,8 @@ function applyAwardeeInfoToDisplay(awardeeInfo, top3) {
   if (awardeeInfo.photo || awardeeInfo.title) {
     if (awardeeInfo.photo) {
       if (heroPhoto) {
-        heroPhoto.src = awardeeInfo.photo.base64;
+        // 純粋な Base64 を Data URL 形式に変換
+        heroPhoto.src = 'data:image/png;base64,' + awardeeInfo.photo.base64;
         heroPhoto.classList.remove('hidden');
       }
       // 写真がある場合は負のマージンを適用
@@ -1356,8 +1357,10 @@ function tipDeficiency(row) {
   let reasonText = '';
   const emp = allEmployeesData ? allEmployeesData.find(e => e.社員番号 === row.社員番号) : null;
   if (emp && emp.out_of_scope_reason) {
+    // 改行を HTML <br> タグに変換
+    const reasonWithBreaks = escapeHtml(emp.out_of_scope_reason).replace(/\r\n|\n/g, '<br>');
     reasonText = `<p class="leading-relaxed text-slate-300 mt-2">
-      <span class="text-amber-200">対象外理由:</span> ${escapeHtml(emp.out_of_scope_reason)}
+      <span class="text-amber-200">対象外理由:</span> ${reasonWithBreaks}
     </p>`;
   }
 
@@ -6260,7 +6263,8 @@ async function renderAwardeeInfoDisplay(top3) {
     if (awardeeInfo.photo || awardeeInfo.title) {
       if (awardeeInfo.photo) {
         if (heroPhoto) {
-          heroPhoto.src = awardeeInfo.photo.base64;
+          // 純粋な Base64 を Data URL 形式に変換
+          heroPhoto.src = 'data:image/png;base64,' + awardeeInfo.photo.base64;
           heroPhoto.classList.remove('hidden');
         }
         // 写真がある場合は負のマージンを適用
@@ -6527,7 +6531,9 @@ async function uploadAwardeePhoto() {
   try {
     const reader = new FileReader();
     reader.onload = async (e) => {
-      const base64 = e.target.result;
+      const dataUrl = e.target.result;
+      // Data URL から Base64 部分のみを抽出（data:image/...;base64, を削除）
+      const base64 = dataUrl.split(',')[1];
 
       const res = await adminFetch('/api/admin/awardee-info', {
         method: 'POST',
@@ -6624,6 +6630,9 @@ async function addAwardeeComment() {
 
     const data = await res.json();
     const awardeeInfo = data.data || { photo: null, title: null, comments: [] };
+    if (!awardeeInfo.comments) {
+      awardeeInfo.comments = [];
+    }
 
     // 重複チェック
     const existing = awardeeInfo.comments.find(c => c.employeeId === empId);
@@ -6675,6 +6684,9 @@ async function updateAwardeeComment(employeeId) {
 
     const result = await res.json();
     const awardeeInfo = result.data || { photo: null, title: null, comments: [] };
+    if (!awardeeInfo.comments) {
+      awardeeInfo.comments = [];
+    }
 
     // 該当するコメントを更新
     const commentIndex = awardeeInfo.comments.findIndex(c => c.employeeId === employeeId);
@@ -6687,7 +6699,7 @@ async function updateAwardeeComment(employeeId) {
     const saveRes = await adminFetch('/api/admin/awardee-info', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(awardeeInfo)
+      body: JSON.stringify({ comments: awardeeInfo.comments })
     });
 
     if (!saveRes.ok) {
@@ -6717,6 +6729,9 @@ async function deleteAwardeeComment(employeeId) {
 
     const data = await res.json();
     const awardeeInfo = data.data || { photo: null, title: null, comments: [] };
+    if (!awardeeInfo.comments) {
+      awardeeInfo.comments = [];
+    }
 
     // コメント削除
     awardeeInfo.comments = awardeeInfo.comments.filter(c => c.employeeId !== employeeId);
@@ -6725,7 +6740,7 @@ async function deleteAwardeeComment(employeeId) {
     const saveRes = await adminFetch('/api/admin/awardee-info', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(awardeeInfo)
+      body: JSON.stringify({ comments: awardeeInfo.comments })
     });
 
     if (!saveRes.ok) {

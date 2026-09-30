@@ -1,0 +1,16 @@
+{
+  "header": {
+    "title": "ルール",
+    "date": "2026-09-30",
+    "department": "IT部",
+    "pillars": []
+  },
+  "sections": [
+    {
+      "no": 1,
+      "enabled": true,
+      "title": "セクション1",
+      "content": []
+    }
+  ]
+}

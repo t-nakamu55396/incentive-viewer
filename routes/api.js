@@ -383,8 +383,43 @@ router.get('/summary', (req, res) => {
 /** ルール画面のテキストデータを返す（一般ユーザー向け・動的採番）。 */
 router.get('/rules', (req, res) => {
   try {
-    const rulesPath = require('path').join(__dirname, '../src/data/rules.json');
-    const rulesData = JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
+    const { period } = req.query;
+    let rulesData;
+
+    // period 指定 → アーカイブから優先読み込み
+    if (period) {
+      initArchivesDir();
+      const archivePath = path.join(ARCHIVES_DIR, `${period}.json`);
+
+      if (fs.existsSync(archivePath)) {
+        try {
+          const archiveData = JSON.parse(fs.readFileSync(archivePath, 'utf8'));
+          if (archiveData.rules) {
+            rulesData = archiveData.rules;
+          }
+        } catch (err) {
+          console.warn(`アーカイブからのルール読み込み失敗（${period}）:`, err.message);
+        }
+      }
+
+      // フォールバック：アーカイブにルールがない場合は public から読み込み
+      if (!rulesData) {
+        const publicRulesPath = path.join(PUBLIC_DATA_DIR, 'master', 'rules.json');
+        if (fs.existsSync(publicRulesPath)) {
+          rulesData = JSON.parse(fs.readFileSync(publicRulesPath, 'utf8'));
+        }
+      }
+    } else {
+      // period 未指定 → public から読み込み
+      const publicRulesPath = path.join(PUBLIC_DATA_DIR, 'master', 'rules.json');
+      if (fs.existsSync(publicRulesPath)) {
+        rulesData = JSON.parse(fs.readFileSync(publicRulesPath, 'utf8'));
+      }
+    }
+
+    if (!rulesData) {
+      return res.status(404).json({ error: 'ルール情報が見つかりません' });
+    }
 
     // enabled=trueのセクションのみ抽出
     const enabledSections = rulesData.sections.filter(s => s.enabled !== false);
@@ -405,7 +440,8 @@ router.get('/rules', (req, res) => {
 /** ルール画面の全セクション・enabled状態を含むフルデータを返す（管理画面向け）。 */
 router.get('/admin/rules', (req, res) => {
   try {
-    const rulesPath = require('path').join(__dirname, '../src/data/rules.json');
+    const draftMasterDir = path.join(DRAFT_DATA_DIR, 'master');
+    const rulesPath = path.join(draftMasterDir, 'rules.json');
     const rulesData = JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
     res.json(rulesData);
   } catch (err) {
@@ -497,7 +533,11 @@ router.post('/admin/rules', (req, res) => {
       return res.status(400).json({ ok: false, errors: [sectionsResult.error] });
     }
 
-    const rulesPath = require('path').join(__dirname, '../src/data/rules.json');
+    const draftMasterDir = path.join(DRAFT_DATA_DIR, 'master');
+    if (!fs.existsSync(draftMasterDir)) {
+      fs.mkdirSync(draftMasterDir, { recursive: true });
+    }
+    const rulesPath = path.join(draftMasterDir, 'rules.json');
     const backupDir = path.join(__dirname, '../data/backup');
 
     // 1) バックアップディレクトリを作成（存在しなければ）
@@ -2638,6 +2678,17 @@ router.post('/admin/archive', (req, res) => {
       console.warn('受賞者情報の読み込みに失敗:', e.message);
     }
 
+    // ルール設定を読み込み
+    let rules = null;
+    try {
+      const rulesPath = path.join(PUBLIC_DATA_DIR, 'master', 'rules.json');
+      if (fs.existsSync(rulesPath)) {
+        rules = JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
+      }
+    } catch (e) {
+      console.warn('ルール設定の読み込みに失敗:', e.message);
+    }
+
     // マスタデータと部署集計を読み込み
     let masters = null;
     let departments = null;
@@ -2658,6 +2709,7 @@ router.post('/admin/archive', (req, res) => {
       ranking,
       config,
       awardeeInfo,
+      rules,
       masters,
       departments,
     };
@@ -2766,6 +2818,17 @@ router.post('/admin/start-new-period', (req, res) => {
       }
     }
 
+    // ルール設定を読み込み
+    let rules = null;
+    const rulesPath = path.join(PUBLIC_DATA_DIR, 'master', 'rules.json');
+    if (fs.existsSync(rulesPath)) {
+      try {
+        rules = JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
+      } catch (e) {
+        console.warn('ルール設定の読み込みに失敗:', e.message);
+      }
+    }
+
     const archiveData = {
       version: '1.0',
       periodKey,
@@ -2774,6 +2837,7 @@ router.post('/admin/start-new-period', (req, res) => {
       ranking,
       config: archiveConfig,
       awardeeInfo,
+      rules,
       masters: ranking.masters || null,
       departments: ranking.departments || null,
     };
