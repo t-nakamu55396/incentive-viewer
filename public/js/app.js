@@ -1469,7 +1469,13 @@ async function renderRules() {
   if (!root) return;
 
   try {
-    const res = await fetch('/api/rules');
+    // 管理者モード時は draft データを、一般ユーザーモード時は public データを取得
+    let res;
+    if (isAdminMode) {
+      res = await adminFetch('/api/admin/rules');
+    } else {
+      res = await fetch('/api/rules');
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rulesData = await res.json();
 

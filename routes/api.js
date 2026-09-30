@@ -442,6 +442,18 @@ router.get('/admin/rules', (req, res) => {
   try {
     const draftMasterDir = path.join(DRAFT_DATA_DIR, 'master');
     const rulesPath = path.join(draftMasterDir, 'rules.json');
+
+    if (!fs.existsSync(rulesPath)) {
+      console.warn(`[Rules] draft rules.json が見つかりません: ${rulesPath}`);
+      // フォールバック: public から読み込み
+      const publicRulesPath = path.join(PUBLIC_DATA_DIR, 'master', 'rules.json');
+      if (fs.existsSync(publicRulesPath)) {
+        const rulesData = JSON.parse(fs.readFileSync(publicRulesPath, 'utf8'));
+        return res.json(rulesData);
+      }
+      return res.status(404).json({ error: 'ルール設定が見つかりません' });
+    }
+
     const rulesData = JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
     res.json(rulesData);
   } catch (err) {
