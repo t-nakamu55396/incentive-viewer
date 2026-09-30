@@ -12,13 +12,13 @@
 - **起動方法**: `npm start` または `npm run dev`
 - **URL**: http://localhost:3000
 - **技術スタック**: Node.js + Express + バニラ JavaScript + Tailwind CSS
-- **最新バージョン**: v7.2.9
+- **最新バージョン**: v7.2.10
 
 ---
 
 ## データソース（SSOT - Single Source of Truth）
 
-### v7.2.9 現在（最新）
+### v7.2.10 現在（最新）
 
 | データ種別 | ファイル | パス | 用途 |
 |---|---|---|---|
@@ -194,7 +194,7 @@ scripts/
 
 ---
 
-## バージョン履歴（v2.2.0～v7.2.8）
+## バージョン履歴（v2.2.0～v7.2.10）
 
 ### v2.2.0～v2.16.0
 - UI 刷新（表彰台・サマリーバッジ・グラフ）
@@ -274,6 +274,47 @@ scripts/
   - ユーザーが次のステップ（データ取込）へスムーズに遷移
   - award_master.json の正確な賞判定（115位）が recalculateRanks() でも正しく反映
   - ユーザーが過去期データを表示中であることを視覚的に認識可能
+
+### v7.2.10：入力値バリデーション強化 & データ形式統一
+- **【修復】Data URL 形式統一（awardeeInfo.photo）**
+  - 問題：uploadAwardeePhoto() は純粋な Base64 を保存、表示時も Base64 をそのまま img.src に設定
+  - 結果：ブラウザが Data URL として解析できず 404 エラー
+  - 解決：表示時に `'data:image/png;base64,' + base64` 形式に統一（app.js: 3箇所）
+    - 337行：ランキング画面背景表示
+    - 6267行：管理画面プレビュー表示
+  - 【重要】公開処理（draft → public）で修正が反映されることを確認
+
+- **【修復】コメント操作時の null チェック漏れ**
+  - 問題：既存 awardee_info.json に `comments` フィールドがない場合、undefined エラー
+  - 解決：3関数で comments フィールド初期化チェック追加
+    - addAwardeeComment()（6633行）
+    - editAwardedComment()（6686行）
+    - deleteAwardeeComment()（6731行）
+
+- **【修復】API リクエスト形式統一**
+  - 問題：editAwardedComment() と deleteAwardeeComment() が全体の awardeeInfo を送信
+  - 期待：API は `{ comments: [...] }` の形式を期待
+  - 結果：400 Bad Request エラー
+  - 解決：`{ comments: awardeeInfo.comments }` に統一
+
+- **【改善】POST エンドポイントのバリデーション補強**
+  - **POST /admin/rules - header フィールドバリデーション追加**
+    - header.title：必須 + 最大256文字
+    - header.date：文字列形式（オプション）
+    - header.department：文字列形式（オプション）
+    - header.pillars：配列型チェック
+  - **POST /admin/employee-master/update - targetType 必須チェック追加**
+    - 防御的プログラミング：空値チェック + ホワイトリスト維持
+
+- **【改善】CLAUDE.md にマルチディレクトリ検証ルール追加**
+  - draft/public/archives の3ディレクトリすべてで影響範囲を確認する必要性を記載
+  - マスタデータ修正時は公開処理が必須であることを明記
+
+- **【廃止】不要なテストケース削除**
+  - テスト 5-1, 5-2（対象外ツールチップ）：対象外社員がランキング一覧に表示されないため実施不可
+  - 対象外理由は管理画面の社員情報で確認する仕様
+
+- **バージョン**: v7.2.10（バリデーション・形式統一リリース）
 
 ---
 
