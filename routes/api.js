@@ -32,6 +32,19 @@ const router = express.Router();
 // アーカイブ保存先ディレクトリ
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 
+/** 現在時刻を JST ISO フォーマットで取得 */
+function getNowJst() {
+  const now = new Date();
+  const jstTime = new Date(now.getTime() + 9 * 3600000);
+  return jstTime.toISOString();
+}
+
+/** Date オブジェクトを JST ISO フォーマットに変換 */
+function toJstIso(date) {
+  const jstTime = new Date(date.getTime() + 9 * 3600000);
+  return jstTime.toISOString();
+}
+
 /** キャッシュ無効化ヘッダーを設定する。 */
 function setNoCacheHeaders(res) {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -268,10 +281,9 @@ router.post('/admin/rules', (req, res) => {
 
     // 2) 既存の rules.json をバックアップへ自動コピー
     if (fs.existsSync(rulesPath)) {
-      const now = new Date();
-      const timestamp = now.toISOString()
+      const timestamp = getNowJst()
         .replace(/[-T:]/g, '')
-        .replace(/\..+/, ''); // 20260903T104500Z → 20260903104500Z → 20260903104500
+        .replace(/\..+/, ''); // JST: 20260930T171026Z → 20260930171026Z → 20260930171026
       const backupFilename = `rules_${timestamp}.json`;
       const backupPath = path.join(backupDir, backupFilename);
 
@@ -383,7 +395,7 @@ router.get('/admin/rules/backups', (req, res) => {
       return {
         filename,
         displayDate,
-        savedAt: stat.mtime.toISOString(),
+        savedAt: toJstIso(stat.mtime),
       };
     });
 
@@ -1458,8 +1470,8 @@ router.post('/admin/masters/:type', (req, res) => {
           lowerBound: q.lowerBound === -Infinity ? null : q.lowerBound,
           point: q.point,
           description: label,
-          createdAt: q.createdAt || new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
+          createdAt: q.createdAt || getNowJst(),
+          updatedAt: getNowJst(),
         };
       });
 
@@ -1502,8 +1514,8 @@ router.post('/admin/masters/:type', (req, res) => {
           lowerBound: s.lowerBound === -Infinity ? null : s.lowerBound,
           point: s.point,
           description: label,
-          createdAt: s.createdAt || new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
+          createdAt: s.createdAt || getNowJst(),
+          updatedAt: getNowJst(),
         };
       });
 
@@ -1523,8 +1535,8 @@ router.post('/admin/masters/:type', (req, res) => {
           displayOrder: d.displayOrder || 0,
           remarks: d.remarks || '',
           isActive: d.isActive !== false,
-          createdAt: d.createdAt || new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
+          createdAt: d.createdAt || getNowJst(),
+          updatedAt: getNowJst(),
         })),
       };
     } else if (type === 'award') {
@@ -1541,15 +1553,15 @@ router.post('/admin/masters/:type', (req, res) => {
       masterjson = {
         version: '1.0',
         section_name: '賞判定',
-        updatedAt: new Date().toISOString(),
+        updatedAt: getNowJst(),
         items: sortedItems.map(a => ({
           id: a.id,
           maxRank: a.maxRank === Infinity || a.maxRank === null ? null : a.maxRank,
           awardName: a.awardName,
           awardKey: a.awardKey,
           description: a.description || `${a.awardName}（順位上限: ${a.maxRank === Infinity || a.maxRank === null ? '以上' : a.maxRank}）`,
-          createdAt: a.createdAt || new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
+          createdAt: a.createdAt || getNowJst(),
+          updatedAt: getNowJst(),
         })),
       };
     }
@@ -1646,7 +1658,7 @@ router.post('/admin/awardee-info', (req, res) => {
       } else {
         awardeeInfo.photo = {
           base64: photo,
-          uploadedAt: new Date().toISOString()
+          uploadedAt: getNowJst()
         };
       }
     }
@@ -1658,7 +1670,7 @@ router.post('/admin/awardee-info', (req, res) => {
       } else {
         awardeeInfo.title = {
           text: title,
-          uploadedAt: new Date().toISOString()
+          uploadedAt: getNowJst()
         };
       }
     }
@@ -1670,7 +1682,7 @@ router.post('/admin/awardee-info', (req, res) => {
         .map(c => ({
           employeeId: c.employeeId,
           comment: c.comment,
-          uploadedAt: new Date().toISOString()
+          uploadedAt: getNowJst()
         }));
     }
 
@@ -2211,7 +2223,7 @@ router.post('/admin/archive', (req, res) => {
       version: '1.0',
       periodKey,
       periodLabel,
-      savedAt: new Date().toISOString(),
+      savedAt: getNowJst(),
       ranking,
       config,
       awardeeInfo,
@@ -2328,7 +2340,7 @@ router.post('/admin/start-new-period', (req, res) => {
       version: '1.0',
       periodKey,
       periodLabel,
-      savedAt: new Date().toISOString(),
+      savedAt: getNowJst(),
       ranking,
       config: archiveConfig,
       awardeeInfo,
@@ -2358,7 +2370,7 @@ router.post('/admin/start-new-period', (req, res) => {
       endDate: '',
       title: '',
       periodKey: '',
-      generatedAt: new Date().toISOString()
+      generatedAt: getNowJst()
     };
 
     // 同期的に保存（atomic write: temp ファイル → rename）
