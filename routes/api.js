@@ -728,11 +728,17 @@ router.post('/admin/rules/restore', (req, res) => {
 
     const backupDir = path.join(__dirname, '../data/backup');
     const backupPath = path.join(backupDir, filename);
-    const rulesPath = path.join(__dirname, '../src/data/rules.json');
+    const draftMasterDir = path.join(DRAFT_DATA_DIR, 'master');
+    const rulesPath = path.join(draftMasterDir, 'rules.json');
 
     // バックアップファイルの存在確認
     if (!fs.existsSync(backupPath)) {
       return res.status(404).json({ ok: false, errors: ['バックアップファイルが見つかりません'] });
+    }
+
+    // ディレクトリが存在しなければ作成
+    if (!fs.existsSync(draftMasterDir)) {
+      fs.mkdirSync(draftMasterDir, { recursive: true });
     }
 
     // バックアップを読み込んで rules.json へ上書き
