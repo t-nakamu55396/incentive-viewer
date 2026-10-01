@@ -823,6 +823,9 @@ router.post('/admin/upload', (req, res) => {
         recalculateDraft();
         data = getDraftRanking();
 
+        // アップロード成功ログ
+        console.log(`[Upload] 社員マスタ.csv アップロード完了: 更新 ${updateCount} 件, 削除 ${deleteCount} 件`);
+
         // 差異レポートを生成
         const diffReport = generateMasterDiffReport(DRAFT_DATA_DIR);
         let warnings = result.warnings || [];
@@ -903,6 +906,10 @@ router.post('/admin/upload', (req, res) => {
 
     // 4) 下書きキャッシュのみ更新（公開中の本番データは変更しない）
     data = reload('draft');
+
+    // アップロード成功ログ
+    console.log(`[Upload] ${target.label} アップロード完了: ${data.totalEmployees} 人`);
+
     return res.json({
       ok: true,
       kind,
@@ -1089,6 +1096,10 @@ router.post('/admin/publish', async (req, res) => {
 
     // 既存の publishDraft() 処理も実行（後方互換性のため）
     const data = publishDraft();
+
+    // 本番公開成功ログ
+    console.log(`[Publish] 本番公開完了: ${data.totalEmployees} 人`);
+
     return res.json({
       ok: true,
       totalEmployees: data.totalEmployees,

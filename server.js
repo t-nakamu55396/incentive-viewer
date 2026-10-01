@@ -1,11 +1,37 @@
 const express = require('express');
 const path = require('path');
+const os = require('os');
 const apiRouter = require('./routes/api');
 const { initializeCache } = require('./src/rankingService');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 const HOST = process.env.HOST || '0.0.0.0';
+
+// ===== ログ出力フォーマッタ：全ログにタイムスタンプを自動付与 =====
+const originalLog = console.log;
+const originalWarn = console.warn;
+const originalError = console.error;
+
+function formatTimestamp(message) {
+  const timestamp = `[${new Date().toISOString()}]`;
+  return `${timestamp} ${message}`;
+}
+
+console.log = function(...args) {
+  const message = args.map(arg => typeof arg === 'object' ? JSON.stringify(arg) : String(arg)).join(' ');
+  originalLog(formatTimestamp(message));
+};
+
+console.warn = function(...args) {
+  const message = args.map(arg => typeof arg === 'object' ? JSON.stringify(arg) : String(arg)).join(' ');
+  originalWarn(formatTimestamp(message));
+};
+
+console.error = function(...args) {
+  const message = args.map(arg => typeof arg === 'object' ? JSON.stringify(arg) : String(arg)).join(' ');
+  originalError(formatTimestamp(message));
+};
 
 // ===== 管理者認証設定 =====
 const ADMIN_KEY = process.env.ADMIN_KEY || 'Incentive2026';
@@ -53,6 +79,18 @@ app.get('/api/hello', (req, res) => {
 
 // サーバー起動 (0.0.0.0 で全ネットワークインターフェースを待ち受け)
 app.listen(PORT, HOST, () => {
+  console.log(`サーバー起動: http://localhost:${PORT}`);
+
+  // 同一ネットワーク内のアクセスURL情報を表示
+  const interfaces = os.networkInterfaces();
+  for (const [name, addrs] of Object.entries(interfaces)) {
+    for (const addr of addrs) {
+      if (addr.family === 'IPv4' && !addr.internal) {
+        console.log(`ネットワークアクセス: http://${addr.address}:${PORT}`);
+        break;
+      }
+    }
+  }
 
   // 本番公開データのキャッシュを初期化
   try {

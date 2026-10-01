@@ -294,6 +294,7 @@ function reload(mode = 'draft') {
   } else {
     const result = loadFilteredRecordsFromAll(extractAllCsvPath);
     records = result.records || [];
+    console.log(`[${mode}] 抽出データ(ALL).csv 読み込み: ${records.length} 件`);
   }
   const masterJsonDir = path.join(dir, 'master');
   const masters = loadMastersAuto(masterJsonDir, masterCsvPath);
@@ -692,6 +693,11 @@ function reload(mode = 'draft') {
   // 理由：サーバー起動時に集計.csv を上書きすると、手修正データ（unified_store.json や overrides）と矛盾が生じる
   // ユーザーが CSV を手動取り込みするまで、既存の下書き集計.csv を保全する
   // 集計.csv は下書きのポイント計算に影響しないため（buildRanking() 時点で集計済み）、自動生成不要
+
+  // データ読み込み・初期化完了ログ
+  const targetCount = newCache.ranking ? newCache.ranking.length : 0;
+  const awardees = newCache.ranking ? newCache.ranking.filter(r => r.賞キー && r.賞キー !== 'none').length : 0;
+  console.log(`[${mode}] データ初期化完了: 対象者 ${targetCount} 人, 受賞者 ${awardees} 人`);
 
   return newCache;
 }
