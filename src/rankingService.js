@@ -290,7 +290,7 @@ function reload(mode = 'draft') {
   let records = [];
   if (!fs.existsSync(extractAllCsvPath)) {
     console.warn(`⚠️ [${mode}] 抽出データ(ALL).csv が見つかりません。ランキングなしの状態で表示します。`);
-    console.warn(`    新期のランキングを表示するには、抽出データ(ALL).csv をアップロードしてください。`);
+    console.warn(`新期のランキングを表示するには、抽出データ(ALL).csv をアップロードしてください。`);
   } else {
     const result = loadFilteredRecordsFromAll(extractAllCsvPath);
     records = result.records || [];
