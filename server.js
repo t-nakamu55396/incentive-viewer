@@ -8,29 +8,33 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 const HOST = process.env.HOST || '0.0.0.0';
 
-// ===== ログ出力フォーマッタ：全ログにタイムスタンプを自動付与 =====
+// ===== ログ出力フォーマッタ：全ログにタイムスタンプとログレベルを自動付与 =====
 const originalLog = console.log;
 const originalWarn = console.warn;
 const originalError = console.error;
 
-function formatTimestamp(message) {
+function formatLog(level, message) {
   const timestamp = `[${new Date().toISOString()}]`;
-  return `${timestamp} ${message}`;
+  const levelTag = `[${level}]`;
+
+  // 改行を含むメッセージを分割し、各行にタイムスタンプとレベルを付与
+  const lines = message.split('\n');
+  return lines.map(line => `${timestamp} ${levelTag} ${line}`).join('\n');
 }
 
 console.log = function(...args) {
   const message = args.map(arg => typeof arg === 'object' ? JSON.stringify(arg) : String(arg)).join(' ');
-  originalLog(formatTimestamp(message));
+  originalLog(formatLog('INFO', message));
 };
 
 console.warn = function(...args) {
   const message = args.map(arg => typeof arg === 'object' ? JSON.stringify(arg) : String(arg)).join(' ');
-  originalWarn(formatTimestamp(message));
+  originalWarn(formatLog('WARN', message));
 };
 
 console.error = function(...args) {
   const message = args.map(arg => typeof arg === 'object' ? JSON.stringify(arg) : String(arg)).join(' ');
-  originalError(formatTimestamp(message));
+  originalError(formatLog('ERROR', message));
 };
 
 // ===== 管理者認証設定 =====
