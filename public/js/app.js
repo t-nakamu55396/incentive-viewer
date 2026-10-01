@@ -2459,6 +2459,8 @@ function initAdmin() {
         let errors = [];
         if (!term || term === '') {
           errors.push('期を入力してください');
+        } else if (!/^\d{1,2}$/.test(term)) {
+          errors.push('期は1～99の数値で入力してください');
         }
         if (!quarter || quarter === '') {
           errors.push('四半期を選択してください');
