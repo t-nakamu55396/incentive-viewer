@@ -4038,6 +4038,7 @@ function showMasterTable(type, masters) {
                 const targetCount = maxRankValue === null ? 0 : (maxRankValue - prevMaxRank);
                 const amount = a.amount === null || a.amount === undefined ? '' : a.amount;
                 const totalAmount = targetCount > 0 && Number.isFinite(Number(amount)) ? targetCount * Number(amount) : 0;
+                const isNoAward = maxRankValue === null; // 支給無し判定
                 return `
                   <tr class="hover:bg-purple-50/50" data-item-id="${a.id}" data-award-index="${i}">
                     <td class="border border-slate-300 px-3 py-2">
@@ -4051,7 +4052,8 @@ function showMasterTable(type, masters) {
                       <input type="text" class="w-full px-2 py-1 border rounded award-name"
                         value="${a.awardName}"
                         data-item-id="${a.id}"
-                        data-field="awardName" />
+                        data-field="awardName"
+                        ${isNoAward ? 'readonly disabled' : ''} />
                     </td>
                     <td class="border border-slate-300 px-3 py-2 text-center">
                       <input type="number" class="w-20 px-2 py-1 border rounded text-center award-max-rank award-calc-trigger"
@@ -4059,22 +4061,23 @@ function showMasterTable(type, masters) {
                         data-item-id="${a.id}"
                         data-field="maxRank"
                         min="1"
-                        ${maxRankValue === null ? 'disabled' : ''} />
+                        ${isNoAward ? 'disabled' : ''} />
                     </td>
                     <td class="border border-slate-300 px-3 py-2 text-center">
                       <div class="w-20 px-2 py-1 text-center font-semibold text-slate-700 bg-slate-50 rounded border border-slate-200 award-target-count"
-                        data-item-id="${a.id}">${targetCount}</div>
+                        data-item-id="${a.id}">${isNoAward ? '—' : targetCount}</div>
                     </td>
                     <td class="border border-slate-300 px-3 py-2 text-center">
                       <input type="number" class="w-32 px-2 py-1 border rounded text-right award-amount award-calc-trigger"
                         value="${amount}"
                         data-item-id="${a.id}"
                         data-field="amount"
-                        min="0" />
+                        min="0"
+                        ${isNoAward ? 'disabled' : ''} />
                     </td>
                     <td class="border border-slate-300 px-3 py-2 text-center">
                       <div class="w-32 px-2 py-1 text-center font-semibold text-slate-700 bg-slate-50 rounded border border-slate-200 award-total-amount"
-                        data-item-id="${a.id}">${totalAmount > 0 ? totalAmount.toLocaleString('ja-JP') : '0'}円</div>
+                        data-item-id="${a.id}">${isNoAward ? '—' : (totalAmount > 0 ? totalAmount.toLocaleString('ja-JP') : '0')}${isNoAward ? '' : '円'}</div>
                     </td>
                   </tr>
                 `;
