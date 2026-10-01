@@ -1018,6 +1018,8 @@
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 min-w-[160px] px-2 py-2 font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="work" data-sort-key="工番名">工番名</th>
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-16 px-2 py-2 font-semibold text-slate-700 text-center shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="work" data-sort-key="工番収支区分">区分</th>
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 min-w-[140px] px-2 py-2 font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="work" data-sort-key="工番収支区分名">区分名</th>
+                        <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-20 px-2 py-2 font-semibold text-slate-700 text-center shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="work" data-sort-key="10扱い">10扱い</th>
+                        <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 min-w-[140px] px-2 py-2 font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="work" data-sort-key="10扱い区分名">10扱い区分名</th>
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-20 px-3 py-2 text-right font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="work" data-sort-key="売上">進行基準</th>
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-20 px-3 py-2 text-right font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="work" data-sort-key="社内投資">社内投資</th>
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-20 px-3 py-2 text-right font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="work" data-sort-key="社員数">社員数</th>
@@ -1230,6 +1232,16 @@
                       <p id="work-modal-type-name" class="text-sm text-slate-900 font-medium">—</p>
                     </div>
                     <div>
+                      <label class="text-xs font-semibold text-slate-500 uppercase block mb-1">10扱い</label>
+                      <p id="work-modal-10handling" class="text-sm text-slate-900 font-medium">—</p>
+                    </div>
+                    <div>
+                      <label class="text-xs font-semibold text-slate-500 uppercase block mb-1">10扱い区分名</label>
+                      <p id="work-modal-10handling-name" class="text-sm text-slate-900 font-medium">—</p>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-4 gap-4 items-start border-t border-slate-200 pt-3">
+                    <div>
                       <label class="text-xs font-semibold text-slate-500 uppercase block mb-1">進行基準収益</label>
                       <p id="work-modal-revenue" class="text-sm text-slate-900 font-medium">—</p>
                     </div>
@@ -1237,10 +1249,10 @@
                       <label class="text-xs font-semibold text-slate-500 uppercase block mb-1">社内投資</label>
                       <p id="work-modal-investment" class="text-sm text-slate-900 font-medium">—</p>
                     </div>
-                  </div>
-                  <div class="border-t border-slate-200 pt-3">
-                    <label class="text-xs font-semibold text-slate-500 uppercase block mb-1">社員数</label>
-                    <p id="work-modal-emp-count" class="text-sm text-slate-900 font-medium">—</p>
+                    <div>
+                      <label class="text-xs font-semibold text-slate-500 uppercase block mb-1">社員数</label>
+                      <p id="work-modal-emp-count" class="text-sm text-slate-900 font-medium">—</p>
+                    </div>
                   </div>
                 </div>
 

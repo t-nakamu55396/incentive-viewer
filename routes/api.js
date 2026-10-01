@@ -2409,6 +2409,8 @@ router.get('/admin/works-list', async (req, res) => {
           工番名: String(row.工番名 || '').trim(),
           工番収支区分: row.工番収支区分,
           工番収支区分名: String(row.工番収支区分名 || '').trim(),
+          '10扱い': row['10扱い'],
+          '10扱い区分名': row['10扱い区分名'],
           売上,
           工番別合計時間,
           社内投資,

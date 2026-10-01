@@ -6966,6 +6966,8 @@ function renderWorkSearchResults(results) {
       <td class="min-w-[160px] px-2 py-2 text-sm text-slate-900">${escapeHtml(row.工番名)}</td>
       <td class="w-16 px-2 py-2 text-center text-sm text-slate-700">${escapeHtml(String(row.工番収支区分))}</td>
       <td class="min-w-[140px] px-2 py-2 text-sm text-slate-700">${escapeHtml(row.工番収支区分名)}</td>
+      <td class="w-20 px-2 py-2 text-center text-sm text-slate-700">${row['10扱い'] ? escapeHtml(String(row['10扱い'])) : '—'}</td>
+      <td class="min-w-[140px] px-2 py-2 text-sm text-slate-700">${row['10扱い区分名'] ? escapeHtml(row['10扱い区分名']) : '—'}</td>
       <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${fmtInt(row.売上)}</td>
       <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${fmtInt(row.社内投資)}</td>
       <td class="w-20 px-3 py-2 text-right text-sm text-slate-900">${row.社員数}</td>
@@ -7001,6 +7003,8 @@ async function openWorkEditModal(workNo) {
     document.getElementById('work-modal-name').textContent = escapeHtml(workInfo.工番名);
     document.getElementById('work-modal-type').textContent = escapeHtml(String(workInfo.工番収支区分));
     document.getElementById('work-modal-type-name').textContent = escapeHtml(workInfo.工番収支区分名);
+    document.getElementById('work-modal-10handling').textContent = workInfo['10扱い'] ? escapeHtml(String(workInfo['10扱い'])) : '—';
+    document.getElementById('work-modal-10handling-name').textContent = workInfo['10扱い区分名'] ? escapeHtml(workInfo['10扱い区分名']) : '—';
     const revenue = parseFloat(String(workInfo['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0;
     document.getElementById('work-modal-revenue').textContent = fmtInt(revenue);
     const investment = workInfo.社内投資 || 0;
