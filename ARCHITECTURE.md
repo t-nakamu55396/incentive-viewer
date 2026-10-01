@@ -12,7 +12,7 @@
 - **起動方法**: `npm start` または `npm run dev`
 - **URL**: http://localhost:3000
 - **技術スタック**: Node.js + Express + バニラ JavaScript + Tailwind CSS
-- **最新バージョン**: v7.3.0
+- **最新バージョン**: v7.3.1
 
 ---
 
@@ -54,7 +54,7 @@
     "qualities": [{ "id", "label", "lowerBound", "point" }],
     "scales": [{ "id", "label", "lowerBound", "point" }],
     "departments": [{ "id", "name", "display_order" }],
-    "awards": [{ "key", "name", "maxRank" }]
+    "awards": [{ "key", "name", "maxRank", "amount" }]
   },
   "overrides": {
     "employees": {
@@ -328,6 +328,30 @@ scripts/
 
 ---
 
+### v7.3.1：賞判定マスタの金額機能拡張
+- **【機能拡張】賞判定マスタの「対象人数」「金額」「金額合計」自動計算およびサマリー表示の追加**
+  - テーブルに3つの新しい列を追加:
+    - 対象人数（読み取り専用、差分値で自動計算: maxRank - prevMaxRank）
+    - 金額（円）（数値入力可能）
+    - 金額合計（読み取り専用、対象人数 × 金額で自動計算）
+  - テーブル下部にサマリーエリア:
+    - 対象人数合計（全賞の合計）
+    - 対象金額合計（全賞の合計、カンマ区切り表示）
+  - リアルタイム計算: 対象順位または金額の入力値が変更されると即座に自動再計算
+  - support無し行の特別処理: 対象順位・金額入力を disabled、対象人数・金額合計を空白表示
+  - データ永続化: `amount` プロパティを award_master.json に保存
+
+- **修正内容**:
+  - award_master.json にスキーマに `amount` フィールドを追加（null可）
+  - app.js: `showMasterTable('award')` の HTML 生成に新しい3列と計算ロジックを追加
+  - app.js: `updateAwardCalculations()` 関数でリアルタイム計算を実装
+  - routes/api.js: `POST /api/admin/masters/award` で `amount` フィールドを保存
+  - UI 調整: 文字化けを修復、支給無し行のスタイルを統一、行高さを min-height で調整
+
+- **バージョン**: v7.3.1（賞判定マスタ機能拡張リリース）
+
+---
+
 ## 主要機能実装
 
 ### 1. ランキング表示
@@ -346,7 +370,7 @@ scripts/
 - **工番情報検索**: 工番別対象制御、対工期変更
 - **部署マスタ**: ▲/▼ボタン移動、display_order自動採番
 - **品質・規模マスタ**: インライン編集、ラベル自動計算、ソート自動挿入
-- **賞判定マスタ**: 固定6行、maxRank 昇順チェック
+- **賞判定マスタ**: 固定6行、maxRank 昇順チェック、金額×対象人数の自動計算（v7.3.1+）
 - **受賞者情報**: 写真・タイトル・コメント管理
 - **表示設定**: タイトル・集計期間（draft/public分離）
 - **CSV取込**: 抽出データ(ALL).csv、社員マスタ.csv、Google Sheets（v7.0.0～）
