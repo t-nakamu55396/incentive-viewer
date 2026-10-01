@@ -5354,7 +5354,8 @@ function updateAwardCalculations() {
     const targetCountDiv = row.querySelector('.award-target-count');
     const totalAmountDiv = row.querySelector('.award-total-amount');
 
-    const maxRankValue = maxRankInp.disabled ? null : parseInt(maxRankInp.value) || null;
+    const isNoAward = maxRankInp.disabled; // 支給無し判定
+    const maxRankValue = isNoAward ? null : parseInt(maxRankInp.value) || null;
     const amountValue = amountInp.value.trim() === '' ? 0 : parseInt(amountInp.value) || 0;
 
     // 対象人数計算：maxRank - prevMaxRank
@@ -5371,16 +5372,23 @@ function updateAwardCalculations() {
     // 金額合計計算：対象人数 × 金額
     const rowTotalAmount = targetCount > 0 ? targetCount * amountValue : 0;
 
-    // DOM を更新
+    // DOM を更新（支給無し行は空白表示）
     if (targetCountDiv) {
-      targetCountDiv.textContent = targetCount;
+      targetCountDiv.textContent = isNoAward ? '' : targetCount;
     }
     if (totalAmountDiv) {
-      totalAmountDiv.textContent = rowTotalAmount > 0 ? `${rowTotalAmount.toLocaleString('ja-JP')}円` : '0円';
+      if (isNoAward) {
+        totalAmountDiv.textContent = '';
+      } else {
+        totalAmountDiv.textContent = rowTotalAmount > 0 ? `${rowTotalAmount.toLocaleString('ja-JP')}円` : '0円';
+      }
     }
 
-    totalCount += targetCount;
-    totalAmount += rowTotalAmount;
+    // サマリー計算は支給無し行を除外
+    if (!isNoAward) {
+      totalCount += targetCount;
+      totalAmount += rowTotalAmount;
+    }
   });
 
   // サマリーを更新
