@@ -2726,6 +2726,8 @@ router.post('/admin/archive', (req, res) => {
       version: '1.0',
       periodKey: periodKeyResult.value,
       periodLabel: periodLabelResult.value,
+      termNo: validatedTermNo,
+      quarter: validatedQuarter,
       savedAt: getNowJst(),
       ranking,
       config,
@@ -2762,6 +2764,8 @@ router.get('/archives', (req, res) => {
         archives.push({
           periodKey: data.periodKey || file.replace('.json', ''),
           periodLabel: data.periodLabel || 'Unknown',
+          termNo: data.termNo,
+          quarter: data.quarter,
           savedAt: data.savedAt,
         });
       } catch (e) {
@@ -2816,6 +2820,9 @@ router.post('/admin/start-new-period', (req, res) => {
   try {
     initArchivesDir();
 
+    // リクエストボディから termNo と quarter を取得
+    const { termNo, quarter } = req.body;
+
     // 1. 本番公開の設定から periodKey と periodLabel を取得（アーカイブは public のその時点の期）
     const archiveConfig = getDisplayConfig('public');
     const periodKey = archiveConfig.periodKey || '';
@@ -2854,6 +2861,8 @@ router.post('/admin/start-new-period', (req, res) => {
       version: '1.0',
       periodKey,
       periodLabel,
+      termNo,
+      quarter,
       savedAt: getNowJst(),
       ranking,
       config: archiveConfig,

@@ -2227,7 +2227,30 @@ function initConfigForm() {
           const archiveEl = document.createElement('div');
           archiveEl.className = 'flex items-center justify-between rounded-lg bg-slate-50 px-4 py-2 text-sm text-slate-700';
           const label = document.createElement('span');
-          label.textContent = `📜 ${archive.periodLabel} (${new Date(archive.savedAt).toLocaleDateString('ja-JP')})`;
+          const savedDate = new Date(archive.savedAt).toLocaleDateString('ja-JP');
+          const connectionUrl = `${window.location.origin}/?period=${encodeURIComponent(archive.periodKey)}`;
+
+          let termDisplay = '';
+          let quarterDisplay = '';
+
+          if (archive.term || archive.termNo) {
+            termDisplay = `${archive.term || archive.termNo}期`;
+            quarterDisplay = archive.quarter ? ` ${archive.quarter}` : '';
+          } else if (archive.periodKey) {
+            const parts = archive.periodKey.split('_');
+            if (parts.length === 2) {
+              termDisplay = `${parts[0]}期`;
+              const quarterNum = parts[1];
+              if (/^\d+$/.test(quarterNum)) {
+                quarterDisplay = ` 第${quarterNum}四半期`;
+              } else {
+                quarterDisplay = ` ${quarterNum}`;
+              }
+            }
+          }
+
+          const periodText = (termDisplay + quarterDisplay).trim() || archive.periodLabel;
+          label.textContent = `${periodText}（取得日：${savedDate}） 接続URL[${connectionUrl}]`;
           const deleteBtn = document.createElement('button');
           deleteBtn.className = 'ml-2 text-red-500 hover:text-red-700 underline text-xs';
           deleteBtn.textContent = '削除';
