@@ -1,0 +1,10 @@
+{
+  "version": "1.0",
+  "investment": {
+    "unitPrice": 3600,
+    "profitMargin": 0.8
+  },
+  "maxPoints": {
+    "revenue": 70
+  }
+}

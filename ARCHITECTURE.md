@@ -12,13 +12,13 @@
 - **起動方法**: `npm start` または `npm run dev`
 - **URL**: http://localhost:3001
 - **技術スタック**: Node.js + Express + バニラ JavaScript + Tailwind CSS
-- **最新バージョン**: v7.3.8
+- **最新バージョン**: v7.3.9
 
 ---
 
 ## データソース（SSOT - Single Source of Truth）
 
-### v7.2.10 現在（最新）
+### v7.3.9 現在（最新）
 
 | データ種別 | ファイル | パス | 用途 |
 |---|---|---|---|
@@ -29,6 +29,7 @@
 | マスタ | scale_master.json | data/draft/master/ | 規模評価ランク |
 | マスタ | department_master.json | data/draft/master/ | 部署マスタ |
 | マスタ | award_master.json | data/draft/master/ | 賞判定条件 |
+| **システム設定** | **system_config.json** | **data/draft/** | **ハードコーディング定数の一元管理（v7.3.x）** |
 | 表示設定 | display-config.json | data/draft/ | タイトル・集計期間 |
 | 受賞者情報 | awardee_info.json | data/draft/master/ | 写真・コメント・タイトル |
 | 社員マスタ（CSV形式） | 社員マスタ.csv | data/draft/ | 社員属性アップロード（補足用） |
@@ -42,6 +43,43 @@
 ---
 
 ## アーキテクチャ（v7.2.0 以降）
+
+### system_config.json システム設定（v7.3.x）
+
+**ハードコーディング定数を一元管理。ビジネスロジック内の定数値を外出し化した設定ファイル。**
+
+```json
+{
+  "version": "1.0",
+  "investment": {
+    "unitPrice": 3600,
+    "profitMargin": 0.8
+  },
+  "maxPoints": {
+    "revenue": 70
+  }
+}
+```
+
+**設定値の用途:**
+
+| 設定 | 値 | 用途 | 設計書参照 |
+|---|---|---|---|
+| `investment.unitPrice` | 3600 | 社内投資工番（収支区分=25）の時間当たり単価（円/時間） | rules.json 第7章「収益力について」 |
+| `investment.profitMargin` | 0.8 | 社内投資の粗利率の逆数（原価率 20%） | 社内投資計算: 時間×3600÷0.8 |
+| `maxPoints.revenue` | 70 | 収益力（規模Pt）の上限値 | rules.json 第3章「インセンティブ算出基準」 |
+
+**参照箇所:**
+- `routes/api.js`: 工番詳細・工番リストの社内投資計算
+- `src/scoring/aggregate.js`: buildRanking() 内の社内投資計算・収益力上限クリップ
+- `src/scoring/rules.js`: REVENUE_CAP（後方互換性のためキャッシュ値として残す）
+
+**アーカイブスナップショット化:**
+- アーカイブ保存時: 現在の system_config.json 値をスナップショット化
+- アーカイブ表示時: スナップショット値が responseData に含まれる
+- 効果: 過去期データが最新設定で再計算されることを防止
+
+---
 
 ### unified_store.json 統合ストア
 
@@ -531,6 +569,38 @@ scripts/
   - 運用・障害解析時の参照資料として機能
 
 - **バージョン**: v7.3.8（本番リリース準備完了）
+
+---
+
+### v7.3.9：ハードコーディング定数の外出し化・アーカイブスナップショット化
+
+- **【定数外出し】system_config.json でハードコーディング定数を一元管理**
+  - 新設ファイル: `data/draft/system_config.json`, `data/public/system_config.json`
+  - 外出し対象（3つの定数）:
+    - `investment.unitPrice: 3600` → 社内投資工番の時給単価（円/時間）
+    - `investment.profitMargin: 0.8` → 粗利率の逆数（原価率20%）
+    - `maxPoints.revenue: 70` → 収益力（規模Pt）の上限値
+  - ローダー作成: `src/data/systemConfigLoader.js`
+  - 参照変更対象: routes/api.js (2箇所), src/scoring/aggregate.js (4箇所), src/scoring/rules.js (REVENUE_CAP)
+  - フォールバック: ファイル未取得時はデフォルト値（3600, 0.8, 70）を使用
+  - 計算結果は修正前と完全一致（数値に変化なし）
+
+- **【アーカイブスナップショット化】過去期データが最新設定で再計算される問題を解決**
+  - アーカイブ保存時 (POST /api/admin/archive): `systemConfig` をスナップショット化して保存
+  - アーカイブ読み込み時 (GET /api/ranking?period=...): スナップショット値を responseData に含める
+  - 効果: 過去期のアーカイブが常に過去設定で表示される（最新設定の影響を受けない）
+  - 後方互換性: 既存アーカイブがない新機能のため影響なし
+
+- **【設計書反映】ARCHITECTURE.md に system_config.json 仕様を追加**
+  - データソーステーブルに system_config.json を記載
+  - system_config.json の説明セクションを新規追加（用途・参照箇所・アーカイブスナップショット化について記載）
+
+- **修正範囲**:
+  - ファイル修正: routes/api.js (+4行: アーカイブ保存時にsystemConfig読込＆返却時に追加)
+  - 新規ファイル: data/draft/system_config.json, data/public/system_config.json, src/data/systemConfigLoader.js
+  - 既存コード破壊: なし（全て追加のみ）
+
+- **バージョン**: v7.3.9
 
 ---
 

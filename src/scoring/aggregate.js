@@ -2,6 +2,7 @@
 
 const { parseNumber, parsePercent } = require('../data/csvLoader');
 const { REVENUE_CAP, qualityTier, scaleTier } = require('./rules');
+const { loadSystemConfig } = require('../data/systemConfigLoader');
 
 /**
  * スコア集計エンジン (M3)
@@ -260,6 +261,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
   let aiRatingsMap = new Map();
   let departmentMasterObj = departmentMaster;
   let workDetailsMap = new Map();
+  const sysCfg = loadSystemConfig('public');
   if (arguments.length > 4) {
     const excludedIds = arguments[2];
     allWorks = arguments[3];
@@ -524,11 +526,11 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
         // 【v6.0.0修復】生産性の収益対応時間 = 対象工番の「時間」（対象外は 0）
         const revenueHoursCalc = finalIsTarget ? totalHours : 0;
 
-        // 要件#13: 収益金額 → 工番収支区分が "25" の場合、工番別合計時間×3600。それ以外は売上
+        // 要件#13: 収益金額 → 工番収支区分が "25" の場合、工番別合計時間×unitPrice。それ以外は売上
         let amountCalc = 0;
         if (workDetail) {
           if (workDetail.profitSection === '25') {
-            amountCalc = (workDetail.totalHours || 0) * 3600 / 0.8;
+            amountCalc = (workDetail.totalHours || 0) * sysCfg.investment.unitPrice / sysCfg.investment.profitMargin;
           } else {
             amountCalc = workDetail.revenue || 0;
           }
@@ -705,11 +707,11 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     // 【v6.0.0修復】生産性の収益対応時間 = 対象工番の「時間」（対象外は 0）
     const revenueHoursCalc = finalIsTarget ? totalHours : 0;
 
-    // 要件#13: 収益金額 → 工番収支区分が "25" の場合、工番別合計時間×3600。それ以外は売上
+    // 要件#13: 収益金額 → 工番収支区分が "25" の場合、工番別合計時間×unitPrice。それ以外は売上
     let amountCalc = 0;
     if (workDetail) {
       if (workDetail.profitSection === '25') {
-        amountCalc = (workDetail.totalHours || 0) * 3600 / 0.8;
+        amountCalc = (workDetail.totalHours || 0) * sysCfg.investment.unitPrice / sysCfg.investment.profitMargin;
       } else {
         amountCalc = workDetail.revenue || 0;
       }
@@ -781,7 +783,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       const revenueTier = scaleTier(totalRevenue, masters.scale);
       収益力合計 = revenueTier.pt;
     }
-    const 収益力 = 不備 ? 0 : round2(Math.min(REVENUE_CAP, 収益力合計));
+    const 収益力 = 不備 ? 0 : round2(Math.min(sysCfg.maxPoints.revenue, 収益力合計));
     const 上長加点 = getManagerBonus(emp.社員番号, employeeOverridesObj, employeeMasterObj);
     const 合計 = round2(品質 + 生産性 + 収益力 + 上長加点);
 
@@ -851,7 +853,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       生産性,
       収益力,
       収益力合計,
-      収益上限: REVENUE_CAP,
+      収益上限: sysCfg.maxPoints.revenue,
       上長加点,
       合計,
       平均対工期,

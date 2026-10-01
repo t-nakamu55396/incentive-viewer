@@ -1,11 +1,19 @@
 'use strict';
 
+const { loadSystemConfig } = require('../data/systemConfigLoader');
+
 /**
  * Pt換算ルール (M3)
  * マスターを参照して、対工期進捗率 → 品質Pt / 収益金額 → 規模Pt を求める。
  */
 
 /** 収益力(Add)の上限値。規模Ptの合計はこの値でクリップする。 */
+function getREVENUE_CAP() {
+  const cfg = loadSystemConfig('public');
+  return cfg.maxPoints.revenue;
+}
+
+// レガシー互換性（キャッシュ）
 const REVENUE_CAP = 70;
 
 /**
@@ -65,4 +73,4 @@ function scalePt(amount, scaleMaster) {
   return lookupPt(scaleMaster, amount);
 }
 
-module.exports = { REVENUE_CAP, qualityPt, scalePt, lookupPt, lookupTier, qualityTier, scaleTier };
+module.exports = { REVENUE_CAP, getREVENUE_CAP, qualityPt, scalePt, lookupPt, lookupTier, qualityTier, scaleTier };

@@ -9,6 +9,7 @@ const {
   validateAllExtractLayout,
 } = require('../src/data/validation');
 const { getDisplayConfig, saveDisplayConfig, formatFromTermQuarter, formatFromYearMonth } = require('../src/config');
+const { loadSystemConfig } = require('../src/data/systemConfigLoader');
 const { updateEmployeeMasterFromCsv, updateEmployeeMasterFromSpreadsheetUrl, updateEmployeeMasterFromSheetObjects } = require('../src/data/employeeMasterBuilder');
 
 const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder');
@@ -306,7 +307,7 @@ router.get('/ranking', (req, res) => {
       }
 
       const archiveData = JSON.parse(fs.readFileSync(archivePath, 'utf8'));
-      // スナップショット全体（ranking, config, awardeeInfo, departments, masters）を返す
+      // スナップショット全体（ranking, config, awardeeInfo, departments, masters, systemConfig）を返す
       const responseData = {
         ...archiveData.ranking,  // ranking の中身を展開
         periodLabel: archiveData.periodLabel,  // 【v7.2.9】アーカイブバッジ表示用に periodLabel を追加
@@ -314,6 +315,7 @@ router.get('/ranking', (req, res) => {
         awardeeInfo: archiveData.awardeeInfo,
         departments: archiveData.departments,
         masters: archiveData.masters,
+        systemConfig: archiveData.systemConfig,  // 【v7.3.x】システム設定スナップショット
       };
       return res.json(responseData);
     }
@@ -2244,7 +2246,8 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
     // 社内投資を計算して追加
     const 工番別合計時間 = parseFloat(String(workInfoFromAll.工番別合計時間 || '').replace(/,/g, '')) || 0;
     const 売上 = parseFloat(String(workInfoFromAll['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0;
-    const 社内投資 = workInfoFromAll.工番収支区分 === '25' ? (工番別合計時間 * 3600 / 0.8) : 0;  // 【v5.2.9修復】÷0.8 で buildRanking と統一
+    const cfg = loadSystemConfig('public');
+    const 社内投資 = workInfoFromAll.工番収支区分 === '25' ? (工番別合計時間 * cfg.investment.unitPrice / cfg.investment.profitMargin) : 0;  // 【v5.2.9修復】÷profitMargin で buildRanking と統一
     const enrichedWorkInfo = {
       ...workInfoFromAll,
       売上,
@@ -2376,12 +2379,13 @@ router.get('/admin/works-list', async (req, res) => {
 
     // 工番別に最初のレコード情報を抽出
     const workNoMap = new Map();
+    const sysCfg = loadSystemConfig('public');
     extractAllData.forEach(row => {
       const no = String(row.工番 || '').trim();
       if (no && !workNoMap.has(no)) {
         const 工番別合計時間 = parseFloat(String(row.工番別合計時間 || '').replace(/,/g, '')) || 0;
         const 売上 = parseFloat(String(row['売上(進行基準収益含む)'] || '').replace(/,/g, '')) || 0;
-        const 社内投資 = row.工番収支区分 === '25' ? (工番別合計時間 * 3600 / 0.8) : 0;  // 【v5.2.9修復】÷0.8 で buildRanking と統一
+        const 社内投資 = row.工番収支区分 === '25' ? (工番別合計時間 * sysCfg.investment.unitPrice / sysCfg.investment.profitMargin) : 0;  // 【v5.2.9修復】÷profitMargin で buildRanking と統一
         workNoMap.set(no, {
           工番: no,
           工番名: String(row.工番名 || '').trim(),
@@ -2694,6 +2698,9 @@ router.post('/admin/archive', (req, res) => {
       console.warn('マスタ・部署データの読み込みに失敗:', e.message);
     }
 
+    // システム設定をスナップショット化
+    const systemConfig = loadSystemConfig('public');
+
     const archiveData = {
       version: '1.0',
       periodKey: periodKeyResult.value,
@@ -2707,6 +2714,7 @@ router.post('/admin/archive', (req, res) => {
       rules,
       masters,
       departments,
+      systemConfig,
     };
 
     fs.writeFileSync(archivePath, JSON.stringify(archiveData, null, 2), 'utf8');
