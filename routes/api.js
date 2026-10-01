@@ -567,7 +567,6 @@ router.post('/admin/rules', (req, res) => {
 
       try {
         fs.copyFileSync(rulesPath, backupPath);
-        console.log(`[Rules Backup] ${backupFilename} へバックアップを作成しました`);
       } catch (err) {
         console.warn('[Rules Backup] バックアップ作成に失敗:', err.message);
         // バックアップ失敗でも処理は続行（保存は優先）
@@ -586,7 +585,6 @@ router.post('/admin/rules', (req, res) => {
             const filePath = path.join(backupDir, f);
             try {
               fs.unlinkSync(filePath);
-              console.log(`[Rules Backup] 古いバックアップを削除: ${f}`);
             } catch (err) {
               console.warn(`[Rules Backup] 削除失敗: ${f}`, err.message);
             }
@@ -611,7 +609,6 @@ router.post('/admin/rules', (req, res) => {
     fs.writeFileSync(tmpPath, JSON.stringify(rulesData, null, 2), 'utf8');
     fs.renameSync(tmpPath, rulesPath);
 
-    console.log('[Rules] ルール設定を保存しました');
     res.json({ ok: true, message: 'ルール設定を保存しました' });
   } catch (err) {
     console.error('ルール保存エラー:', err);
@@ -662,7 +659,6 @@ router.post('/admin/rules/upload-image', (req, res) => {
 
     fs.writeFileSync(filePath, buffer);
 
-    console.log('[Rules] 画像をアップロードしました:', sanitized);
     res.json({ ok: true, imagePath: `/img/${sanitized}`, message: '画像をアップロードしました' });
   } catch (err) {
     console.error('画像アップロードエラー:', err);
@@ -743,12 +739,10 @@ router.post('/admin/rules/restore', (req, res) => {
     fs.writeFileSync(tmpPath, backupContent, 'utf8');
     fs.renameSync(tmpPath, rulesPath);
 
-    console.log(`[Rules Restore] ${filename} から復元しました`);
 
     // 復元後、下書きランキングを自動更新（recalculateDraft()）
     try {
       recalculateDraft();
-      console.log('[Rules Restore] 下書きランキングを自動更新しました');
     } catch (err) {
       console.warn('[Rules Restore] ランキング自動更新に失敗:', err.message);
       // ルール復元は成功したため、エラーは warning レベルで返す
@@ -771,7 +765,6 @@ router.post('/admin/rules/restore', (req, res) => {
 router.post('/admin/upload', (req, res) => {
   setNoCacheHeaders(res);
   const { kind, base64, filename } = req.body || {};
-  console.log('[DEBUG] /admin/upload called with kind:', kind, 'available kinds:', Object.keys(UPLOAD_TARGETS));
   const target = UPLOAD_TARGETS[kind];
   if (!target) {
     return res.status(400).json({ ok: false, errors: ['アップロード種別(kind)が不正です。'] });
@@ -1090,7 +1083,6 @@ router.post('/admin/publish', async (req, res) => {
     // 【Phase 2】draft/unified_store.json を public にコピー
     try {
       await copyBetweenModes();
-      console.log('[Phase 2] unified_store.json を draft から public にコピーしました');
     } catch (err) {
       console.warn('[Phase 2] unified_store コピーエラー（フォールバックで既存処理を実行）:', err.message);
     }
@@ -1177,12 +1169,10 @@ router.post('/admin/save-employee-overrides', async (req, res) => {
 
     // 【修復】社員番号を正規化
     const normalizedEmpId = normalizeEmployeeId(employeeId);
-    console.log(`[修復] 社員番号を正規化: ${employeeId} → ${normalizedEmpId}`);
 
     // 【Phase 2】unified_store.overrides.employees を更新
     try {
       await updateEmployee('draft', normalizedEmpId, { isTarget, johoKaten });
-      console.log(`[Phase 2] 社員 ${normalizedEmpId} の手修正データを unified_store に保存しました`);
     } catch (err) {
       console.error('[Phase 2] unified_store 更新エラー:', err);
       return res.status(500).json({ ok: false, error: `unified_store 更新に失敗しました: ${err.message}` });
@@ -1191,7 +1181,6 @@ router.post('/admin/save-employee-overrides', async (req, res) => {
     // 再集計処理
     try {
       recalculateDraft();
-      console.log(`下書きランキングを再集計しました`);
     } catch (recalcErr) {
       console.error('再集計エラー:', recalcErr);
       // 再集計失敗はエラーとして返す（オーバーライド data は保存済みだが、ランキング反映失敗）
@@ -1331,7 +1320,6 @@ router.post('/admin/employee-master/update', async (req, res) => {
 
     // 【修復】社員番号を正規化（8桁ゼロパディング）
     const normalizedEmpNo = normalizeEmployeeId(empNoResult.value);
-    console.log(`[修復] 社員番号を正規化: ${empNoResult.value} → ${normalizedEmpNo}`);
 
     // 【Phase 2】unified_store.json から社員情報を取得
     let store;
@@ -1348,7 +1336,6 @@ router.post('/admin/employee-master/update', async (req, res) => {
     }
 
     // 【修復】社員がストアに存在するか確認（存在しない場合は自動作成されるため、ここではチェック不要）
-    console.log(`[修復] 社員 ${normalizedEmpNo} の更新を開始します`);
 
     // 【Phase 2】unified_store.overrides.employees を更新
     const updates = {
@@ -1361,7 +1348,6 @@ router.post('/admin/employee-master/update', async (req, res) => {
 
     try {
       await updateEmployee('draft', normalizedEmpNo, updates);
-      console.log(`[Phase 2] 社員 ${normalizedEmpNo} の情報を unified_store に保存しました`);
     } catch (err) {
       console.error('[Phase 2] unified_store 更新エラー:', err);
       return res.status(500).json({ ok: false, error: `unified_store 更新に失敗しました: ${err.message}` });
@@ -1382,7 +1368,6 @@ router.post('/admin/employee-master/update', async (req, res) => {
             progress: proj.progress  // 対工期を追加
           }]);
         }
-        console.log(`[Phase 1] 社員 ${normalizedEmpNo} の工番ステータス ${projectStatuses.length} 件を unified_store に保存しました`);
       } catch (err) {
         console.error('[Phase 1] 工番ステータス保存エラー:', err);
         // 工番ステータス保存失敗はエラーとしない（社員情報 更新は成功しているため）
@@ -1404,7 +1389,6 @@ router.post('/admin/employee-master/update', async (req, res) => {
           master.employees[normalizedEmpNo].out_of_scope_reason = targetType === '対象外' ? (outOfScopeReason || '') : '';
           // 更新を保存
           fs.writeFileSync(masterPath, JSON.stringify(master, null, 2), 'utf-8');
-          console.log(`[更新] employee_master.json を更新しました: ${normalizedEmpNo} → target_type: ${targetType}`);
         }
       }
     } catch (masterErr) {
@@ -1415,7 +1399,6 @@ router.post('/admin/employee-master/update', async (req, res) => {
     // 再集計処理
     try {
       recalculateDraft();
-      console.log(`下書きランキングを再集計しました`);
     } catch (recalcErr) {
       console.error('再集計エラー:', recalcErr);
       return res.status(500).json({ ok: false, error: `再集計に失敗しました: ${recalcErr.message}` });
@@ -1476,7 +1459,6 @@ router.post('/admin/employee-master/sync-spreadsheet', async (req, res) => {
 
     const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
 
-    console.log(`[Sheets連携] スプレッドシート同期を開始: ${spreadsheetUrl}`);
 
     // Googleスプレッドシートから社員マスタを更新（非同期）
     const result = await updateEmployeeMasterFromSpreadsheetUrl(spreadsheetUrl, masterJsonPath);
@@ -1492,9 +1474,7 @@ router.post('/admin/employee-master/sync-spreadsheet', async (req, res) => {
 
     // 更新成功 → 下書きランキングを再集計
     try {
-      console.log('[Sheets連携] 下書きランキングを再集計中...');
       recalculateDraft();
-      console.log('[Sheets連携] 下書きランキングを再集計しました');
     } catch (recalcErr) {
       console.error('[Sheets連携] 再集計エラー:', recalcErr);
       return res.status(500).json({
@@ -1565,7 +1545,6 @@ router.get('/admin/google/callback', async (req, res) => {
       return res.status(400).json({ ok: false, error: 'code パラメータが必要です' });
     }
 
-    console.log('[Google Auth] コールバック処理を開始します...');
     const result = await handleCallback(code);
 
     if (!result.ok) {
@@ -1574,7 +1553,6 @@ router.get('/admin/google/callback', async (req, res) => {
       return res.redirect(`/?mode=admin&key=${process.env.ADMIN_KEY || 'Incentive2026'}#import`);
     }
 
-    console.log('[Google Auth] コールバック成功、管理画面へリダイレクト');
     res.redirect(`/?mode=admin&key=${process.env.ADMIN_KEY || 'Incentive2026'}#import`);
   } catch (err) {
     console.error('[Google Auth] 予期しないエラー:', err.message);
@@ -1628,7 +1606,6 @@ router.post('/admin/employee-master/sync-spreadsheet-oauth', async (req, res) =>
 
     const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
 
-    console.log(`[OAuth Sheets連携] スプレッドシート同期を開始: ${spreadsheetId}, シート: ${sheetName}`);
 
     // Google Sheets API からデータを取得
     let records;
@@ -1657,9 +1634,7 @@ router.post('/admin/employee-master/sync-spreadsheet-oauth', async (req, res) =>
 
     // 更新成功 → 下書きランキングを再集計
     try {
-      console.log('[OAuth Sheets連携] 下書きランキングを再集計中...');
       recalculateDraft();
-      console.log('[OAuth Sheets連携] 下書きランキングを再集計しました');
     } catch (recalcErr) {
       console.error('[OAuth Sheets連携] 再集計エラー:', recalcErr);
       return res.status(500).json({
@@ -1743,8 +1718,6 @@ router.post('/admin/masters/:type', (req, res) => {
     const fs = require('fs');
     const { validateQualityMaster, validateScaleMaster, validateDepartmentMaster, validateAwardMaster } = require('../src/data/masterValidation');
 
-    console.log(`[POST /api/admin/masters/${type}] リクエストボディ:`, req.body);
-    console.log(`[POST /api/admin/masters/${type}] items の型:`, typeof items, 'Array:', Array.isArray(items));
 
     // バリデーション: タイプチェック
     const validTypes = ['quality', 'scale', 'department', 'award'];
@@ -1769,15 +1742,11 @@ router.post('/admin/masters/:type', (req, res) => {
       const masterDir = path.join(DRAFT_DATA_DIR, 'master');
       const deptMasterPath = path.join(masterDir, 'department_master.json');
 
-      console.log(`[部署マスタ保存] deptMasterPath: ${deptMasterPath}`);
-      console.log(`[部署マスタ保存] ファイル存在: ${fs.existsSync(deptMasterPath)}`);
 
       const oldDepartment = fs.existsSync(deptMasterPath)
         ? JSON.parse(fs.readFileSync(deptMasterPath, 'utf8'))
         : { items: [] };
 
-      console.log(`[部署マスタ保存] 既存部署数: ${oldDepartment.items ? oldDepartment.items.length : 0}`);
-      console.log(`[部署マスタ保存] 新規部署数: ${items.length}`);
 
       validationResult = validateDepartmentMaster(items, {
         oldItems: oldDepartment.items || [],
@@ -1789,7 +1758,6 @@ router.post('/admin/masters/:type', (req, res) => {
       validationResult = validateAwardMaster(items);
     }
 
-    console.log(`[${type}] バリデーション結果: ok=${validationResult.ok}, errors=${validationResult.errors.length}`);
 
     if (!validationResult.ok) {
       console.error(`[${type}] バリデーション失敗:`, validationResult.errors);
@@ -1947,16 +1915,12 @@ router.post('/admin/masters/:type', (req, res) => {
     }
     const filepath = path.join(masterDir, filename);
 
-    console.log(`[${type}] ファイル保存先: ${filepath}`);
-    console.log(`[${type}] 保存するJSON: ${JSON.stringify(masterjson).substring(0, 200)}...`);
 
     fs.writeFileSync(filepath, JSON.stringify(masterjson, null, 2), 'utf8');
-    console.log(`✅ マスタ更新成功: ${filepath}`);
 
     // 下書きキャッシュを再読み込み
     try {
       recalculateDraft();
-      console.log(`下書きランキングを再集計しました（マスタ変更: ${type}）`);
     } catch (recalcErr) {
       console.error('再集計エラー:', recalcErr);
       return res.status(500).json({ ok: false, error: `マスタは更新されましたが、再集計に失敗しました: ${recalcErr.message}` });
@@ -2105,7 +2069,6 @@ router.post('/admin/awardee-info', (req, res) => {
 
     // ファイル保存
     fs.writeFileSync(filepath, JSON.stringify(awardeeInfo, null, 2), 'utf8');
-    console.log('✅ 受賞者情報を保存しました');
 
     res.json({ ok: true, data: awardeeInfo });
   } catch (err) {
@@ -2133,7 +2096,6 @@ router.delete('/admin/awardee-info/comment/:employeeId', (req, res) => {
 
     // ファイル保存
     fs.writeFileSync(filepath, JSON.stringify(awardeeInfo, null, 2), 'utf8');
-    console.log(`✅ 社員番号 ${employeeId} のコメントを削除しました`);
 
     res.json({ ok: true, data: awardeeInfo });
   } catch (err) {
@@ -2230,7 +2192,6 @@ router.post('/admin/save-work-overrides', async (req, res) => {
     // 【Phase 1】updateProject() で unified_store に保存
     // 構造: unified_store.overrides.projects[workNo][empId] = {isTarget, reason, progress}
     await updateProject('draft', workNoResult.value, updatesResult.value);
-    console.log(`[Phase 1] 工番 ${workNoResult.value} のオーバーライド ${updatesResult.value.length} 件を保存しました`);
 
     // 再集計を実行（buildRanking() が新しい projectOverrides を参照）
     await recalculateDraft();
@@ -2739,7 +2700,6 @@ router.post('/admin/archive', (req, res) => {
 
     fs.writeFileSync(archivePath, JSON.stringify(archiveData, null, 2), 'utf8');
 
-    console.log(`アーカイブ保存: ${periodKeyResult.value} (${periodLabelResult.value})`);
     res.json({ ok: true, message: `${periodLabelResult.value} をアーカイブ保存しました。` });
   } catch (err) {
     console.error('アーカイブ保存エラー:', err);
@@ -2802,7 +2762,6 @@ router.delete('/admin/archive/:periodKey', (req, res) => {
     }
 
     fs.unlinkSync(archivePath);
-    console.log(`アーカイブ削除: ${periodKey}`);
     res.json({ ok: true, message: `${periodKey} を削除しました。` });
   } catch (err) {
     console.error('アーカイブ削除エラー:', err);
@@ -2874,7 +2833,6 @@ router.post('/admin/start-new-period', (req, res) => {
 
     const archivePath = path.join(ARCHIVES_DIR, `${periodKey}.json`);
     fs.writeFileSync(archivePath, JSON.stringify(archiveData, null, 2), 'utf8');
-    console.log(`【新期開始】アーカイブ保存: ${periodKey} (${periodLabel})`);
 
     // 3. draft の overrides、config、受賞者情報、表示設定をリセット
     const unifiedStore = loadUnifiedStoreSync('draft');
@@ -2901,7 +2859,6 @@ router.post('/admin/start-new-period', (req, res) => {
     const tempPath = path.join(DRAFT_DATA_DIR, 'unified_store.json.tmp');
     fs.writeFileSync(tempPath, JSON.stringify(unifiedStore, null, 2), 'utf8');
     fs.renameSync(tempPath, path.join(DRAFT_DATA_DIR, 'unified_store.json'));
-    console.log('【新期開始】draft の overrides と config をリセット');
 
     // 3-1. draft の employee_master.json の上長加点をリセット
     const draftEmpMasterPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
@@ -2914,7 +2871,6 @@ router.post('/admin/start-new-period', (req, res) => {
           }
         }
         fs.writeFileSync(draftEmpMasterPath, JSON.stringify(draftEmpMaster, null, 2), 'utf8');
-        console.log('【新期開始】draft の employee_master.json の上長加点をリセット');
       } catch (e) {
         console.warn('【新期開始】draft の employee_master.json のリセットに失敗:', e.message);
       }
@@ -2923,23 +2879,19 @@ router.post('/admin/start-new-period', (req, res) => {
     // draft の awardee_info.json をクリア（受賞者情報・コメント削除）
     const draftAwardeeInfoPath = path.join(DRAFT_DATA_DIR, 'master', 'awardee_info.json');
     fs.writeFileSync(draftAwardeeInfoPath, JSON.stringify({}, null, 2), 'utf8');
-    console.log('【新期開始】draft の awardee_info.json をクリア');
 
     // draft の display-config.json をクリア（タイトル・期間削除）
     const draftDisplayConfigPath = path.join(DRAFT_DATA_DIR, 'display-config.json');
     fs.writeFileSync(draftDisplayConfigPath, JSON.stringify({}, null, 2), 'utf8');
-    console.log('【新期開始】draft の display-config.json をクリア');
 
     // draft の抽出データ(ALL).csv をクリア（ランキングなし状態で開始）
     const draftExtractAllPath = path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv');
     if (fs.existsSync(draftExtractAllPath)) {
       fs.unlinkSync(draftExtractAllPath);
-      console.log('【新期開始】draft の 抽出データ(ALL).csv をクリア');
     }
 
     // 4. draft ランキングを再集計
     recalculateDraft();
-    console.log('【新期開始】draft ランキングを再集計（ランキングなし状態）');
 
     // 5. 本番公開済みの設定を返す
     const publicConfig = getDisplayConfig('public');

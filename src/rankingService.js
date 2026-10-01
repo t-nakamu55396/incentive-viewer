@@ -95,7 +95,6 @@ function applyUserOverrides(ranking, employeeMaster = null, targetFlags = new Ma
     if (employeeMasterMap.has(empNo)) {
       const masterEmp = employeeMasterMap.get(empNo);
       if (masterEmp.target_type === '対象外') {
-        console.log(`[applyUserOverrides] 対象外を除外: ${empNo}（${emp['社員名']}）`);
         return false;
       }
       return true; // employee_master で対象なら含める
@@ -103,7 +102,6 @@ function applyUserOverrides(ranking, employeeMaster = null, targetFlags = new Ma
 
     // v2.18.2: employee_master.json に存在しない（削除された）社員を除外
     // employee_master.json が真実のソースなので、ここに記載なし = 削除対象
-    console.log(`[applyUserOverrides] 削除済み社員を除外: ${empNo}（${emp['社員名']}）`);
     return false;
   });
 
@@ -252,7 +250,6 @@ function reload(mode = 'draft') {
   if (needsInitialization) {
     if (!fs.existsSync(DRAFT_DATA_DIR)) {
       fs.mkdirSync(DRAFT_DATA_DIR, { recursive: true });
-      console.log(`[${new Date().toISOString()}] draft フォルダを作成しました: ${DRAFT_DATA_DIR}`);
     }
 
     // public フォルダからマスタファイルをコピー（初期化）
@@ -261,7 +258,6 @@ function reload(mode = 'draft') {
       const draftPath = path.join(DRAFT_DATA_DIR, csvName);
       if (fs.existsSync(publicPath)) {
         fs.copyFileSync(publicPath, draftPath);
-        console.log(`[${new Date().toISOString()}] ${csvName} を public → draft へコピーしました`);
       } else {
         console.warn(`[${new Date().toISOString()}] ${csvName} が public に見つかりません: ${publicPath}`);
       }
@@ -281,14 +277,12 @@ function reload(mode = 'draft') {
         // extractAll.csv からフィルタリング済みレコードを取得
         const { records: filteredRecords } = loadFilteredRecordsFromAll(extractAllCsvPath);
         buildEmployeeMaster(filteredRecords, shuukeiCsvPath, masterCsvPath, masterJsonPath);
-        console.log(`[${new Date().toISOString()}] [${mode}] 初回起動: employee_master.json を生成しました（${filteredRecords.length}件）`);
       } catch (err) {
         console.warn(`[${mode}] employee_master.json の生成に失敗（スキップします）:`, err.message);
       }
     }
   } else {
     // employee_master.json が既に存在する場合は、再生成を行わない
-    console.log(`[${new Date().toISOString()}] [${mode}] employee_master.json は既に存在するため、上書きしません（手修正は社員マスタ.csvアップロード機能を使用してください）`);
   }
 
   // 【v6.0.0】抽出データ.csv 廃止：extractAll から動的抽出に統一
@@ -350,7 +344,6 @@ function reload(mode = 'draft') {
     try {
       const raw = fs.readFileSync(departmentMasterPath, 'utf8');
       departmentMaster = JSON.parse(raw);
-      console.log(`[${mode}] department_master.json を読み込みました: ${departmentMaster.items?.length || 0} 件の部署`);
     } catch (err) {
       console.warn(`[${mode}] department_master.json の読み込みに失敗（プレースホルダーテキストで対応）: ${err.message}`);
       departmentMaster = { items: [] };  // 空の配列で継続
@@ -369,7 +362,6 @@ function reload(mode = 'draft') {
       }
     }
     const targetCount = Array.from(validEmployeeIds).length;
-    console.log(`${mode} モード: employee_master.json から対象者を追加しました。集計対象: ${targetCount} 人`);
   }
 
   // Step 2: 【抜本修復】unified_store.json から overrides を読み込む（一本化）
@@ -390,7 +382,6 @@ function reload(mode = 'draft') {
       // overrides.employees を読み込み（社員対象/上長加点/対象外理由）
       if (unifiedStore.overrides.employees) {
         employeeOverrides = unifiedStore.overrides.employees;
-        console.log(`[${mode}] 【抜本修復】unified_store.json から ${Object.keys(employeeOverrides).length} 件の社員 overrides を読み込みました`);
       }
 
       // 【Phase 1】overrides.projects を読み込み（工番別対象/理由、工番キーの Map に変換）
@@ -401,7 +392,6 @@ function reload(mode = 'draft') {
           projectOverrides.set(workNo, empDict);
         }
         if (projectOverrides.size > 0) {
-          console.log(`[${mode}] 【Phase 1】unified_store.json から ${projectOverrides.size} 件の工番 overrides を読み込みました`);
         }
       }
     }
@@ -425,7 +415,6 @@ function reload(mode = 'draft') {
       reason: '対象外理由',
     };
 
-    console.log(`[${mode}] 【v6.0.0】抽出データ(ALL).csv から読み込んだ社員数: ${allWorksWithHours.size}`);
 
     let debugModifiedRecords = [];
     for (const rec of records) {
@@ -472,7 +461,6 @@ function reload(mode = 'draft') {
     }
 
   } else {
-    console.log(`[${mode}] 【v6.0.0】allWorksWithHours が空です（抽出データ(ALL).csv の読み込み失敗？）`);
   }
 
   // 【Phase 1 v6.0.0】buildRanking() の旧形式呼び出し（後方互換性維持）
@@ -705,7 +693,6 @@ function reload(mode = 'draft') {
   // ユーザーが CSV を手動取り込みするまで、既存の下書き集計.csv を保全する
   // 集計.csv は下書きのポイント計算に影響しないため（buildRanking() 時点で集計済み）、自動生成不要
 
-  console.log(`[${new Date().toISOString()}] ${mode} モードのデータを再読み込みしました（対象者: ${ranking.length}名）`);
   return newCache;
 }
 
@@ -813,14 +800,12 @@ function publishDraft() {
   // サーバー再起動後も本番公開画面のポイント計算結果が正しく維持される
   try {
     reload('public');
-    console.log(`[${publishedAt}] 本番公開実行: public キャッシュを reload() で更新しました（overrides 再読み込み）`);
   } catch (err) {
     console.error(`本番公開後の public キャッシュ更新に失敗（スキップしますが影響あり）: ${err.message}`);
     // フォールバック：ディープコピーで対応（ただし overrides が反映されない可能性）
     cachePublic = JSON.parse(JSON.stringify(cacheDraft));
   }
 
-  console.log(`[${publishedAt}] 本番公開実行: 下書きデータ（CSV + JSON マスタ + キャッシュ）が public へ反映されました`);
   return cachePublic;
 }
 
@@ -841,14 +826,12 @@ function initializeCache() {
   // public キャッシュを先に初期化（draft がここからコピーすることになるため）
   if (!cachePublic) {
     reload('public');
-    console.log(`[${new Date().toISOString()}] サーバー起動: 本番公開データ（public）を初期化しました`);
   }
 
   // draft キャッシュの初期化（管理画面の最初のロード用）
   // この時点で public は既に初期化済みなので、コピーが成功する
   if (!cacheDraft) {
     reload('draft');
-    console.log(`[${new Date().toISOString()}] サーバー起動: 下書きデータ（draft）を初期化しました`);
   }
 }
 

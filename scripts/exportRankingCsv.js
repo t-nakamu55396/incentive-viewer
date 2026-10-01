@@ -70,8 +70,6 @@ function exportRankingToCsv(outputPath) {
     }
 
     fs.writeFileSync(outputPath, csvLines.join('\n'), 'utf-8');
-    console.log(`✓ ランキングをCSVに出力しました: ${outputPath}`);
-    console.log(`  総行数: ${ranking.length + 1}（ヘッダー+データ）`);
   } catch (error) {
     console.error('エラー:', error.message);
     process.exit(1);

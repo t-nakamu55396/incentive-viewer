@@ -123,9 +123,6 @@ function generateMastersForMode(mode) {
     return false;
   }
 
-  console.log(`\n📂 ${mode} モードのマスタを生成中...`);
-  console.log(`   入力: ${csvPath}`);
-  console.log(`   出力: ${outDir}`);
 
   // 1. CSV をパース
   let masters;
@@ -139,7 +136,6 @@ function generateMastersForMode(mode) {
   // 2. 出力ディレクトリを作成
   if (!fs.existsSync(outDir)) {
     fs.mkdirSync(outDir, { recursive: true });
-    console.log(`✓ ディレクトリ作成: ${outDir}`);
   }
 
   // 3. 各マスタJSONを生成
@@ -150,7 +146,6 @@ function generateMastersForMode(mode) {
       JSON.stringify(quality, null, 2),
       'utf8'
     );
-    console.log(`✓ quality_point_master.json (${quality.items.length} 件)`);
 
     const scale = generateScaleMaster(masters.scale);
     fs.writeFileSync(
@@ -158,7 +153,6 @@ function generateMastersForMode(mode) {
       JSON.stringify(scale, null, 2),
       'utf8'
     );
-    console.log(`✓ scale_point_master.json (${scale.items.length} 件)`);
 
     const department = generateDepartmentMaster(masters.departments);
     fs.writeFileSync(
@@ -166,7 +160,6 @@ function generateMastersForMode(mode) {
       JSON.stringify(department, null, 2),
       'utf8'
     );
-    console.log(`✓ department_master.json (${department.items.length} 件)`);
 
     const award = generateAwardMaster(masters.awards);
     fs.writeFileSync(
@@ -174,7 +167,6 @@ function generateMastersForMode(mode) {
       JSON.stringify(award, null, 2),
       'utf8'
     );
-    console.log(`✓ award_master.json (${award.items.length} 件)`);
 
     // 4. マニフェスト（index.json）を生成
     const manifest = generateManifest(mode);
@@ -183,7 +175,6 @@ function generateMastersForMode(mode) {
       JSON.stringify(manifest, null, 2),
       'utf8'
     );
-    console.log(`✓ index.json (マニフェスト)`);
 
     return true;
   } catch (err) {
@@ -196,19 +187,11 @@ function generateMastersForMode(mode) {
  * メイン処理
  */
 async function main() {
-  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.log('  マスタJSON生成ツール');
-  console.log('  基準pt.csv → JSON マスタファイル');
-  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
   const args = process.argv.slice(2);
   const modes = args.length === 0 ? ['public'] : args.filter(arg => ['public', 'draft'].includes(arg));
 
   if (modes.length === 0) {
-    console.log('\n📖 使用方法:');
-    console.log('  node scripts/generate-master-json.js              # public用を生成');
-    console.log('  node scripts/generate-master-json.js draft        # draft用を生成');
-    console.log('  node scripts/generate-master-json.js public draft # 両方生成\n');
     process.exit(0);
   }
 
@@ -218,15 +201,8 @@ async function main() {
     allSuccess = allSuccess && success;
   }
 
-  console.log('\n' + '━'.repeat(60));
   if (allSuccess) {
-    console.log('✅ マスタJSON生成完了！');
-    console.log('\n📋 次のステップ:');
-    console.log('  1. 動作確認: node test/validate-masters.js');
-    console.log('  2. サーバー再起動: npm start');
-    console.log('  3. 管理画面でマスタ変更機能を確認\n');
   } else {
-    console.log('❌ マスタJSON生成に失敗しました。上記のエラーを確認してください。\n');
     process.exit(1);
   }
 }

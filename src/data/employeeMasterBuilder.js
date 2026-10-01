@@ -180,7 +180,6 @@ function buildEmployeeMaster(extractDataCsvPathOrRecords, shuukeiCsvPath, master
   // 2. 既存マスタ確認（変更なければスキップ）
   const existingMaster = loadExistingMaster(outputPath);
   if (!sourceHasChanged(existingMaster, extractHash, shuukeiHash)) {
-    console.log(`[${new Date().toISOString()}] employee_master.json は最新です（変更なし）`);
     return {
       status: 'skipped',
       filePath: outputPath,
@@ -228,7 +227,6 @@ function buildEmployeeMaster(extractDataCsvPathOrRecords, shuukeiCsvPath, master
   // ファイルに書き込み
   fs.writeFileSync(outputPath, JSON.stringify(masterJson, null, 2), 'utf-8');
 
-  console.log(`[${new Date().toISOString()}] employee_master.json を生成しました（${Object.keys(masterData).length}名）`);
   return {
     status: 'generated',
     filePath: outputPath,
@@ -404,13 +402,11 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
       };
 
       updateCount++;
-      console.log(`[社員マスタ更新] ${empNo}: ${targetType}`);
     } else if (kind === '2') {
       // 削除処理
       if (master.employees[empNo]) {
         delete master.employees[empNo];
         deleteCount++;
-        console.log(`[社員マスタ削除] ${empNo}`);
       }
     }
   }
@@ -439,7 +435,6 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
     throw new Error(`employee_master.json の保存に失敗: ${err.message}`);
   }
 
-  console.log(`[社員マスタ更新完了] 更新: ${updateCount}件、削除: ${deleteCount}件`);
   if (errors.length > 0) {
     console.warn(`[社員マスタ更新] バリデーションエラー: ${errors.length}件`);
   }
@@ -472,7 +467,6 @@ function generateMasterDiffReport(draftDir) {
   try {
     // 抽出データ.csv から社員情報を抽出
     if (!fs.existsSync(extractDataCsvPath)) {
-      console.log(`[差異レポート] 抽出データ.csv が見つかりません: ${extractDataCsvPath}`);
       return { ok: false, diffReportPath: null, unregisteredCount: 0, deptMismatchCount: 0 };
     }
 
@@ -525,7 +519,6 @@ function generateMasterDiffReport(draftDir) {
 
     // 差異がない場合は空のレポートを生成（ファイルは作成しない）
     if (diffItems.length === 0) {
-      console.log('[差異レポート] 不整合なし（レポートファイルは生成しません）');
       return { ok: true, diffReportPath: null, unregisteredCount: 0, deptMismatchCount: 0 };
     }
 
@@ -549,7 +542,6 @@ function generateMasterDiffReport(draftDir) {
     ];
 
     fs.writeFileSync(reportPath, csvLines.join('\n'), 'utf-8');
-    console.log(`[差異レポート] 生成完了: ${reportPath} (未登録: ${unregisteredCount}件, 部署不一致: ${deptMismatchCount}件)`);
 
     return {
       ok: true,
@@ -585,11 +577,9 @@ async function updateEmployeeMasterFromSpreadsheetUrl(spreadsheetUrl, masterJson
       throw new Error('スプレッドシートURLが無効です。https://docs.google.com/spreadsheets/d/[ID]/edit... 形式のURLを使用してください。');
     }
     const spreadsheetId = idMatch[1];
-    console.log(`[Sheets連携] スプレッドシートID: ${spreadsheetId}`);
 
     // 2. CSVエクスポートURLを構築
     const csvExportUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv`;
-    console.log(`[Sheets連携] CSVエクスポートURL: ${csvExportUrl}`);
 
     // 3. fetch でCSVテキストを取得
     let response;
@@ -623,12 +613,10 @@ async function updateEmployeeMasterFromSpreadsheetUrl(spreadsheetUrl, masterJson
 
     const tempCsvPath = path.join(tempDir, `.employee_master_temp_${Date.now()}.csv`);
     fs.writeFileSync(tempCsvPath, csvText, 'utf-8');
-    console.log(`[Sheets連携] 一時CSVを保存: ${tempCsvPath}`);
 
     // 5. updateEmployeeMasterFromCsv() を呼び出し
     try {
       const result = updateEmployeeMasterFromCsv(tempCsvPath, masterJsonPath);
-      console.log(`[Sheets連携] 完了: 更新 ${result.updateCount}件、削除 ${result.deleteCount}件`);
 
       return {
         ok: true,
@@ -641,7 +629,6 @@ async function updateEmployeeMasterFromSpreadsheetUrl(spreadsheetUrl, masterJson
       // 一時ファイルをクリーンアップ
       if (fs.existsSync(tempCsvPath)) {
         fs.unlinkSync(tempCsvPath);
-        console.log(`[Sheets連携] 一時ファイルを削除: ${tempCsvPath}`);
       }
     }
   } catch (err) {
@@ -784,13 +771,11 @@ async function updateEmployeeMasterFromSheetObjects(records, masterJsonPath) {
         };
 
         updateCount++;
-        console.log(`[Sheets更新] ${empNo}: ${targetType}`);
       } else if (kind === '2') {
         // 削除処理
         if (master.employees[empNo]) {
           delete master.employees[empNo];
           deleteCount++;
-          console.log(`[Sheets削除] ${empNo}`);
         }
       }
     }
@@ -819,7 +804,6 @@ async function updateEmployeeMasterFromSheetObjects(records, masterJsonPath) {
       throw new Error(`employee_master.json の保存に失敗: ${err.message}`);
     }
 
-    console.log(`[Sheets更新完了] 更新: ${updateCount}件、削除: ${deleteCount}件`);
     if (errors.length > 0) {
       console.warn(`[Sheets更新] バリデーションエラー: ${errors.length}件`);
     }

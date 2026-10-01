@@ -287,7 +287,6 @@ async function render(data) {
       const existingBanner = adminViewImport.querySelector('.csv-missing-warning-banner');
       if (existingBanner) {
         existingBanner.remove();
-        console.log('警告バナーを削除しました（CSV アップロード成功）');
       }
     }
   }
@@ -1958,7 +1957,6 @@ function initConfigForm() {
         return;
       }
 
-      console.log('取得した config:', cfg);
 
       // 【v5.5.2修復】display-config.json の内容を100%忠実に反映
       // 各パース結果を初期化してハードコード値の混入を防止
@@ -1972,7 +1970,6 @@ function initConfigForm() {
       }
       if (termNo) {
         termNoEl.value = String(termNo);
-        console.log('期をセット:', termNo);
       } else {
         console.warn('期が取得できません');
       }
@@ -1985,7 +1982,6 @@ function initConfigForm() {
       }
       if (quarter && quarterSelectEl) {
         quarterSelectEl.value = String(quarter);
-        console.log('四半期をセット:', quarter);
       } else {
         console.warn('四半期が取得できません');
       }
@@ -2007,13 +2003,11 @@ function initConfigForm() {
       // 値が存在する場合のみセット（ハードコード固定値の混入防止）
       if (periodFrom) {
         periodFromEl.value = String(periodFrom);
-        console.log('集計期間 From をセット:', periodFrom);
       } else {
         console.warn('集計期間 From が取得できません');
       }
       if (periodTo) {
         periodToEl.value = String(periodTo);
-        console.log('集計期間 To をセット:', periodTo);
       } else {
         console.warn('集計期間 To が取得できません');
       }
@@ -2728,7 +2722,6 @@ async function handleSyncSpreadsheetOAuth() {
 
     // 画面を自動リロード（3秒後）
     setTimeout(() => {
-      console.log('[OAuth Sheets連携] 3秒後に画面をリロード...');
       location.reload();
     }, 3000);
   } catch (err) {
@@ -2791,7 +2784,6 @@ async function handleSyncSpreadsheet() {
 
     // 画面を自動リロード（3秒後）
     setTimeout(() => {
-      console.log('[Sheets連携] 3秒後に画面をリロード...');
       location.reload();
     }, 3000);
   } catch (err) {
@@ -2874,7 +2866,6 @@ async function handleUpload(kind, zone, file) {
     // ページをリロードせず、refreshDraftData() で新データを取得・表示
     // 遅延時間を1秒に設定してファイル保存を待つ
     setTimeout(async () => {
-      console.log('CSV アップロード完了。下書きデータを更新します...');
       await refreshDraftData();
     }, 1000);
   } catch (err) {
@@ -3226,7 +3217,6 @@ async function saveEmployeeOverrides() {
   if (saveBtn) saveBtn.disabled = true;
 
   try {
-    console.log('[SAVE-DEBUG] saveEditModal() 開始:', { employeeId, targetType, jochoKaten });
 
     // Step 2: 工番別ステータス情報を収集
     const projectStatuses = [];
@@ -3247,7 +3237,6 @@ async function saveEmployeeOverrides() {
       const progressValue = progressInput ? progressInput.value.trim() : '';
       const progress = progressValue ? parseFloat(progressValue) : null;
 
-      console.log(`[DEBUG] 工番 ${workNo}: progress="${progressValue}" → ${progress}`);
 
       projectStatuses.push({
         workNo: workNo,
@@ -3309,7 +3298,6 @@ async function saveEmployeeOverrides() {
     } else if (activeTabId === 'admin-tab-work') {
       // 「対工期入力」タブの場合：何もしない（既にアクティブなので保持される）
       // タブ状態が保持されることを確認
-      console.log('[DEBUG] 対工期入力タブは保持されます');
     } else if (activeTabId === 'admin-tab-inspection') {
       // 「明細検証一覧」タブの場合：検証リストを再表示
       const inspectionResultsContainer = document.getElementById('search-inspection-results-container');
@@ -3325,7 +3313,6 @@ async function saveEmployeeOverrides() {
       }
     } else {
       // その他のタブ（マスタ管理、インポート等）の場合は何もしない
-      console.log('[DEBUG] タブ', activeTabId, 'は保持されます');
     }
   } catch (err) {
     alert(`保存に失敗しました: ${err.message}`);
@@ -4318,10 +4305,6 @@ async function saveMasterData(type) {
     }
 
     // APIに送信
-    console.log(`[${type}] マスタ保存リクエスト送信`);
-    console.log(`  - アイテム数: ${items.length}`);
-    console.log(`  - 最初のアイテム: `, items[0]);
-    console.log(`  - 完全なペイロード: `, { items });
 
     const res = await adminFetch(`/api/admin/masters/${type}`, {
       method: 'POST',
@@ -4337,7 +4320,6 @@ async function saveMasterData(type) {
     }
 
     const result = await res.json();
-    console.log('Save result:', result);
     const typeLabel = type === 'quality' ? '品質' : type === 'scale' ? '規模' : type === 'department' ? '部署' : '賞判定';
     alert(`✅ ${typeLabel}マスタを保存しました\n下書きランキングも再集計されました`);
 
@@ -4424,7 +4406,6 @@ function addNewDepartmentRow(type) {
   const newRowInput = document.getElementById('dept-new-row');
   tbody.insertBefore(newRow, newRowInput);
 
-  console.log(`✅ 部署を追加しました: ${code} (${name})`);
 
   // フォームをリセット
   deptCode.value = '';
@@ -4458,7 +4439,6 @@ async function deleteDepartmentRow(itemId, type) {
 
   row.remove();
   refreshDepartmentOrder();
-  console.log(`✅ 部署行を削除しました: ${itemId} (${deptCode})`);
 }
 
 /**
@@ -4473,7 +4453,6 @@ function moveDepartmentUp(itemId, type) {
   if (prevRow && prevRow.id !== 'dept-new-row') {
     tbody.insertBefore(row, prevRow);
     refreshDepartmentOrder();
-    console.log(`✅ 部署を上へ移動しました: ${itemId}`);
   }
 }
 
@@ -4494,7 +4473,6 @@ function moveDepartmentDown(itemId, type) {
       tbody.appendChild(row);
     }
     refreshDepartmentOrder();
-    console.log(`✅ 部署を下へ移動しました: ${itemId}`);
   }
 }
 
@@ -4641,7 +4619,6 @@ function activateAdminSubTab(tabId) {
 
 /** 管理画面内のサブナビゲーション（タブ切り替え）を初期化 */
 function initAdminSubNav() {
-  console.log('🔧 initAdminSubNav() を実行中...');
   const tabMasters = document.getElementById('admin-tab-masters');
   const tabImport = document.getElementById('admin-tab-import');
   const tabEdit = document.getElementById('admin-tab-edit');
@@ -4655,8 +4632,6 @@ function initAdminSubNav() {
   const viewRulesEdit = document.getElementById('admin-view-rules-edit');
   const viewAwardee = document.getElementById('admin-view-awardee');
 
-  console.log('タブ要素:', { tabMasters: !!tabMasters, tabImport: !!tabImport, tabEdit: !!tabEdit, tabWork: !!tabWork, tabRules: !!tabRules, tabAwardee: !!tabAwardee });
-  console.log('ビュー要素:', { viewMasters: !!viewMasters, viewImport: !!viewImport, viewEdit: !!viewEdit, viewWork: !!viewWork, viewRulesEdit: !!viewRulesEdit, viewAwardee: !!viewAwardee });
 
   if (!tabMasters || !tabImport || !tabEdit || !viewMasters || !viewImport || !viewEdit) {
     console.error('❌ 基本的なタブ/ビュー要素が見つかりません。初期化を中止');
@@ -4727,9 +4702,7 @@ function initAdminSubNav() {
 
   // 工番情報検索タブ
   if (tabWork && viewWork) {
-    console.log('✅ 工番情報検索タブのイベントリスナーを設定しました');
     tabWork.addEventListener('click', () => {
-      console.log('🏢 工番情報検索タブをクリック');
       deactivateAllTabs();
       hideAllViews();
       tabWork.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-green-500');
@@ -4739,9 +4712,7 @@ function initAdminSubNav() {
 
   // インセンティブルール編集タブ
   if (tabRules && viewRulesEdit) {
-    console.log('✅ ルール編集タブのイベントリスナーを設定しました');
     tabRules.addEventListener('click', async () => {
-      console.log('📋 ルール編集タブをクリック');
       deactivateAllTabs();
       hideAllViews();
       tabRules.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-purple-500');
@@ -4754,9 +4725,7 @@ function initAdminSubNav() {
 
   // 受賞者情報タブ（v4.1.0）
   if (tabAwardee && viewAwardee) {
-    console.log('✅ 受賞者情報タブのイベントリスナーを設定しました');
     tabAwardee.addEventListener('click', async () => {
-      console.log('🏅 受賞者情報タブをクリック');
       deactivateAllTabs();
       hideAllViews();
       tabAwardee.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-rose-500');
@@ -4771,9 +4740,7 @@ function initAdminSubNav() {
   const tabInspectionBtn = document.getElementById('admin-tab-inspection');
   const viewInspectionDiv = document.getElementById('admin-view-inspection');
   if (tabInspectionBtn && viewInspectionDiv) {
-    console.log('✅ 明細検証一覧タブのイベントリスナーを設定しました');
     tabInspectionBtn.addEventListener('click', () => {
-      console.log('📊 明細検証一覧タブをクリック');
       deactivateAllTabs();
       hideAllViews();
       tabInspectionBtn.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-indigo-500');
@@ -5498,7 +5465,6 @@ async function renderRulesEditPanel() {
   }
 
   try {
-    console.log('📋 ルール編集パネルを読み込み中...');
     const res = await adminFetch('/api/admin/rules');
     if (!res.ok) {
       console.error('❌ API レスポンスエラー:', res.status);
@@ -5508,7 +5474,6 @@ async function renderRulesEditPanel() {
 
     const rulesData = await res.json();
     const { header, sections } = rulesData;
-    console.log('✅ ルールデータ取得完了:', sections.length + ' セクション');
 
     // ヘッダー編集フォーム
     let html = `
@@ -5622,7 +5587,6 @@ async function renderRulesEditPanel() {
       });
     });
 
-    console.log('✅ ルール編集パネルを描画しました');
   } catch (err) {
     console.error('❌ ルール編集パネル描画エラー:', err);
     console.error('スタックトレース:', err.stack);
@@ -5633,7 +5597,6 @@ async function renderRulesEditPanel() {
 /** ルール変更を保存 */
 async function saveRulesChanges() {
   try {
-    console.log('🔵 保存開始...');
 
     // ヘッダー情報を取得
     const header = {
@@ -5651,7 +5614,6 @@ async function saveRulesChanges() {
     // セクション情報を取得
     const sections = [];
     const checkboxes = document.querySelectorAll('.section-toggle');
-    console.log(`📋 セクション数: ${checkboxes.length}`);
 
     checkboxes.forEach((checkbox) => {
       const sectionNo = parseInt(checkbox.dataset.sectionNo, 10);
@@ -5659,7 +5621,6 @@ async function saveRulesChanges() {
 
       // フォーム値からコンテンツ配列を生成
       const content = gatherSectionContent(sectionNo);
-      console.log(`  セクション${sectionNo}: ${content.length}個の要素`);
 
       // h4からタイトルを抽出（span番号部分を除外）
       const h4 = document.querySelector(`#section-card-${sectionNo} h4`);
@@ -5687,22 +5648,17 @@ async function saveRulesChanges() {
 
     // 番号順にソート
     sections.sort((a, b) => a.no - b.no);
-    console.log('✅ セクション情報を集計');
 
     // JSON ペイロードの確認（テーブルデータを含むか）
     const payload = { header, sections };
-    console.log('📦 保存ペイロード:', JSON.stringify(payload, null, 2).substring(0, 500) + '...');
 
     // API呼び出し
-    console.log('🌐 API リクエスト送信...');
     const res = await adminFetch('/api/admin/rules', {
       method: 'POST',
       body: JSON.stringify(payload)
     });
 
-    console.log(`📨 レスポンス ステータス: ${res.status}`);
     const result = await res.json();
-    console.log('📋 レスポンス本文:', result);
 
     if (!result.ok) {
       alert(`⚠️ 保存に失敗しました: ${result.errors?.[0] || 'Unknown error'}`);
@@ -5710,16 +5666,13 @@ async function saveRulesChanges() {
     }
 
     // 保存成功後、**アラート前に**両方の画面を自動で再描画
-    console.log('🔄 ルール画面と編集パネルを自動リロード中...');
     await Promise.all([
       renderRules(),           // 一般ユーザー用ルール表示画面を更新
       renderRulesEditPanel()   // 管理用編集フォームを更新
     ]);
-    console.log('✅ ルール画面と編集パネルを更新しました');
 
     // その後でアラート表示
     alert('✅ ルール設定を保存しました');
-    console.log('✅ ルール設定を保存しました');
   } catch (err) {
     console.error('❌ ルール保存エラー:', err);
     alert(`❌ エラー: ${err.message}`);
@@ -6010,7 +5963,6 @@ function applyBoldFormatting(itemId) {
   textarea.focus();
   textarea.setSelectionRange(newCursorPos, newCursorPos);
 
-  console.log('✅ 太字装飾を適用しました');
 }
 
 /** 画像ファイル入力をトリガー */
@@ -6032,7 +5984,6 @@ async function handleImageUpload(itemId, event) {
       const base64 = e.target?.result?.split(',')[1];
       if (!base64) return;
 
-      console.log('📤 画像をアップロード中...');
 
       const res = await adminFetch('/api/admin/rules/upload-image', {
         method: 'POST',
@@ -6044,7 +5995,6 @@ async function handleImageUpload(itemId, event) {
 
       const result = await res.json();
       if (result.ok && result.imagePath) {
-        console.log('✅ 画像アップロード完了:', result.imagePath);
         updateImagePreview(itemId, result.imagePath);
       } else {
         alert('❌ 画像アップロードに失敗しました: ' + (result.errors?.[0] || 'Unknown error'));
@@ -6156,11 +6106,9 @@ function gatherSectionContent(sectionNo) {
 
   const content = [];
   const items = editor.querySelectorAll('[id^="content-"]');
-  console.log(`    セクション${sectionNo}: ${items.length}個の content 要素を検出`);
 
   items.forEach((item, idx) => {
     const contentType = item.getAttribute('data-content-type');
-    console.log(`      [${idx}] type="${contentType}"`);
 
     if (contentType === 'text' || contentType === 'subheading') {
       const textarea = item.querySelector('textarea');
@@ -6206,7 +6154,6 @@ function gatherSectionContent(sectionNo) {
       const itemId = item.id;
       // ヘッダーを収集：table-headers-${itemId} 内の全 input を取得
       const headers = Array.from(item.querySelectorAll(`#table-headers-${itemId} input`)).map(inp => inp.value.trim());
-      console.log(`        TABLE: ヘッダー ${headers.length}個: [${headers.join(', ')}]`);
 
       // データ行を収集：HTML 構造に合わせて、table-rows → wrapper div → table-row-* div まで traverse
       const rows = [];
@@ -6214,22 +6161,17 @@ function gatherSectionContent(sectionNo) {
       if (tableRowsContainer) {
         // table-rows の直下の wrapper div を取得
         const wrapperDivs = Array.from(tableRowsContainer.children);
-        console.log(`        TABLE: wrapper divs ${wrapperDivs.length}個`);
 
         wrapperDivs.forEach((wrapperDiv, wIdx) => {
           // wrapper div の中の id="table-row-*" div を探索
           const rowDivs = wrapperDiv.querySelectorAll(`div[id^="table-row-"]`);
-          console.log(`          wrapper[${wIdx}]: row divs ${rowDivs.length}個`);
 
           rowDivs.forEach(rowContainer => {
             const cells = Array.from(rowContainer.querySelectorAll('input')).map(inp => inp.value);
-            console.log(`            row: cells ${cells.length}個: [${cells.join(', ')}]`);
             // セルが1つ以上データを含む場合のみ行を追加
             if (cells.some(c => c.trim())) {
               rows.push(cells);
-              console.log(`            ✅ 行を追加`);
             } else {
-              console.log(`            ⏭️ 空行をスキップ`);
             }
           });
         });
@@ -6244,7 +6186,6 @@ function gatherSectionContent(sectionNo) {
           const alignsStr = item.getAttribute('data-table-aligns');
           if (alignsStr && typeof alignsStr === 'string' && alignsStr.length > 0) {
             aligns = JSON.parse(alignsStr.replace(/&quot;/g, '"'));
-            console.log(`        TABLE: aligns復元成功: [${aligns.join(', ')}]`);
           }
           const accentFirstStr = item.getAttribute('data-accent-first');
           if (accentFirstStr === 'true') {
@@ -6261,7 +6202,6 @@ function gatherSectionContent(sectionNo) {
           accentFirst,
           aligns
         });
-        console.log(`        TABLE: テーブルを保存（行数: ${rows.length}）`);
       }
     }
   });
@@ -6832,7 +6772,6 @@ async function addAwardeeComment() {
     });
 
     const saveData = await saveRes.json();
-    console.log('💾 API レスポンス:', { status: saveRes.status, data: saveData });
 
     if (!saveRes.ok || !saveData.ok) {
       alert('❌ 保存に失敗しました');
@@ -6841,9 +6780,7 @@ async function addAwardeeComment() {
     }
 
     alert('✅ コメントを追加しました。');
-    console.log('🔄 renderAwardeeInfoPanel() を再度呼び出します...');
     await renderAwardeeInfoPanel();
-    console.log('🔄 renderAwardeeInfoPanel() 完了');
   } catch (err) {
     console.error('追加エラー:', err);
     alert('❌ エラーが発生しました: ' + err.message);
@@ -6887,7 +6824,6 @@ async function updateAwardeeComment(employeeId) {
       throw new Error(`保存失敗: ${saveRes.status}`);
     }
 
-    console.log(`✅ 社員番号 ${employeeId} のコメントを更新しました（自動保存）`);
     // 保存成功時は画面を更新しない（ユーザーの編集を継続できるように）
   } catch (err) {
     console.error('更新エラー:', err);
@@ -6938,7 +6874,6 @@ async function deleteAwardeeComment(employeeId) {
         break;
       }
     }
-    console.log(`✅ 社員番号 ${employeeId} のコメントを削除しました`);
   } catch (err) {
     console.error('削除エラー:', err);
     alert('❌ エラーが発生しました: ' + err.message);
@@ -7029,7 +6964,6 @@ function renderWorkSearchResults(results) {
  * 工番詳細編集モーダルを開く
  */
 async function openWorkEditModal(workNo) {
-  console.log('🏢 工番編集モーダルを開く:', workNo);
   try {
     const res = await adminFetch(`/api/admin/work-detail/${encodeURIComponent(workNo)}`);
     const data = await res.json();

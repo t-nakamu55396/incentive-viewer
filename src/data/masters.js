@@ -314,7 +314,6 @@ function loadMastersAuto(masterJsonDir, masterCsvPath) {
       throw new Error(errMsg);
     }
 
-    console.log(`✅ [マスタ読込] JSON版を使用（v3.3.0 - Phase 3）: ${masterJsonDir}`);
     return result;
   } catch (err) {
     // JSON読み込みに失敗した場合、詳細エラーを出力して終了

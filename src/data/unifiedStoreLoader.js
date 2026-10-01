@@ -111,7 +111,6 @@ async function saveUnifiedStore(mode = 'draft', store) {
     // Step 3: atomic rename
     await fs.rename(tmpPath, filePath);
 
-    console.log(`[unifiedStore] saved to ${filePath}`);
   } catch (err) {
     // クリーンアップ
     try {
@@ -303,7 +302,6 @@ async function updateEmployee(mode = 'draft', employeeId, updates) {
   store.lastModifiedAt = new Date().toISOString();
   await saveUnifiedStore(mode, store);
 
-  console.log(`[normalizeEmployeeId] ${employeeId} → ${normalizedEmpId} に正規化しました`);
 
   return store.overrides.employees[normalizedEmpId];
 }
@@ -385,7 +383,6 @@ async function copyBetweenModes() {
     }
   });
 
-  console.log('[unifiedStore] draft copied to public');
   return draftStore;
 }
 
@@ -399,20 +396,17 @@ async function autoMigrateIfNeeded(mode = 'draft') {
   // unified_store.json が既に存在する場合はスキップ
   try {
     await fs.access(filePath);
-    console.log(`[unifiedStore] ${filePath} already exists, skipping migration`);
     return;
   } catch {
     // ファイルが存在しない → マイグレーション必要
   }
 
-  console.log(`[unifiedStore] Auto-migrating existing files to ${filePath}...`);
 
   // initializeUnifiedStore スクリプトをインポート
   const { initializeUnifiedStore } = require('../../scripts/v5-migration/initializeUnifiedStore');
 
   try {
     await initializeUnifiedStore(mode);
-    console.log(`[unifiedStore] Migration completed for ${mode}`);
   } catch (err) {
     console.warn(`[unifiedStore] Migration failed: ${err.message}`);
     // マイグレーション失敗でもシステムは継続

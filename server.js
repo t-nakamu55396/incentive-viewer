@@ -53,8 +53,6 @@ app.get('/api/hello', (req, res) => {
 
 // サーバー起動 (0.0.0.0 で全ネットワークインターフェースを待ち受け)
 app.listen(PORT, HOST, () => {
-  console.log(`サーバー起動: http://localhost:${PORT} (待ち受け: ${HOST}:${PORT})`);
-  console.log(`同一ネットワーク内の他端末からは http://<このPCのIP>:${PORT} でアクセスできます`);
 
   // 本番公開データのキャッシュを初期化
   try {

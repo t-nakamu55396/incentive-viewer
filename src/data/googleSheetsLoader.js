@@ -49,7 +49,6 @@ function getAuthUrl() {
     prompt: 'consent', // ユーザーに同意画面を強制表示
   });
 
-  console.log(`[Google Auth] 認証 URL を生成しました`);
   return authUrl;
 }
 
@@ -63,7 +62,6 @@ async function handleCallback(code) {
   try {
     const oauth2 = createOAuth2Client();
 
-    console.log(`[Google Auth] 認可コードをトークンに変換中...`);
     const { tokens } = await oauth2.getToken(code);
 
     // tokens_dir を確保
@@ -94,7 +92,6 @@ async function handleCallback(code) {
       console.warn(`[Google Auth] ファイルパーミッション設定に失敗（Windows では無視）: ${err.message}`);
     }
 
-    console.log(`[Google Auth] トークンを安全に保存しました: ${TOKENS_FILE}`);
     return {
       ok: true,
       message: 'Google アカウントと連携しました',
@@ -136,10 +133,8 @@ async function getAuthenticatedClient() {
 
       // ファイルに保存
       fs.writeFileSync(TOKENS_FILE, JSON.stringify(tokenData, null, 2), 'utf-8');
-      console.log(`[Google Auth] トークンを自動更新・保存しました`);
     });
 
-    console.log(`[Google Auth] トークンを読み込みました`);
     return oauth2;
   } catch (err) {
     console.error(`[Google Auth] トークン読み込みエラー:`, err.message);
@@ -176,7 +171,6 @@ async function fetchSpreadsheetData(spreadsheetId, sheetName = '社員マスタ'
 
     const sheets = google.sheets({ version: 'v4', auth: oauth2 });
 
-    console.log(`[Sheets API] スプレッドシート取得中... ID: ${spreadsheetId}, シート: ${sheetName}`);
 
     const response = await sheets.spreadsheets.values.get({
       spreadsheetId,
@@ -208,7 +202,6 @@ async function fetchSpreadsheetData(spreadsheetId, sheetName = '社員マスタ'
         return record['社員番号'] && String(record['社員番号']).trim();
       });
 
-    console.log(`[Sheets API] ${records.length} 件のレコードを取得しました`);
     return records;
   } catch (err) {
     console.error(`[Sheets API] データ取得エラー:`, err.message);

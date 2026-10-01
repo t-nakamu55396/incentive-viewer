@@ -86,7 +86,6 @@ function loadFilteredRecordsFromAll(filePath) {
     filtered.push(processedRec);
   }
 
-  console.log(`[loadFilteredRecordsFromAll] ALL.csv から ${filtered.length} 件の対象工番を抽出（工番収支区分: 00/25, 10扱い: 07）`);
   return { records: filtered, totalFiltered: filtered.length };
 }
 
