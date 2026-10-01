@@ -13,8 +13,14 @@ const originalLog = console.log;
 const originalWarn = console.warn;
 const originalError = console.error;
 
+function getNowJst() {
+  const now = new Date();
+  const jstTime = new Date(now.getTime() + 9 * 3600000);
+  return jstTime.toISOString();
+}
+
 function formatLog(level, message) {
-  const timestamp = `[${new Date().toISOString()}]`;
+  const timestamp = `[${getNowJst()}]`;
   const levelTag = `[${level}]`;
 
   // 改行を含むメッセージを分割し、各行にタイムスタンプとレベルを付与
