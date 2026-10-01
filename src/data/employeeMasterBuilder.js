@@ -372,11 +372,22 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
         }
       }
 
-      // 上長加点を数値変換（空欄の場合は既存値または0）
+      // 上長加点を数値変換・範囲チェック（-30～+30）
       let jochoKaten = 0;
       if (jochoKatenStr) {
         const parsed = parseInt(jochoKatenStr, 10);
-        jochoKaten = Number.isNaN(parsed) ? 0 : parsed;
+        if (Number.isNaN(parsed)) {
+          const msg = `行 ${rowIndex + 1}: 上長加点が数値ではありません（${jochoKatenStr}）- スキップします`;
+          errors.push(msg);
+          console.warn(msg);
+          continue;
+        } else if (parsed < -30 || parsed > 30) {
+          const msg = `行 ${rowIndex + 1}: 上長加点の値が範囲外です（${parsed}、-30～+30の範囲で指定）- スキップします`;
+          errors.push(msg);
+          console.warn(msg);
+          continue;
+        }
+        jochoKaten = parsed;
       } else if (isExisting && existingEmployee.jocho_katen !== undefined) {
         jochoKaten = existingEmployee.jocho_katen;
       }

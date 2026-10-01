@@ -833,6 +833,12 @@ router.post('/admin/upload', (req, res) => {
         // 差異レポートを生成
         const diffReport = generateMasterDiffReport(DRAFT_DATA_DIR);
         let warnings = result.warnings || [];
+
+        // CSVのエラーを warnings に追加
+        if (csvErrors && csvErrors.length > 0) {
+          warnings.push(...csvErrors);
+        }
+
         if (diffReport.ok && diffReport.diffReportPath) {
           warnings.push(
             `差異レポート: ${path.basename(diffReport.diffReportPath)} を生成しました ` +

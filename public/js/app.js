@@ -3177,11 +3177,12 @@ async function saveEmployeeOverrides() {
   const reasonEl = document.getElementById('modal-reason');
   const outOfScopeReason = reasonEl ? reasonEl.value.trim() : '';
 
-  // 上長加減点を取得
-  const jochoKaten = managerBonus ? parseFloat(managerBonus.value || 0) : 0;
+  // 上長加減点を取得（空欄の場合は undefined）
+  const managerBonusValue = managerBonus ? managerBonus.value.trim() : '';
+  const jochoKaten = managerBonusValue === '' ? undefined : parseFloat(managerBonusValue);
 
-  // バリデーション
-  if (isNaN(jochoKaten) || jochoKaten < -30 || jochoKaten > 30) {
+  // バリデーション（undefined の場合はスキップ）
+  if (jochoKaten !== undefined && (isNaN(jochoKaten) || jochoKaten < -30 || jochoKaten > 30)) {
     alert('上長加減点は -30 ～ +30 の範囲で入力してください');
     return;
   }

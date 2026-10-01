@@ -103,17 +103,28 @@ function getDepartmentName(deptCd, departmentMaster) {
 }
 
 /**
- * 上長加点を取得（v5.0.6 以降は unified_store から取得）
+ * 上長加点を取得（優先度: overrides > employee_master）
  * @param {string} empId - 社員番号
  * @param {Object} employeeOverrides - unified_store.overrides.employees
+ * @param {Object} employeeMaster - employee_master.json
  * @returns {number} 上長加点（-30～+30、未設定は 0）
  */
-function getManagerBonus(empId, employeeOverrides = {}) {
-  if (!empId || !employeeOverrides) return 0;
-  const emp = employeeOverrides[empId];
-  if (!emp) return 0;
-  const bonus = emp.johoKaten ?? 0;
-  return Number.isFinite(bonus) ? bonus : 0;
+function getManagerBonus(empId, employeeOverrides = {}, employeeMaster = {}) {
+  if (!empId) return 0;
+
+  // 優先度1: overrides（unified_store）から取得
+  if (employeeOverrides && employeeOverrides[empId]) {
+    const bonus = employeeOverrides[empId].johoKaten ?? 0;
+    if (Number.isFinite(bonus)) return bonus;
+  }
+
+  // 優先度2: employee_master から取得
+  if (employeeMaster?.employees?.[empId]) {
+    const bonus = employeeMaster.employees[empId].jocho_katen ?? 0;
+    if (Number.isFinite(bonus)) return bonus;
+  }
+
+  return 0;
 }
 
 /**
@@ -771,7 +782,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       収益力合計 = revenueTier.pt;
     }
     const 収益力 = 不備 ? 0 : round2(Math.min(REVENUE_CAP, 収益力合計));
-    const 上長加点 = getManagerBonus(emp.社員番号, employeeOverridesObj);
+    const 上長加点 = getManagerBonus(emp.社員番号, employeeOverridesObj, employeeMasterObj);
     const 合計 = round2(品質 + 生産性 + 収益力 + 上長加点);
 
     // 品質の平均対工期と、その値が該当するマスタ範囲（ツールチップ文章用）
