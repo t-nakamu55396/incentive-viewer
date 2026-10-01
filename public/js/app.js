@@ -4703,8 +4703,13 @@ function initAdminSubNav() {
     console.warn('⚠️  明細検証一覧タブまたはビューが見つかりません:', { tabInspectionBtn, viewInspectionDiv });
   }
 
-  // 初期状態: マスタ変更タブを表示
-  renderMastersPanel().catch(err => console.error('マスタパネル描画エラー:', err));
+  // 初期状態: 対工期入力タブを表示
+  if (tabWork && viewWork) {
+    deactivateAllTabs();
+    hideAllViews();
+    tabWork.classList.add('admin-sub-tab-active', 'text-slate-700', 'border-green-500');
+    viewWork.classList.remove('hidden');
+  }
 }
 
 // ===== 【v5.1.0】明細検証一覧 =====

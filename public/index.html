@@ -512,26 +512,26 @@
           <!-- サブナビゲーション（管理画面内タブ切替） -->
           <div class="mb-6 border-b border-slate-200">
             <div class="flex gap-2">
-              <button id="admin-tab-masters" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
-                ⚙️ マスタ変更
-              </button>
-              <button id="admin-tab-import" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
-                📥 CSVデータ取込
-              </button>
-              <button id="admin-tab-edit" type="button" class="admin-sub-tab admin-sub-tab-active px-4 py-3 text-sm font-semibold text-slate-700 border-b-2 border-blue-500 transition hover:text-slate-900">
-                🔍 社員情報更新
-              </button>
-              <button id="admin-tab-work" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
+              <button id="admin-tab-work" type="button" class="admin-sub-tab admin-sub-tab-active px-4 py-3 text-sm font-semibold text-slate-700 border-b-2 border-green-500 transition hover:text-slate-900">
                 🏢 対工期入力
               </button>
-              <button id="admin-tab-rules" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
-                📋 インセンティブルール編集
+              <button id="admin-tab-edit" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
+                🔍 社員情報更新
+              </button>
+              <button id="admin-tab-inspection" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
+                📊 明細一覧
               </button>
               <button id="admin-tab-awardee" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
                 🏅 受賞者情報
               </button>
-              <button id="admin-tab-inspection" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
-                📊 明細一覧
+              <button id="admin-tab-import" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
+                📥 CSVデータ取込
+              </button>
+              <button id="admin-tab-masters" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
+                ⚙️ マスタ変更
+              </button>
+              <button id="admin-tab-rules" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
+                📋 インセンティブルール編集
               </button>
             </div>
           </div>
@@ -834,7 +834,7 @@
           </div>
 
           <!-- サブビュー3: 社員情報検索-->
-          <div id="admin-view-edit" class="admin-sub-view">
+          <div id="admin-view-edit" class="admin-sub-view hidden">
             <!-- 検索エリア -->
             <section class="glass-card mb-6 p-6 border-2 border-blue-200 bg-blue-50/50">
               <h3 class="text-base font-bold text-slate-900">社員情報更新</h3>
@@ -887,7 +887,7 @@
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-20 px-3 py-2 text-right font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="employee" data-sort-key="品質">品質</th>
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-20 px-3 py-2 text-right font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="employee" data-sort-key="生産性">生産性</th>
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-20 px-3 py-2 text-right font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="employee" data-sort-key="収益力">収益力</th>
-                        <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-20 px-3 py-2 text-right font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="employee" data-sort-key="上長加点">上長加減点</th>
+                        <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-24 px-3 py-2 text-right font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="employee" data-sort-key="上長加点">上長加減点</th>
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 w-24 px-3 py-2 text-right font-semibold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-200 transition" data-sort-table="employee" data-sort-key="評価合計">評価合計</th>
                         <th class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 px-3 py-2 text-center font-semibold text-slate-700 shadow-sm">操作</th>
                       </tr>
@@ -911,12 +911,12 @@
               <div class="mt-4 flex flex-wrap items-end gap-3">
                 <label class="block">
                   <span class="mb-1 block text-xs font-semibold text-slate-600">社員番号</span>
-                  <input id="search-inspection-empno" type="text" placeholder="00056025"
+                  <input id="search-inspection-empno" type="text" placeholder="99999999"
                     class="w-28 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
                 </label>
                 <label class="block">
                   <span class="mb-1 block text-xs font-semibold text-slate-600">社員名</span>
-                  <input id="search-inspection-empname" type="text" placeholder="古瀨"
+                  <input id="search-inspection-empname" type="text" placeholder="山田"
                     class="w-32 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
                 </label>
                 <label class="block">
@@ -968,7 +968,7 @@
           </div>
 
           <!-- サブビュー5: 工番情報検索 -->
-          <div id="admin-view-work" class="admin-sub-view hidden">
+          <div id="admin-view-work" class="admin-sub-view">
             <!-- 検索エリア -->
             <section class="glass-card mb-6 p-6 border-2 border-green-200 bg-green-50/50">
               <h3 class="text-base font-bold text-slate-900">対工期入力</h3>
