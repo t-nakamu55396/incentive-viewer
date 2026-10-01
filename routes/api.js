@@ -2543,7 +2543,7 @@ router.get('/admin/works-list', async (req, res) => {
     if (deptCd) {
       extractData.forEach(row => {
         const no = String(row.工番 || '').trim();
-        const rowDeptCd = String(row.部署コード || '').toLowerCase();
+        const rowDeptCd = String(row.部署CD || '').toLowerCase();
         const targetDept = deptCd.toLowerCase();
         if (no && rowDeptCd.includes(targetDept)) {
           deptCdWorkNos.add(no);
