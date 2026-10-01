@@ -6973,7 +6973,30 @@ async function openWorkEditModal(workNo) {
       return;
     }
 
-    const { workInfo, records } = data.data;
+    const { workInfo, records, unmanagedEmpWithDept } = data.data;
+
+    // 【新規】未登録社員の警告を表示
+    if (unmanagedEmpWithDept && unmanagedEmpWithDept.length > 0) {
+      const unmanagedList = unmanagedEmpWithDept
+        .map(e => `${escapeHtml(e.empId)}(${escapeHtml(e.deptCd)})`)
+        .join(', ');
+
+      const warningDiv = document.createElement('div');
+      warningDiv.className = 'bg-yellow-50 border border-yellow-200 rounded px-3 py-2 mb-3 text-sm';
+      warningDiv.innerHTML = `
+        <div class="text-yellow-800">
+          <strong>⚠️ 未登録社員:</strong> ${unmanagedList}
+        </div>
+      `;
+
+      const modalContent = document.getElementById('edit-modal');
+      if (modalContent) {
+        const firstElement = modalContent.querySelector('.work-modal-content') || modalContent.firstChild;
+        if (firstElement) {
+          firstElement.insertBefore(warningDiv, firstElement.firstChild);
+        }
+      }
+    }
 
     // モーダルにデータを设定
     document.getElementById('work-modal-no').textContent = escapeHtml(workInfo.工番);

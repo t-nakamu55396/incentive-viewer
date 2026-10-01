@@ -2280,6 +2280,19 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
     // CSV登録工番の場合はCSVから、ALL由来工番の場合はALLから取得
     let workRecords = csvRecords.length > 0 ? csvRecords : allRecords;
 
+    // 【新規】社員マスタに存在しない社員のID と部署CD を記録（警告表示用）
+    const unmanagedEmpWithDept = [];
+    workRecords.forEach(row => {
+      const empId = String(row.社員番号 || '').trim();
+      const masterEmp = employeeMaster[empId] || {};
+      if (!masterEmp.emp_no) {
+        unmanagedEmpWithDept.push({
+          empId: empId,
+          deptCd: String(row.部署CD || row.部署コード || '').trim()
+        });
+      }
+    });
+
     // 【v5.0.13修復最終版】getDraftRanking() から集計・手修正済みデータを優先取得
     const draftData = getDraftRanking();
     const allEmps = draftData.allEmployees || [];
@@ -2342,7 +2355,14 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
     }).filter(Boolean);  // 【v5.0.14修復】社員マスタに存在しない社員を除外
 
     setNoCacheHeaders(res);
-    res.json({ ok: true, data: { workInfo: enrichedWorkInfo, records: workRecords } });
+    res.json({
+      ok: true,
+      data: {
+        workInfo: enrichedWorkInfo,
+        records: workRecords,
+        unmanagedEmpWithDept: unmanagedEmpWithDept  // 【新規】未登録社員を警告表示用に返却
+      }
+    });
   } catch (err) {
     console.error('工番詳細取得エラー:', err);
     res.status(500).json({ ok: false, error: `工番詳細の取得に失敗しました: ${err.message}` });
