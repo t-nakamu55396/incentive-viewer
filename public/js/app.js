@@ -4065,7 +4065,7 @@ function showMasterTable(type, masters) {
                     </td>
                     <td class="border border-slate-300 px-3 py-2 text-center">
                       <div class="w-20 px-2 py-1 text-center font-semibold text-slate-700 bg-slate-50 rounded border border-slate-200 award-target-count"
-                        data-item-id="${a.id}">${isNoAward ? '' : targetCount}</div>
+                        data-item-id="${a.id}" style="min-height: 1.5rem;">${isNoAward ? '&nbsp;' : targetCount}</div>
                     </td>
                     <td class="border border-slate-300 px-3 py-2 text-center">
                       <input type="number" class="w-32 px-2 py-1 border rounded text-right award-amount award-calc-trigger"
@@ -4077,7 +4077,7 @@ function showMasterTable(type, masters) {
                     </td>
                     <td class="border border-slate-300 px-3 py-2 text-center">
                       <div class="w-32 px-2 py-1 text-center font-semibold text-slate-700 bg-slate-50 rounded border border-slate-200 award-total-amount"
-                        data-item-id="${a.id}">${isNoAward ? '' : (totalAmount > 0 ? totalAmount.toLocaleString('ja-JP') : '0')}${isNoAward ? '' : '円'}</div>
+                        data-item-id="${a.id}" style="min-height: 1.5rem;">${isNoAward ? '&nbsp;' : (totalAmount > 0 ? totalAmount.toLocaleString('ja-JP') : '0')}${isNoAward ? '' : '円'}</div>
                     </td>
                   </tr>
                 `;
@@ -5372,13 +5372,13 @@ function updateAwardCalculations() {
     // 金額合計計算：対象人数 × 金額
     const rowTotalAmount = targetCount > 0 ? targetCount * amountValue : 0;
 
-    // DOM を更新（支給無し行は空白表示）
+    // DOM を更新（支給無し行は&nbsp;で高さ保持）
     if (targetCountDiv) {
-      targetCountDiv.textContent = isNoAward ? '' : targetCount;
+      targetCountDiv.innerHTML = isNoAward ? '&nbsp;' : targetCount;
     }
     if (totalAmountDiv) {
       if (isNoAward) {
-        totalAmountDiv.textContent = '';
+        totalAmountDiv.innerHTML = '&nbsp;';
       } else {
         totalAmountDiv.textContent = rowTotalAmount > 0 ? `${rowTotalAmount.toLocaleString('ja-JP')}円` : '0円';
       }
