@@ -971,7 +971,7 @@ function renderPodium(top3) {
         ${miniStat('品質', row.品質)}
         ${miniStat('生産性', row.生産性)}
         ${miniStat('収益力', row.収益力)}
-        ${miniStat('上長加点', row.上長加点)}
+        ${miniStat('上長加減点', row.上長加点)}
       </div>
       ${renderPodiumComment(row, row.順位)}
     `; 
@@ -1093,7 +1093,7 @@ function renderTable(ranking) {
       <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="品質">${fmt2(row.品質)}</td>
       <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="生産性">${fmt2(row.生産性)}</td>
       <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="収益力">${fmt2(row.収益力)}</td>
-      <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="上長加点">${fmt2(row.上長加点)}</td>
+      <td class="cursor-help px-4 py-3 text-right tabular-nums text-slate-700 hover:text-slate-900" data-tip="上長加減点">${fmt2(row.上長加点)}</td>
       <td class="cursor-help px-4 py-3 text-right text-base font-bold tabular-nums ${totalCls}" data-tip="合計">${fmt2(row.合計)}</td>`;
 
     // 不備社員は全指標のホバーで「不備理由」を表示。それ以外は指標ごとの内訳を表示。
@@ -1153,7 +1153,7 @@ function buildTips(row) {
     品質: tipQuality(row),
     生産性: tipProductivity(row),
     収益力: tipRevenue(row),
-    上長加点: tipManagerBonus(row),
+    上長加減点: tipManagerBonus(row),
     合計: tipTotal(row),
   };
 }
@@ -1268,7 +1268,7 @@ function tipRevenue(row) {
 
 function tipManagerBonus(row) {
   const bonus = row.上長加点 || 0;
-  let body = `<div class="text-slate-100">${escapeHtml(row.社員名)} さんの上長加点は <b class="text-emerald-300 font-semibold">${fmtPt(bonus)}pt</b> です。</div>`;
+  let body = `<div class="text-slate-100">${escapeHtml(row.社員名)} さんの上長加減点は <b class="text-emerald-300 font-semibold">${fmtPt(bonus)}pt</b> です。</div>`;
   if (bonus === 0) {
     body += `<div class="text-slate-400 text-xs mt-2">加点が設定されていません</div>`;
   } else if (bonus > 0) {
@@ -1276,7 +1276,7 @@ function tipManagerBonus(row) {
   } else {
     body += `<div class="text-rose-300 text-xs mt-2">${fmtPt(bonus)}pt の減点が適用されています</div>`;
   }
-  return tipShell('上長加点', 'bg-emerald-400', body);
+  return tipShell('上長加減点', 'bg-emerald-400', body);
 }
 
 function tipTotal(row) {
@@ -3177,12 +3177,12 @@ async function saveEmployeeOverrides() {
   const reasonEl = document.getElementById('modal-reason');
   const outOfScopeReason = reasonEl ? reasonEl.value.trim() : '';
 
-  // 上長加点を取得
+  // 上長加減点を取得
   const jochoKaten = managerBonus ? parseFloat(managerBonus.value || 0) : 0;
 
   // バリデーション
   if (isNaN(jochoKaten) || jochoKaten < -30 || jochoKaten > 30) {
-    alert('上長加点は -30 ～ +30 の範囲で入力してください');
+    alert('上長加減点は -30 ～ +30 の範囲で入力してください');
     return;
   }
 
