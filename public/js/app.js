@@ -1301,12 +1301,19 @@ function tipTotal(row) {
   const revenueText =
     `・【収益力】収益金額合計<span class="text-amber-300 font-semibold">${fmtYen(totalRevenue)}</span>⇒<span class="text-amber-300 font-semibold">${fmtPt(row.収益力)}</span>pt`;
 
-  // 根拠説明エリア（3つの弾丸リスト）
+  // ========== 上長加減点 ==========
+  const managerBonusValue = row.上長加点 || 0;
+  const managerBonusSign = managerBonusValue > 0 ? '+' : '';
+  const managerBonusText =
+    `・【上長加減点】調整加減点 ⇒<span class="text-amber-300 font-semibold">${managerBonusSign}${fmtPt(managerBonusValue)}</span>pt`;
+
+  // 根拠説明エリア（4つの弾丸リスト）
   const rationale = `
     <div class="mt-3 space-y-2 border-t border-slate-700 pt-3">
       <p class="text-xs leading-relaxed text-slate-200">${qualityText}</p>
       <p class="text-xs leading-relaxed text-slate-200">${productivityText}</p>
       <p class="text-xs leading-relaxed text-slate-200">${revenueText}</p>
+      <p class="text-xs leading-relaxed text-slate-200">${managerBonusText}</p>
     </div>`;
 
   // ========== 案件明細リストの統合表示 ==========
