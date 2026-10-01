@@ -552,6 +552,9 @@
               ランキング・部署集計の最上部に表示する「メインタイトル」と「集計期間」を設定します。
             </p>
 
+            <!-- メッセージエリア（最上部に表示） -->
+            <div class="dz-alert" id="cfg-alert" hidden></div>
+
             <!-- 【v7.0.0】2カラムレイアウト：左側は下書き（Draft）フォーム、右側は本番公開中の設定 -->
             <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
               <!-- 左側：下書き（Draft）設定フォーム -->
@@ -661,13 +664,14 @@
               </p>
             </div>
 
+            <!-- メッセージエリア（新期開始前に表示） -->
+            <div class="dz-alert" id="cfg-alert" hidden></div>
+
             <!-- アーカイブ一覧 -->
             <details id="cfg-archives-container" class="mt-6 hidden" style="cursor: pointer;">
               <summary class="text-sm font-bold text-slate-900 mb-3 select-none hover:text-blue-600">📜 保存済みアーカイブ</summary>
               <div id="cfg-archives-list" class="space-y-2 max-h-48 overflow-y-auto mt-3"></div>
             </details>
-
-            <div class="dz-alert" id="cfg-alert" hidden></div>
           </section>
 
           <!-- 【v6.0.0廃止】抽出データ.csv は廃止（extractAll から動的抽出に統一） -->
@@ -686,21 +690,21 @@
               </div>
               <div class="dz-alert" data-kind="extract-all" hidden></div>
             </section>
-          </div>
 
-          <!-- 社員マスタ.csv（更新・削除用） -->
-          <section class="glass-card p-6 border-2 border-blue-200 bg-blue-50/50">
-            <h3 class="text-base font-bold text-slate-900">社員マスタ.csv</h3>
-            <p class="mt-1 text-xs text-slate-500">社員情報（対象/対象外、部署、スキルポジション等）の更新・削除用。<span class="font-semibold text-blue-600">区分1=更新/追加、区分2=削除</span></p>
-            <div class="dropzone mt-4" data-kind="employee-master" tabindex="0" role="button" aria-label="社員マスタCSVをアップロード">
-              <input type="file" accept=".csv,text/csv" class="dz-input" hidden />
-              <div class="dz-icon">👥</div>
-              <p class="dz-title">ここにCSVをドラッグ＆ドロップ</p>
-              <p class="dz-sub">またはクリックしてファイルを選択</p>
-              <p class="dz-file" hidden></p>
-            </div>
-            <div class="dz-alert" data-kind="employee-master" hidden></div>
-          </section>
+            <!-- 社員マスタ.csv（更新・削除用） -->
+            <section class="glass-card p-6 border-2 border-blue-200 bg-blue-50/50">
+              <h3 class="text-base font-bold text-slate-900">社員マスタ.csv</h3>
+              <p class="mt-1 text-xs text-slate-500">社員情報（対象/対象外、部署、スキルポジション等）の更新・削除用。<span class="font-semibold text-blue-600">区分1=更新/追加、区分2=削除</span></p>
+              <div class="dropzone mt-4" data-kind="employee-master" tabindex="0" role="button" aria-label="社員マスタCSVをアップロード">
+                <input type="file" accept=".csv,text/csv" class="dz-input" hidden />
+                <div class="dz-icon">👥</div>
+                <p class="dz-title">ここにCSVをドラッグ＆ドロップ</p>
+                <p class="dz-sub">またはクリックしてファイルを選択</p>
+                <p class="dz-file" hidden></p>
+              </div>
+              <div class="dz-alert" data-kind="employee-master" hidden></div>
+            </section>
+          </div>
 
           <!-- Googleスプレッドシート連携（OAuth 2.0） -->
           <section class="glass-card p-6 border-2 border-blue-200 bg-blue-50/50">
