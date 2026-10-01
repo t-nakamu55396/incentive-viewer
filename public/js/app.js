@@ -6976,24 +6976,30 @@ async function openWorkEditModal(workNo) {
     const { workInfo, records, unmanagedEmpWithDept } = data.data;
 
     // 【新規】未登録社員の警告を表示
-    if (unmanagedEmpWithDept && unmanagedEmpWithDept.length > 0) {
-      const unmanagedList = unmanagedEmpWithDept
-        .map(e => `${escapeHtml(e.empId)}(${escapeHtml(e.deptCd)})`)
-        .join(', ');
+    const workEditModal = document.getElementById('work-edit-modal');
+    if (workEditModal) {
+      const contentDiv = workEditModal.querySelector('.px-6.py-4.space-y-2');
+      if (contentDiv) {
+        // 既存の警告メッセージを削除
+        const existingWarning = contentDiv.querySelector('.bg-yellow-50');
+        if (existingWarning) {
+          existingWarning.remove();
+        }
 
-      const warningDiv = document.createElement('div');
-      warningDiv.className = 'bg-yellow-50 border border-yellow-200 rounded px-3 py-2 mb-3 text-sm';
-      warningDiv.innerHTML = `
-        <div class="text-yellow-800">
-          <strong>⚠️ 未登録社員:</strong> ${unmanagedList}
-        </div>
-      `;
+        // 新しい警告メッセージを作成・表示
+        if (unmanagedEmpWithDept && unmanagedEmpWithDept.length > 0) {
+          const unmanagedList = unmanagedEmpWithDept
+            .map(e => `${escapeHtml(e.empId)}(${escapeHtml(e.deptCd)})`)
+            .join(', ');
 
-      // モーダル内の px-6 py-4 space-y-2 div を取得して、最初に挿入
-      const workEditModal = document.getElementById('work-edit-modal');
-      if (workEditModal) {
-        const contentDiv = workEditModal.querySelector('.px-6.py-4.space-y-2');
-        if (contentDiv) {
+          const warningDiv = document.createElement('div');
+          warningDiv.className = 'bg-yellow-50 border border-yellow-200 rounded px-3 py-2 mb-3 text-sm';
+          warningDiv.innerHTML = `
+            <div class="text-yellow-800">
+              <strong>⚠️ 未登録社員:</strong> ${unmanagedList}
+            </div>
+          `;
+
           contentDiv.insertBefore(warningDiv, contentDiv.firstChild);
         }
       }
