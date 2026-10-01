@@ -6989,11 +6989,12 @@ async function openWorkEditModal(workNo) {
         </div>
       `;
 
-      const modalContent = document.getElementById('edit-modal');
-      if (modalContent) {
-        const firstElement = modalContent.querySelector('.work-modal-content') || modalContent.firstChild;
-        if (firstElement) {
-          firstElement.insertBefore(warningDiv, firstElement.firstChild);
+      // モーダル内の px-6 py-4 space-y-2 div を取得して、最初に挿入
+      const workEditModal = document.getElementById('work-edit-modal');
+      if (workEditModal) {
+        const contentDiv = workEditModal.querySelector('.px-6.py-4.space-y-2');
+        if (contentDiv) {
+          contentDiv.insertBefore(warningDiv, contentDiv.firstChild);
         }
       }
     }
