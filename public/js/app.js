@@ -4065,7 +4065,7 @@ function showMasterTable(type, masters) {
                     </td>
                     <td class="border border-slate-300 px-3 py-2 text-center">
                       <div class="w-20 px-2 py-1 text-center font-semibold text-slate-700 bg-slate-50 rounded border border-slate-200 award-target-count"
-                        data-item-id="${a.id}">${isNoAward ? '—' : targetCount}</div>
+                        data-item-id="${a.id}">${isNoAward ? '' : targetCount}</div>
                     </td>
                     <td class="border border-slate-300 px-3 py-2 text-center">
                       <input type="number" class="w-32 px-2 py-1 border rounded text-right award-amount award-calc-trigger"
@@ -4077,7 +4077,7 @@ function showMasterTable(type, masters) {
                     </td>
                     <td class="border border-slate-300 px-3 py-2 text-center">
                       <div class="w-32 px-2 py-1 text-center font-semibold text-slate-700 bg-slate-50 rounded border border-slate-200 award-total-amount"
-                        data-item-id="${a.id}">${isNoAward ? '—' : (totalAmount > 0 ? totalAmount.toLocaleString('ja-JP') : '0')}${isNoAward ? '' : '円'}</div>
+                        data-item-id="${a.id}">${isNoAward ? '' : (totalAmount > 0 ? totalAmount.toLocaleString('ja-JP') : '0')}${isNoAward ? '' : '円'}</div>
                     </td>
                   </tr>
                 `;
