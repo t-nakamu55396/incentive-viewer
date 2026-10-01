@@ -1,61 +1,67 @@
 {
   "version": "1.0",
   "section_name": "賞判定",
-  "updatedAt": "2026-09-29T06:18:44.373Z",
+  "updatedAt": "2026-10-01T13:27:23.168Z",
   "items": [
     {
       "id": "award_tier_0",
       "maxRank": 1,
-      "awardName": "トップ賞",
+      "awardName": "�g�b�v��",
       "awardKey": "top",
-      "description": "トップ賞（順位上限: 1）",
-      "createdAt": "2026-09-29T06:18:44.373Z",
-      "updatedAt": "2026-09-29T06:18:44.373Z"
+      "amount": 200000,
+      "description": "�g�b�v��（順位上限: 1）",
+      "createdAt": "2026-10-01T13:27:23.168Z",
+      "updatedAt": "2026-10-01T13:27:23.168Z"
     },
     {
       "id": "award_tier_1",
       "maxRank": 16,
-      "awardName": "金賞",
+      "awardName": "����",
       "awardKey": "gold",
-      "description": "金賞（順位上限: 16）",
-      "createdAt": "2026-09-29T06:18:44.373Z",
-      "updatedAt": "2026-09-29T06:18:44.373Z"
+      "amount": 150000,
+      "description": "����（順位上限: 16）",
+      "createdAt": "2026-10-01T13:27:23.168Z",
+      "updatedAt": "2026-10-01T13:27:23.168Z"
     },
     {
       "id": "award_tier_2",
       "maxRank": 38,
-      "awardName": "銀賞",
+      "awardName": "���",
       "awardKey": "silver",
-      "description": "銀賞（順位上限: 38）",
-      "createdAt": "2026-09-29T06:18:44.373Z",
-      "updatedAt": "2026-09-29T06:18:44.373Z"
+      "amount": 80000,
+      "description": "���（順位上限: 38）",
+      "createdAt": "2026-10-01T13:27:23.168Z",
+      "updatedAt": "2026-10-01T13:27:23.168Z"
     },
     {
       "id": "award_tier_3",
       "maxRank": 76,
-      "awardName": "銅賞",
+      "awardName": "����",
       "awardKey": "bronze",
-      "description": "銅賞（順位上限: 76）",
-      "createdAt": "2026-09-29T06:18:44.373Z",
-      "updatedAt": "2026-09-29T06:18:44.373Z"
+      "amount": 40000,
+      "description": "����（順位上限: 76）",
+      "createdAt": "2026-10-01T13:27:23.168Z",
+      "updatedAt": "2026-10-01T13:27:23.168Z"
     },
     {
       "id": "award_tier_4",
       "maxRank": 115,
-      "awardName": "期待賞",
+      "awardName": "���ҏ�",
       "awardKey": "expect",
-      "description": "期待賞（順位上限: 115）",
-      "createdAt": "2026-09-29T06:18:44.373Z",
-      "updatedAt": "2026-09-29T06:18:44.373Z"
+      "amount": 20000,
+      "description": "���ҏ�（順位上限: 115）",
+      "createdAt": "2026-10-01T13:27:23.168Z",
+      "updatedAt": "2026-10-01T13:27:23.168Z"
     },
     {
       "id": "award_tier_5",
       "maxRank": null,
-      "awardName": "支給無し",
+      "awardName": "�x������",
       "awardKey": "none",
-      "description": "支給無し（順位上限: 以上）",
-      "createdAt": "2026-09-29T06:18:44.373Z",
-      "updatedAt": "2026-09-29T06:18:44.373Z"
+      "amount": null,
+      "description": "�x������（順位上限: 以上）",
+      "createdAt": "2026-10-01T13:27:23.168Z",
+      "updatedAt": "2026-10-01T13:27:23.168Z"
     }
   ]
 }

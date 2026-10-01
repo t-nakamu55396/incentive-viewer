@@ -1921,6 +1921,7 @@ router.post('/admin/masters/:type', (req, res) => {
           maxRank: a.maxRank === Infinity || a.maxRank === null ? null : a.maxRank,
           awardName: a.awardName,
           awardKey: a.awardKey,
+          amount: a.amount === null || a.amount === undefined ? null : a.amount,
           description: a.description || `${a.awardName}（順位上限: ${a.maxRank === Infinity || a.maxRank === null ? '以上' : a.maxRank}）`,
           createdAt: a.createdAt || getNowJst(),
           updatedAt: getNowJst(),

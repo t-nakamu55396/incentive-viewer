@@ -4018,7 +4018,7 @@ function showMasterTable(type, masters) {
     tableHtml = `
       <section class="glass-card p-6">
         <h3 class="text-base font-bold text-slate-900 mb-4">賞判定マスタ</h3>
-        <p class="text-xs text-slate-500 mb-4">各賞を「何位まで」対象とするかを設定します。（例: トップ賞=1 ➔ 1位のみ / 金賞=3 ➔ 2位〜3位 / 銀賞=10 ➔ 4位〜10位）</p>
+        <p class="text-xs text-slate-500 mb-4">各賞を「何位まで」対象とするかを設定します。（例: トップ賞=1 ➔ 1位のみ / 金賞=3 ➔ 2位〜3位 / 銀賞=10 ➔ 4位〜10位）金額を設定すると、対象人数×金額が自動計算されます。</p>
         <div class="overflow-x-auto" style="display: inline-block; width: auto;">
           <table class="text-sm border-collapse" id="award-master-table" style="width: auto;">
             <thead>
@@ -4026,37 +4026,75 @@ function showMasterTable(type, masters) {
                 <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: auto; min-width: 100px;">賞識別キー</th>
                 <th class="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700" style="width: auto; min-width: 140px;">賞名</th>
                 <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 120px;">対象順位</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 110px;">対象人数</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 140px;">金額（円）</th>
+                <th class="border border-slate-300 px-3 py-2 text-center font-semibold text-slate-700" style="width: auto; min-width: 140px;">金額合計</th>
               </tr>
             </thead>
             <tbody id="award-tbody">
-              ${items.map((a, i) => `
-                <tr class="hover:bg-purple-50/50" data-item-id="${a.id}" data-award-index="${i}">
-                  <td class="border border-slate-300 px-3 py-2">
-                    <input type="text" class="w-full px-2 py-1 border rounded bg-slate-100 text-slate-600 award-key"
-                      value="${a.awardKey}"
-                      data-item-id="${a.id}"
-                      data-field="awardKey"
-                      readonly disabled />
-                  </td>
-                  <td class="border border-slate-300 px-3 py-2">
-                    <input type="text" class="w-full px-2 py-1 border rounded award-name"
-                      value="${a.awardName}"
-                      data-item-id="${a.id}"
-                      data-field="awardName" />
-                  </td>
-                  <td class="border border-slate-300 px-3 py-2 text-center">
-                    <input type="number" class="w-20 px-2 py-1 border rounded text-center award-max-rank"
-                      value="${a.maxRank === null ? '' : a.maxRank}"
-                      data-item-id="${a.id}"
-                      data-field="maxRank"
-                      min="1"
-                      ${a.maxRank === null ? 'disabled' : ''} />
-                  </td>
-                </tr>
-              `).join('')}
+              ${items.map((a, i) => {
+                const maxRankValue = a.maxRank === null ? null : a.maxRank;
+                const prevMaxRank = i === 0 ? 0 : (items[i - 1].maxRank === null ? 0 : items[i - 1].maxRank);
+                const targetCount = maxRankValue === null ? 0 : (maxRankValue - prevMaxRank);
+                const amount = a.amount === null || a.amount === undefined ? '' : a.amount;
+                const totalAmount = targetCount > 0 && Number.isFinite(Number(amount)) ? targetCount * Number(amount) : 0;
+                return `
+                  <tr class="hover:bg-purple-50/50" data-item-id="${a.id}" data-award-index="${i}">
+                    <td class="border border-slate-300 px-3 py-2">
+                      <input type="text" class="w-full px-2 py-1 border rounded bg-slate-100 text-slate-600 award-key"
+                        value="${a.awardKey}"
+                        data-item-id="${a.id}"
+                        data-field="awardKey"
+                        readonly disabled />
+                    </td>
+                    <td class="border border-slate-300 px-3 py-2">
+                      <input type="text" class="w-full px-2 py-1 border rounded award-name"
+                        value="${a.awardName}"
+                        data-item-id="${a.id}"
+                        data-field="awardName" />
+                    </td>
+                    <td class="border border-slate-300 px-3 py-2 text-center">
+                      <input type="number" class="w-20 px-2 py-1 border rounded text-center award-max-rank award-calc-trigger"
+                        value="${maxRankValue === null ? '' : maxRankValue}"
+                        data-item-id="${a.id}"
+                        data-field="maxRank"
+                        min="1"
+                        ${maxRankValue === null ? 'disabled' : ''} />
+                    </td>
+                    <td class="border border-slate-300 px-3 py-2 text-center">
+                      <div class="w-20 px-2 py-1 text-center font-semibold text-slate-700 bg-slate-50 rounded border border-slate-200 award-target-count"
+                        data-item-id="${a.id}">${targetCount}</div>
+                    </td>
+                    <td class="border border-slate-300 px-3 py-2 text-center">
+                      <input type="number" class="w-32 px-2 py-1 border rounded text-right award-amount award-calc-trigger"
+                        value="${amount}"
+                        data-item-id="${a.id}"
+                        data-field="amount"
+                        min="0" />
+                    </td>
+                    <td class="border border-slate-300 px-3 py-2 text-center">
+                      <div class="w-32 px-2 py-1 text-center font-semibold text-slate-700 bg-slate-50 rounded border border-slate-200 award-total-amount"
+                        data-item-id="${a.id}">${totalAmount > 0 ? totalAmount.toLocaleString('ja-JP') : '0'}円</div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
             </tbody>
           </table>
         </div>
+
+        <!-- サマリー表示 -->
+        <div class="mt-6 p-4 bg-purple-50 rounded-lg border border-purple-200 flex justify-end gap-6">
+          <div>
+            <span class="text-xs font-semibold text-purple-700">対象人数合計</span>
+            <div class="text-lg font-bold text-purple-900" id="award-summary-total-count">-</div>
+          </div>
+          <div>
+            <span class="text-xs font-semibold text-purple-700">対象金額合計</span>
+            <div class="text-lg font-bold text-purple-900" id="award-summary-total-amount">-</div>
+          </div>
+        </div>
+
         <div class="mt-4 flex gap-2">
           <button onclick="saveMasterData('award')" class="px-4 py-2 text-white font-bold rounded shadow transition" style="background-color: #a855f7 !important; color: #ffffff !important;">💾 保存</button>
           <span id="award-save-status" class="text-sm text-slate-500"></span>
@@ -4197,14 +4235,17 @@ async function saveMasterData(type) {
         const awardNameInp = row.querySelector('.award-name');
         const maxRankInp = row.querySelector('.award-max-rank');
         const awardKeyInp = row.querySelector('.award-key');
+        const amountInp = row.querySelector('.award-amount');
 
         const maxRankValue = maxRankInp.disabled ? null : parseInt(maxRankInp.value) || null;
+        const amountValue = amountInp.value.trim() === '' ? null : parseInt(amountInp.value) || 0;
 
         items.push({
           id: itemId,
           awardName: awardNameInp.value.trim(),
           maxRank: maxRankValue === null ? null : maxRankValue,
           awardKey: awardKeyInp.value.trim(),
+          amount: amountValue,
         });
 
         if (maxRankValue !== null) {
@@ -5275,6 +5316,79 @@ function attachMasterInputListeners() {
         e.target.value = numericVal.toLocaleString('ja-JP');
       }
     });
+  }
+
+  // 賞判定マスタのリアルタイム計算
+  const awardTable = document.getElementById('award-master-table');
+  if (awardTable) {
+    // 対象順位または金額が変更されたときに、対象人数・金額合計・サマリーを再計算
+    awardTable.addEventListener('input', (e) => {
+      if (e.target.matches('.award-calc-trigger')) {
+        updateAwardCalculations();
+      }
+    });
+    awardTable.addEventListener('change', (e) => {
+      if (e.target.matches('.award-calc-trigger')) {
+        updateAwardCalculations();
+      }
+    });
+    updateAwardCalculations(); // 初期表示時に計算
+  }
+}
+
+/** 賞判定マスタの対象人数・金額合計・サマリーを再計算 */
+function updateAwardCalculations() {
+  const tbody = document.getElementById('award-tbody');
+  if (!tbody) return;
+
+  const rows = tbody.querySelectorAll('tr[data-item-id]');
+  let totalCount = 0;
+  let totalAmount = 0;
+
+  rows.forEach((row, index) => {
+    const maxRankInp = row.querySelector('.award-max-rank');
+    const amountInp = row.querySelector('.award-amount');
+    const targetCountDiv = row.querySelector('.award-target-count');
+    const totalAmountDiv = row.querySelector('.award-total-amount');
+
+    const maxRankValue = maxRankInp.disabled ? null : parseInt(maxRankInp.value) || null;
+    const amountValue = amountInp.value.trim() === '' ? 0 : parseInt(amountInp.value) || 0;
+
+    // 対象人数計算：maxRank - prevMaxRank
+    let targetCount = 0;
+    if (maxRankValue !== null) {
+      const prevRow = index === 0 ? null : rows[index - 1];
+      const prevMaxRankInp = prevRow ? prevRow.querySelector('.award-max-rank') : null;
+      const prevMaxRankValue = prevMaxRankInp && !prevMaxRankInp.disabled
+        ? parseInt(prevMaxRankInp.value) || 0
+        : 0;
+      targetCount = maxRankValue - prevMaxRankValue;
+    }
+
+    // 金額合計計算：対象人数 × 金額
+    const rowTotalAmount = targetCount > 0 ? targetCount * amountValue : 0;
+
+    // DOM を更新
+    if (targetCountDiv) {
+      targetCountDiv.textContent = targetCount;
+    }
+    if (totalAmountDiv) {
+      totalAmountDiv.textContent = rowTotalAmount > 0 ? `${rowTotalAmount.toLocaleString('ja-JP')}円` : '0円';
+    }
+
+    totalCount += targetCount;
+    totalAmount += rowTotalAmount;
+  });
+
+  // サマリーを更新
+  const totalCountSummary = document.getElementById('award-summary-total-count');
+  const totalAmountSummary = document.getElementById('award-summary-total-amount');
+
+  if (totalCountSummary) {
+    totalCountSummary.textContent = totalCount;
+  }
+  if (totalAmountSummary) {
+    totalAmountSummary.textContent = totalAmount > 0 ? `${totalAmount.toLocaleString('ja-JP')}円` : '0円';
   }
 }
 
