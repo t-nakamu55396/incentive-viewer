@@ -3830,8 +3830,8 @@ function showMasterTable(type, masters) {
                       min="0" max="100" />
                   </td>
                   <td class="border border-slate-300 px-3 py-2 text-center">
-                    <button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
-                      onclick="deleteQualityRow('${q.id}', 'quality')">削除</button>
+                    ${q.lowerBound === null ? '—' : `<button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
+                      onclick="deleteQualityRow('${q.id}', 'quality')">削除</button>`}
                   </td>
                 </tr>
               `).join('')}
@@ -3930,8 +3930,8 @@ function showMasterTable(type, masters) {
                       min="0" max="100" />
                   </td>
                   <td class="border border-slate-300 px-3 py-2 text-center">
-                    <button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
-                      onclick="deleteScaleRow('${s.id}', 'scale')">削除</button>
+                    ${s.lowerBound === null ? '—' : `<button class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold hover:bg-red-200"
+                      onclick="deleteScaleRow('${s.id}', 'scale')">削除</button>`}
                   </td>
                 </tr>
               `).join('')}
