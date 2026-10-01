@@ -2894,6 +2894,23 @@ router.post('/admin/start-new-period', (req, res) => {
     fs.renameSync(tempPath, path.join(DRAFT_DATA_DIR, 'unified_store.json'));
     console.log('【新期開始】draft の overrides と config をリセット');
 
+    // 3-1. draft の employee_master.json の上長加点をリセット
+    const draftEmpMasterPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+    if (fs.existsSync(draftEmpMasterPath)) {
+      try {
+        const draftEmpMaster = JSON.parse(fs.readFileSync(draftEmpMasterPath, 'utf8'));
+        if (draftEmpMaster.employees) {
+          for (const empId in draftEmpMaster.employees) {
+            draftEmpMaster.employees[empId].jocho_katen = 0;
+          }
+        }
+        fs.writeFileSync(draftEmpMasterPath, JSON.stringify(draftEmpMaster, null, 2), 'utf8');
+        console.log('【新期開始】draft の employee_master.json の上長加点をリセット');
+      } catch (e) {
+        console.warn('【新期開始】draft の employee_master.json のリセットに失敗:', e.message);
+      }
+    }
+
     // draft の awardee_info.json をクリア（受賞者情報・コメント削除）
     const draftAwardeeInfoPath = path.join(DRAFT_DATA_DIR, 'master', 'awardee_info.json');
     fs.writeFileSync(draftAwardeeInfoPath, JSON.stringify({}, null, 2), 'utf8');
