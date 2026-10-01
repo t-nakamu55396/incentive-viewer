@@ -4084,14 +4084,14 @@ function showMasterTable(type, masters) {
         </div>
 
         <!-- サマリー表示 -->
-        <div class="mt-6 p-4 bg-purple-50 rounded-lg border border-purple-200 flex justify-end gap-6">
-          <div>
+        <div class="mt-6 flex gap-8">
+          <div class="px-4 py-3 bg-purple-50 rounded-lg border border-purple-200 inline-block">
             <span class="text-xs font-semibold text-purple-700">対象人数合計</span>
-            <div class="text-lg font-bold text-purple-900" id="award-summary-total-count">-</div>
+            <div class="text-xl font-bold text-purple-900" id="award-summary-total-count">-</div>
           </div>
-          <div>
+          <div class="px-4 py-3 bg-purple-50 rounded-lg border border-purple-200 inline-block">
             <span class="text-xs font-semibold text-purple-700">対象金額合計</span>
-            <div class="text-lg font-bold text-purple-900" id="award-summary-total-amount">-</div>
+            <div class="text-xl font-bold text-purple-900" id="award-summary-total-amount">-</div>
           </div>
         </div>
 
