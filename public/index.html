@@ -672,7 +672,7 @@
 
           <!-- 新期情報入力モーダル -->
           <div id="new-period-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+            <div class="max-h-[90vh] w-full max-w-md flex flex-col rounded-2xl bg-white shadow-2xl">
               <!-- ヘッダー -->
               <div class="border-b border-slate-200 bg-gradient-to-r from-emerald-50 to-teal-50 px-6 py-4">
                 <h2 class="text-lg font-bold text-slate-900">🚀 新期の表示設定を入力</h2>
@@ -680,7 +680,7 @@
               </div>
 
               <!-- コンテンツ -->
-              <div class="space-y-4 px-6 py-5">
+              <div class="flex-1 overflow-y-auto space-y-4 px-6 py-5">
                 <!-- メッセージエリア -->
                 <div id="new-period-message" class="p-4 bg-amber-50 rounded-lg border border-amber-200 text-sm text-slate-700 space-y-2">
                   <p class="font-semibold text-amber-900">新しい集計期間を入力してください</p>
@@ -744,7 +744,7 @@
               </div>
 
               <!-- フッター -->
-              <div class="flex gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
+              <div class="sticky bottom-0 flex gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
                 <button id="new-period-cancel" type="button"
                   class="flex-1 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100">
                   キャンセル

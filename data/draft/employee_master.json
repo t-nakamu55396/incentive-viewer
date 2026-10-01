@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-09-30T10:25:03.101Z",
-  "updatedAt": "2026-09-30T10:25:03.101Z",
+  "generatedAt": "2026-10-01T07:36:00.767Z",
+  "updatedAt": "2026-10-01T07:36:00.767Z",
   "sourceVersion": {},
   "employees": {
     "99999999": {
@@ -10,7 +10,7 @@
       "skill_position": "アソシエイト",
       "target_type": "対象",
       "out_of_scope_reason": "",
-      "jocho_katen": 5
+      "jocho_katen": 0
     },
     "00052852": {
       "emp_no": "00052852",
@@ -1243,7 +1243,7 @@
       "skill_position": "アソシエイト",
       "target_type": "対象",
       "out_of_scope_reason": "",
-      "jocho_katen": 1
+      "jocho_katen": 0
     },
     "01030907": {
       "emp_no": "01030907",
