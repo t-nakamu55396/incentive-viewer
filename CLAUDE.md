@@ -69,6 +69,11 @@
 - unified_store から読み込んだオーバーライドは unifiedStoreLoader 経由のみ
 - 対象/対象外の優先度：employee_master > unified_store > CSV値
 - DOM 修正時は既存要素の ID/クラスを破壊しないこと
+- **タイムスタンプは常に JST（日本時間 UTC+9）で表示する**
+  - ログ出力時：`new Date().toISOString()` ではなく `getNowJst()` を使用（routes/api.js の実装を参照）
+  - API レスポンス：unified_store.json のメタデータ等も JST で統一
+  - ログフォーマッタ：server.js のラッパー処理を参照し、JST 時刻を使用
+  - 理由：運用・障害解析時に日本のビジネス時間帯（JST）での時刻が読みやすい
 
 ### 🛑 不具合防止の必須ルール
 
@@ -134,4 +139,4 @@
 
 ---
 
-**最終更新**: 2026-10-01 | **バージョン**: v7.3.0
+**最終更新**: 2026-10-01 | **バージョン**: v7.3.8
