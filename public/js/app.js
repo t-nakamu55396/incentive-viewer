@@ -3255,36 +3255,48 @@ async function saveEmployeeOverrides() {
     // モーダルを閉じる
     closeEditModal();
 
-    // 【v6.0.0簡潔化】ページリロードで全て解決
-    // 理由：performSearch() の自動更新が完全ではないため、シンプルにページリロードに統一
-    // 効果：
-    //   - ランキング一覧も検索結果一覧も確実に最新データが表示される
-    //   - sessionStorage でタブ・検索条件を保存して復元
-    //   - ユーザーは同じ状態で検索結果を確認可能
-    const currentTab = document.querySelector('.index-tab.index-tab-active');
-    const currentTabName = currentTab ? currentTab.dataset.view : 'ranking';
-    sessionStorage.setItem('activeTab', currentTabName);
+    // 【v7.3.3新規】タブ状態・検索条件・スクロール位置を保持した部分更新
+    // 現在アクティブなサブタブを取得
+    const activeSubTab = document.querySelector('.admin-sub-tab-active');
+    const activeTabId = activeSubTab ? activeSubTab.id : 'admin-tab-edit';
 
-    // 管理タブの場合、検索条件も保存
-    if (currentTabName === 'admin') {
-      const searchConditions = {
-        deptCd: document.getElementById('search-dept-cd')?.value || '',
-        empId: document.getElementById('search-emp-id')?.value || '',
-        empName: document.getElementById('search-emp-name')?.value || '',
-        targetType: document.getElementById('search-target-type')?.value || '',
-      };
-      sessionStorage.setItem('searchConditions', JSON.stringify(searchConditions));
+    // タブ別の部分更新を実行
+    if (activeTabId === 'admin-tab-edit') {
+      // 「社員情報更新」タブの場合：検索結果を再表示
+      // スクロール位置を保持
+      const searchResultsContainer = document.getElementById('search-results-container');
+      const scrollTop = searchResultsContainer ? searchResultsContainer.scrollTop : 0;
 
-      // 【v6.0.0】ソート情報も保存（リロード後に復元）
-      const sortInfo = {
-        sortColumn: sessionStorage.getItem('sortColumn') || 'empId',  // デフォルト：社員ID
-        sortDirection: sessionStorage.getItem('sortDirection') || 'asc', // デフォルト：昇順
-      };
-      sessionStorage.setItem('sortInfo', JSON.stringify(sortInfo));
+      // 検索条件を保持してパフォーマンスサーチを再呼び出し
+      await performSearch();
+
+      // スクロール位置を復元
+      if (searchResultsContainer) {
+        setTimeout(() => {
+          searchResultsContainer.scrollTop = scrollTop;
+        }, 0);
+      }
+    } else if (activeTabId === 'admin-tab-work') {
+      // 「対工期入力」タブの場合：何もしない（既にアクティブなので保持される）
+      // タブ状態が保持されることを確認
+      console.log('[DEBUG] 対工期入力タブは保持されます');
+    } else if (activeTabId === 'admin-tab-inspection') {
+      // 「明細検証一覧」タブの場合：検証リストを再表示
+      const inspectionResultsContainer = document.getElementById('search-inspection-results-container');
+      const scrollTop = inspectionResultsContainer ? inspectionResultsContainer.scrollTop : 0;
+
+      // 検証リストを再取得・表示（検索条件を保持したまま）
+      await searchInspectionDetails();
+
+      if (inspectionResultsContainer) {
+        setTimeout(() => {
+          inspectionResultsContainer.scrollTop = scrollTop;
+        }, 0);
+      }
+    } else {
+      // その他のタブ（マスタ管理、インポート等）の場合は何もしない
+      console.log('[DEBUG] タブ', activeTabId, 'は保持されます');
     }
-
-    // ページリロード
-    location.reload();
   } catch (err) {
     alert(`保存に失敗しました: ${err.message}`);
     console.error('保存エラー:', err);
@@ -7164,8 +7176,42 @@ async function saveWorkEditModal() {
     alert('✅ 工番データを保存しました！');
     document.getElementById('work-edit-modal').classList.add('hidden');
 
-    // ランキング画面を再読み込み
-    await init();
+    // 【v7.3.3新規】タブ状態・検索条件・スクロール位置を保持した部分更新
+    // 現在アクティブなサブタブを取得
+    const activeSubTab = document.querySelector('.admin-sub-tab-active');
+    const activeTabId = activeSubTab ? activeSubTab.id : 'admin-tab-work';
+
+    // タブ別の部分更新を実行
+    if (activeTabId === 'admin-tab-work') {
+      // 「対工期入力」タブの場合：工番リストを再表示
+      const searchResultsContainer = document.getElementById('search-work-results-container');
+      const scrollTop = searchResultsContainer ? searchResultsContainer.scrollTop : 0;
+
+      // 工番検索結果を再表示（検索条件を保持）
+      await searchWorkNo();
+
+      if (searchResultsContainer) {
+        setTimeout(() => {
+          searchResultsContainer.scrollTop = scrollTop;
+        }, 0);
+      }
+    } else if (activeTabId === 'admin-tab-inspection') {
+      // 「明細検証一覧」タブの場合：検証リストを再表示
+      const inspectionResultsContainer = document.getElementById('search-inspection-results-container');
+      const scrollTop = inspectionResultsContainer ? inspectionResultsContainer.scrollTop : 0;
+
+      // 検証リストを再取得・表示（検索条件を保持したまま）
+      await searchInspectionDetails();
+
+      if (inspectionResultsContainer) {
+        setTimeout(() => {
+          inspectionResultsContainer.scrollTop = scrollTop;
+        }, 0);
+      }
+    } else {
+      // その他のタブ（社員情報更新等）の場合：ランキング一覧を再読み込み
+      await init();
+    }
   } catch (err) {
     console.error('工番保存エラー:', err);
     alert('❌ エラーが発生しました: ' + err.message);
