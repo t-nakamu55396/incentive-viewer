@@ -1324,8 +1324,8 @@ router.post('/admin/employee-master/update', async (req, res) => {
         }
 
         if (elem.progress !== undefined && elem.progress !== null) {
-          if (!Number.isFinite(elem.progress) || elem.progress < 0 || elem.progress > 100) {
-            return { ok: false, error: `projectStatuses[${idx}].progress: 0～100の数値である必要があります` };
+          if (!Number.isFinite(elem.progress) || elem.progress < 0 || elem.progress > 999) {
+            return { ok: false, error: `projectStatuses[${idx}].progress: 0～999の数値である必要があります` };
           }
         }
 
@@ -2195,8 +2195,8 @@ router.post('/admin/save-work-overrides', async (req, res) => {
         }
 
         if (elem.progress !== undefined && elem.progress !== null) {
-          if (!Number.isFinite(elem.progress) || elem.progress < 0 || elem.progress > 100) {
-            return { ok: false, error: `updates[${idx}].progress: 0～100の数値である必要があります` };
+          if (!Number.isFinite(elem.progress) || elem.progress < 0 || elem.progress > 999) {
+            return { ok: false, error: `updates[${idx}].progress: 0～999の数値である必要があります` };
           }
         }
 
