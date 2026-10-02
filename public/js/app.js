@@ -3503,13 +3503,25 @@ async function openEditModal(employeeId) {
         if (detail.対象FLG === 0) {
           isTargetFromOverrides = false;  // 対象FLG=0 のデフォルト：対象外
         }
-        // 【v6.0.0修復】unified_store の projectStatus.reason を優先的に取得
-        // 優先度: projectStatus.reason（工番別手修正） > detail.対象外理由（CSV+自動設定）
+        // 【v6.0.0修復】unified_store の projectStatus を優先的に取得
+        // 優先度: projectStatus（工番別手修正） > detail（CSV+自動設定）
         let reasonFromOverrides = detail['対象外理由'] || '';
+        let progressFromOverrides = 対工期;  // デフォルト値：detail.対工期
         if (emp.projectStatuses && Array.isArray(emp.projectStatuses)) {
           const projectStatus = emp.projectStatuses.find(p => String(p.workNo || '').trim() === workNo);
-          if (projectStatus && projectStatus.reason) {
-            reasonFromOverrides = projectStatus.reason;  // 【優先】unified_store の reason を使用
+          if (projectStatus) {
+            // 【v7.3.5修復】isTarget を反映（unified_store の工番別対象フラグ）
+            if (projectStatus.isTarget !== undefined) {
+              isTargetFromOverrides = projectStatus.isTarget === true;
+            }
+            // 【v7.3.5修復】progress を反映（unified_store の工番別対工期）
+            if (projectStatus.progress !== undefined && projectStatus.progress !== null) {
+              progressFromOverrides = projectStatus.progress;
+            }
+            // 【優先】unified_store の reason を使用
+            if (projectStatus.reason) {
+              reasonFromOverrides = projectStatus.reason;
+            }
           }
         }
 
@@ -3530,7 +3542,7 @@ async function openEditModal(employeeId) {
           <td class="px-3 py-2 text-right text-sm text-slate-700">
             <input type="number" id="${progressInputId}" class="project-progress-input w-16 px-2 py-1 text-sm border border-slate-200 rounded bg-white text-slate-700 text-right focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-200"
               data-work-no="${escapeHtml(workNo)}"
-              value="${Number.isFinite(対工期) ? parseFloat(対工期).toFixed(2) : ''}"
+              value="${Number.isFinite(progressFromOverrides) ? parseFloat(progressFromOverrides).toFixed(2) : ''}"
               placeholder="—"
               min="0"
               max="999.99"
