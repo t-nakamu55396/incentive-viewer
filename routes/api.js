@@ -2836,6 +2836,19 @@ router.post('/admin/start-new-period', (req, res) => {
       return res.status(400).json({ ok: false, error: '本番公開の表示設定が未設定です。アーカイブに必要な期情報を確認してください。' });
     }
 
+    // 【修復】periodKey から現在期の termNo と quarter を逆算
+    // 新期の値がリクエストボディから送られても、アーカイブには現在期の正しい値を保存する
+    let archiveTermNo = null;
+    let archiveQuarter = null;
+    const periodParts = periodKey.split('_');
+    if (periodParts.length === 2) {
+      archiveTermNo = parseInt(periodParts[0], 10);
+      const quarterNum = periodParts[1];
+      if (/^\d+$/.test(quarterNum)) {
+        archiveQuarter = `第${quarterNum}四半期`;
+      }
+    }
+
     // 2. 本番公開のランキングをアーカイブとして保存
     const ranking = getRanking();
 
@@ -2865,8 +2878,8 @@ router.post('/admin/start-new-period', (req, res) => {
       version: '1.0',
       periodKey,
       periodLabel,
-      termNo,
-      quarter,
+      termNo: archiveTermNo,
+      quarter: archiveQuarter,
       savedAt: getNowJst(),
       ranking,
       config: archiveConfig,
