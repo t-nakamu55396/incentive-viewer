@@ -2231,17 +2231,12 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
   try {
     const { workNo } = req.params;
     const paths = getCsvPaths('draft');
-    const extractPath = paths.data;
     const extractAllPath = paths.extractAll;
 
-    const extractResult = fs.existsSync(extractPath)
-      ? await loadCsvObjects(extractPath)
-      : { headers: [], records: [] };
     const extractAllResult = fs.existsSync(extractAllPath)
       ? await loadCsvObjects(extractAllPath)
       : { headers: [], records: [] };
 
-    const extractData = extractResult.records || [];
     const extractAllData = extractAllResult.records || [];
 
     const workInfoFromAll = extractAllData.find(row => String(row.工番).trim() === String(workNo).trim());
