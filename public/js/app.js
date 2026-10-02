@@ -447,8 +447,40 @@ function initPublishButton() {
 
       // 一般ユーザーの画面を最新化
       await refreshData();
+
+      // 管理画面の「現在本番公開中の設定」を更新
+      try {
+        const cfg = await adminFetch('/api/admin/config').then(res => res.ok ? res.json() : null);
+        if (cfg) {
+          const titleText = String(cfg.title || '').trim();
+          const termMatch = titleText.match(/(\d+)期/);
+          const quarterMatch = titleText.match(/(第[1-4]四半期|上期|下期|通期)/);
+
+          const termEl = document.getElementById('public-cfg-term');
+          const quarterEl = document.getElementById('public-cfg-quarter');
+          if (termMatch && termEl) termEl.textContent = `${termMatch[1]}期`;
+          if (quarterMatch && quarterEl) quarterEl.textContent = quarterMatch[1];
+
+          const titleEl = document.getElementById('public-cfg-title');
+          if (titleEl) titleEl.textContent = titleText || '-';
+
+          const periodText = String(cfg.periodLabel || '').trim();
+          const periodEl = document.getElementById('public-cfg-period');
+          if (periodEl) periodEl.textContent = periodText || '-';
+
+          const updatedEl = document.getElementById('public-cfg-updated');
+          if (updatedEl) {
+            const updatedAt = cfg.updatedAt || new Date().toISOString();
+            const date = new Date(updatedAt);
+            updatedEl.textContent = date.toLocaleString('ja-JP');
+          }
+        }
+      } catch (e) {
+        console.warn('本番設定の更新に失敗:', e.message);
+      }
     } catch (err) {
-      showAlert(publishAlert, 'error', '<b>公開処理中にエラーが発生しました。</b>', [escapeHtml(err.message)]);
+      const cfgAlert = document.getElementById('cfg-alert');
+      showAlert(cfgAlert, 'error', '<b>公開処理中にエラーが発生しました。</b>', [escapeHtml(err.message)]);
     } finally {
       publishBtn.disabled = false;
     }
