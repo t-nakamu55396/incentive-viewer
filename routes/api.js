@@ -2268,12 +2268,10 @@ router.get('/admin/work-detail/:workNo', async (req, res) => {
       }
     }
 
-    // 工番に紐付く社員の詳細情報を取得（CSV と ALL 両方から取得）
-    let csvRecords = extractData.filter(row => String(row.工番).trim() === String(workNo).trim());
+    // 工番に紐付く社員の詳細情報を取得（ALL から取得）
+    // 【v7.2.0】基準pt.csv 廃止に伴い、CSV取得ロジック削除
     let allRecords = extractAllData.filter(row => String(row.工番).trim() === String(workNo).trim());
-
-    // CSV登録工番の場合はCSVから、ALL由来工番の場合はALLから取得
-    let workRecords = csvRecords.length > 0 ? csvRecords : allRecords;
+    let workRecords = allRecords;
 
     // 【新規】社員マスタに存在しない社員のID と部署CD を記録（警告表示用）
     const unmanagedEmpWithDept = [];
