@@ -40731,11 +40731,6 @@
         "対象外案件": [],
         "projectStatuses": [
           {
-            "workNo": "W001",
-            "isTarget": true,
-            "reason": ""
-          },
-          {
             "workNo": "428887-00",
             "isTarget": false,
             "reason": "20時間未満のため",
@@ -46117,13 +46112,6 @@
       }
     },
     "projects": {
-      "W001": {
-        "00055396": {
-          "isTarget": true,
-          "reason": "",
-          "updatedAt": "2026-09-11T05:58:50.251Z"
-        }
-      },
       "428887-00": {
         "00055396": {
           "isTarget": false,
