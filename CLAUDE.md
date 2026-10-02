@@ -1,6 +1,6 @@
 # 開発インセンティブ ランキング - AI ガイドライン
 
-> 詳細な設計書・バージョン履歴・アーキテクチャは **[ARCHITECTURE.md](ARCHITECTURE.md)** を参照してください。
+> 詳細な設計書・バージョン履歴・アーキテクチャは **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** を参照してください。
 > ここは AI がコード修正・提案を行うための簡潔なガイドラインです。
 
 ---
@@ -9,7 +9,7 @@
 
 1. **集計.csv を生成・参照・更新しないこと（v7.2.0 以降）**
    - 廃止済みファイル。自動生成キャッシュではなく、unified_store.json ベースに統一
-   - CSV 参照が必要な場合は、ARCHITECTURE.md の「データソース」テーブルで確認
+   - CSV 参照が必要な場合は、docs/ARCHITECTURE.md の「データソース」テーブルで確認
 
 2. **user_overrides.json を直接操作しないこと**
    - unifiedStoreLoader.js の `updateProject()` / `updateEmployee()` 関数を経由のみ
@@ -112,11 +112,11 @@
 
 ## 📚 参照ドキュメント
 
-- **詳細設計**: [ARCHITECTURE.md](ARCHITECTURE.md)
-- **マスタ分離方式**: ARCHITECTURE.md の「アーキテクチャ」セクション
-- **バージョン履歴**: ARCHITECTURE.md の「バージョン履歴」セクション
-- **セキュリティ**: ARCHITECTURE.md の「セキュリティ・認証」セクション
-- **API**: ARCHITECTURE.md の「API エンドポイント」セクション
+- **詳細設計**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **マスタ分離方式**: docs/ARCHITECTURE.md の「アーキテクチャ」セクション
+- **バージョン履歴**: docs/ARCHITECTURE.md の「バージョン履歴」セクション
+- **セキュリティ**: docs/ARCHITECTURE.md の「セキュリティ・認証」セクション
+- **API**: docs/ARCHITECTURE.md の「API エンドポイント」セクション
 
 ---
 
