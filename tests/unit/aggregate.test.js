@@ -1,4 +1,4 @@
-const { awardForRank, getDepartmentName, getManagerBonus, isEligible } = require('../../src/scoring/aggregate');
+const { awardForRank, getDepartmentName, getManagerBonus, isEligible, createTargetJudge } = require('../../src/scoring/aggregate');
 const { COL } = require('../../src/scoring/aggregate');
 
 describe('aggregate.js - awardForRank() の単体網羅テスト', () => {
@@ -709,6 +709,556 @@ describe('aggregate.js - isEligible() の単体網羅テスト', () => {
         [COL.targetFlg]: '1'
       };
       expect(isEligible(record)).toBe(true);
+    });
+  });
+});
+
+describe('aggregate.js - createTargetJudge() の単体網羅テスト', () => {
+
+  // ===== 1. 初期化とエラーハンドリング =====
+  describe('初期化とエラーハンドリング', () => {
+    test('UT-C01: 正常な unifiedStore で、3つのメソッドを持つオブジェクトが返されること', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {}
+        },
+        overrides: {
+          projects: {}
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(typeof judge.isEmployeeTarget).toBe('function');
+      expect(typeof judge.isWorkTarget).toBe('function');
+      expect(typeof judge.getManagerBonus).toBe('function');
+    });
+
+    test('UT-C02: unifiedStore が null の場合、エラーが発生すること', () => {
+      expect(() => createTargetJudge(null)).toThrow('createTargetJudge: unifiedStore structure is invalid');
+    });
+
+    test('UT-C03: unifiedStore が undefined の場合、エラーが発生すること', () => {
+      expect(() => createTargetJudge(undefined)).toThrow('createTargetJudge: unifiedStore structure is invalid');
+    });
+
+    test('UT-C04: unifiedStore.masters が undefined の場合、エラーが発生すること', () => {
+      const unifiedStore = {
+        masters: undefined,
+        overrides: { projects: {} }
+      };
+      expect(() => createTargetJudge(unifiedStore)).toThrow('createTargetJudge: unifiedStore structure is invalid');
+    });
+
+    test('UT-C05: unifiedStore.overrides が undefined の場合、エラーが発生すること', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: undefined
+      };
+      expect(() => createTargetJudge(unifiedStore)).toThrow('createTargetJudge: unifiedStore structure is invalid');
+    });
+
+    test('UT-C06: unifiedStore.masters.targetFlags が undefined の場合、空オブジェクトで初期化されること', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: undefined
+        },
+        overrides: {
+          projects: {}
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isEmployeeTarget('E001')).toBe(true);  // デフォルト: 対象
+    });
+
+    test('UT-C07: unifiedStore.overrides.projects が undefined の場合、空オブジェクトで初期化されること', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {}
+        },
+        overrides: {
+          projects: undefined
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '1')).toBe(true);  // CSV値で判定
+    });
+
+    test('UT-C08: unifiedStore.masters が空オブジェクト {} の場合、エラーが発生すること', () => {
+      const unifiedStore = {
+        masters: {},
+        overrides: { projects: {} }
+      };
+      expect(() => createTargetJudge(unifiedStore)).not.toThrow();  // masters 自体は存在するので OK
+    });
+  });
+
+  // ===== 2. isEmployeeTarget() メソッドのテスト =====
+  describe('isEmployeeTarget() メソッド', () => {
+    test('UT-E01: targetFlags に該当社員が存在し、isTarget が true の場合、true を返すこと', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E001: { isTarget: true }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isEmployeeTarget('E001')).toBe(true);
+    });
+
+    test('UT-E02: targetFlags に該当社員が存在し、isTarget が false の場合、false を返すこと', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E002: { isTarget: false }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isEmployeeTarget('E002')).toBe(false);
+    });
+
+    test('UT-E03: targetFlags に該当社員が存在しない場合、デフォルト true を返すこと', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E001: { isTarget: false }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isEmployeeTarget('E999')).toBe(true);  // 存在しない社員
+    });
+
+    test('UT-E04: targetFlags が空オブジェクト {} の場合、デフォルト true を返すこと', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {}
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isEmployeeTarget('E001')).toBe(true);
+    });
+
+    test('UT-E05: targetFlags に社員がありますが、isTarget が undefined の場合、true を返すこと（!== false）', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E005: { isTarget: undefined }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isEmployeeTarget('E005')).toBe(true);
+    });
+
+    test('UT-E06: targetFlags に社員がありますが、isTarget が null の場合、true を返すこと（!== false）', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E006: { isTarget: null }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isEmployeeTarget('E006')).toBe(true);
+    });
+
+    test('UT-E07: targetFlags に社員がありますが、isTarget が 0 の場合、true を返すこと（0 !== false）', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E007: { isTarget: 0 }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isEmployeeTarget('E007')).toBe(true);
+    });
+
+    test('UT-E08: 複数の社員が targetFlags に登録されている場合、各々を正確に判定できること', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E001: { isTarget: true },
+            E002: { isTarget: false },
+            E003: { isTarget: true }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isEmployeeTarget('E001')).toBe(true);
+      expect(judge.isEmployeeTarget('E002')).toBe(false);
+      expect(judge.isEmployeeTarget('E003')).toBe(true);
+      expect(judge.isEmployeeTarget('E999')).toBe(true);
+    });
+  });
+
+  // ===== 3. isWorkTarget() メソッドのテスト =====
+  describe('isWorkTarget() メソッド', () => {
+    test('UT-W01: projectOverrides に設定があり、isTarget が true の場合、true を返すこと', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: {
+          projects: {
+            E001: {  // 社員をキーにした構造
+              projects: {
+                W001: {
+                  isTarget: true
+                }
+              }
+            }
+          }
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '0')).toBe(true);  // overrides が優先
+    });
+
+    test('UT-W02: projectOverrides に設定があり、isTarget が false の場合、false を返すこと', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: {
+          projects: {
+            E002: {
+              projects: {
+                W001: {
+                  isTarget: false
+                }
+              }
+            }
+          }
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E002', 'W001', '1')).toBe(false);  // overrides が優先
+    });
+
+    test('UT-W03: projectOverrides に設定がなく、csvIsEligible が "1" の場合、true を返すこと', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '1')).toBe(true);
+    });
+
+    test('UT-W04: projectOverrides に設定がなく、csvIsEligible が "0" の場合、false を返すこと', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '0')).toBe(false);
+    });
+
+    test('UT-W05: projectOverrides に該当社員がなく、csvIsEligible が "1" の場合、true を返すこと', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: {
+          projects: {
+            E999: {
+              projects: {
+                W001: { isTarget: false }
+              }
+            }
+          }
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '1')).toBe(true);  // CSV値で判定
+    });
+
+    test('UT-W06: projectOverrides の projects に該当工番がない場合、CSV値で判定すること', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: {
+          projects: {
+            E001: {
+              projects: {
+                W002: { isTarget: false }
+              }
+            }
+          }
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '1')).toBe(true);  // 異なる工番なので CSV値
+    });
+
+    test('UT-W07: projectOverrides が空の場合、CSV値で判定すること', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '1')).toBe(true);
+      expect(judge.isWorkTarget('E001', 'W001', '0')).toBe(false);
+    });
+
+    test('UT-W08: csvIsEligible が null の場合、false を返すこと', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', null)).toBe(false);
+    });
+
+    test('UT-W09: csvIsEligible が undefined の場合、false を返すこと', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', undefined)).toBe(false);
+    });
+
+    test('UT-W10: projectOverrides の isTarget が undefined の場合、true を返すこと（!== false）', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: {
+          projects: {
+            E001: {
+              projects: {
+                W001: {
+                  isTarget: undefined
+                }
+              }
+            }
+          }
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '0')).toBe(true);  // overrides が優先、undefined !== false
+    });
+
+    test('UT-W11: projectOverrides の isTarget が null の場合、true を返すこと（!== false）', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: {
+          projects: {
+            E001: {
+              projects: {
+                W001: {
+                  isTarget: null
+                }
+              }
+            }
+          }
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '0')).toBe(true);  // overrides が優先、null !== false
+    });
+
+    test('UT-W12: projectOverrides の projects プロパティがない場合、CSV値で判定すること', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: {
+          projects: {
+            E001: {}  // projects プロパティなし
+          }
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '1')).toBe(true);  // CSV値で判定
+    });
+
+    test('UT-W13: csvIsEligible が "1" 以外（"2", "yes" など）の場合、false を返すこと', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.isWorkTarget('E001', 'W001', '2')).toBe(false);
+      expect(judge.isWorkTarget('E001', 'W001', 'yes')).toBe(false);
+      expect(judge.isWorkTarget('E001', 'W001', '')).toBe(false);
+    });
+  });
+
+  // ===== 4. getManagerBonus() メソッドのテスト =====
+  describe('getManagerBonus() メソッド（createTargetJudge 内のメソッド）', () => {
+    test('UT-MB01: targetFlags に該当社員がいて、johoKaten が設定されている場合、その値を返すこと', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E001: { johoKaten: 10 }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.getManagerBonus('E001')).toBe(10);
+    });
+
+    test('UT-MB02: targetFlags に該当社員がいるが、johoKaten が未設定の場合、0 を返すこと', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E002: { isTarget: true }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.getManagerBonus('E002')).toBe(0);
+    });
+
+    test('UT-MB03: targetFlags に該当社員がいない場合、0 を返すこと', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E001: { johoKaten: 5 }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.getManagerBonus('E999')).toBe(0);
+    });
+
+    test('UT-MB04: targetFlags が空の場合、0 を返すこと', () => {
+      const unifiedStore = {
+        masters: { targetFlags: {} },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.getManagerBonus('E001')).toBe(0);
+    });
+
+    test('UT-MB05: targetFlags の社員データが null の場合、0 を返すこと', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E005: null
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.getManagerBonus('E005')).toBe(0);
+    });
+
+    test('UT-MB06: johoKaten が 0 の場合、0 を返すこと（truthy チェックで 0 は false と判定）', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E006: { johoKaten: 0 }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.getManagerBonus('E006')).toBe(0);
+    });
+
+    test('UT-MB07: johoKaten が負の値の場合、その値を返すこと', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E007: { johoKaten: -15 }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.getManagerBonus('E007')).toBe(-15);
+    });
+
+    test('UT-MB08: johoKaten が空文字列の場合、0 を返すこと（truthy チェック）', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E008: { johoKaten: '' }
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.getManagerBonus('E008')).toBe(0);
+    });
+
+    test('UT-MB09: 複数の社員の上長加点を各々取得できること', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E001: { johoKaten: 10 },
+            E002: { johoKaten: 20 },
+            E003: { isTarget: true }  // johoKaten なし
+          }
+        },
+        overrides: { projects: {} }
+      };
+      const judge = createTargetJudge(unifiedStore);
+      expect(judge.getManagerBonus('E001')).toBe(10);
+      expect(judge.getManagerBonus('E002')).toBe(20);
+      expect(judge.getManagerBonus('E003')).toBe(0);
+    });
+  });
+
+  // ===== 5. クロスファンクショナルテスト =====
+  describe('クロスファンクショナルテスト：複数メソッドの組み合わせ', () => {
+    test('UT-CF01: createTargetJudge で生成された judge オブジェクトの各メソッドが独立して動作すること', () => {
+      const unifiedStore = {
+        masters: {
+          targetFlags: {
+            E001: { isTarget: true, johoKaten: 5 }
+          }
+        },
+        overrides: {
+          projects: {
+            E001: {
+              projects: {
+                W001: { isTarget: false }
+              }
+            }
+          }
+        }
+      };
+      const judge = createTargetJudge(unifiedStore);
+
+      // isEmployeeTarget では対象
+      expect(judge.isEmployeeTarget('E001')).toBe(true);
+
+      // isWorkTarget では projectOverrides が優先されて対象外
+      expect(judge.isWorkTarget('E001', 'W001', '1')).toBe(false);
+
+      // getManagerBonus では上長加点を取得
+      expect(judge.getManagerBonus('E001')).toBe(5);
+    });
+
+    test('UT-CF02: 異なる unifiedStore で複数の judge インスタンスを生成しても、相互に干渉しないこと', () => {
+      const store1 = {
+        masters: {
+          targetFlags: {
+            E001: { isTarget: true }
+          }
+        },
+        overrides: { projects: {} }
+      };
+
+      const store2 = {
+        masters: {
+          targetFlags: {
+            E001: { isTarget: false }
+          }
+        },
+        overrides: { projects: {} }
+      };
+
+      const judge1 = createTargetJudge(store1);
+      const judge2 = createTargetJudge(store2);
+
+      expect(judge1.isEmployeeTarget('E001')).toBe(true);
+      expect(judge2.isEmployeeTarget('E001')).toBe(false);
     });
   });
 });

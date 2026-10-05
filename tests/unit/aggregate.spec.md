@@ -126,6 +126,73 @@
 
 ---
 
+## 5. createTargetJudge() テストケース
+
+| ケースID | 対象関数 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **UT-C01** | `createTargetJudge` | 正常系 | 正常な unifiedStore で、3つのメソッドを持つオブジェクトが返される | `unifiedStore: { masters: { targetFlags: {} }, overrides: { projects: {} } }` | `isEmployeeTarget`, `isWorkTarget`, `getManagerBonus` メソッドを持つオブジェクト |
+| **UT-C02** | `createTargetJudge` | 異常系 | unifiedStore が null の場合、エラーが発生する | `unifiedStore: null` | `Error: createTargetJudge: unifiedStore structure is invalid` |
+| **UT-C03** | `createTargetJudge` | 異常系 | unifiedStore が undefined の場合、エラーが発生する | `unifiedStore: undefined` | `Error: createTargetJudge: unifiedStore structure is invalid` |
+| **UT-C04** | `createTargetJudge` | 異常系 | unifiedStore.masters が undefined の場合、エラーが発生する | `unifiedStore: { masters: undefined, overrides: {} }` | `Error: createTargetJudge: unifiedStore structure is invalid` |
+| **UT-C05** | `createTargetJudge` | 異常系 | unifiedStore.overrides が undefined の場合、エラーが発生する | `unifiedStore: { masters: {}, overrides: undefined }` | `Error: createTargetJudge: unifiedStore structure is invalid` |
+| **UT-C06** | `createTargetJudge` | フォールバック | unifiedStore.masters.targetFlags が undefined の場合、空オブジェクトで初期化される | `targetFlags: undefined` | 社員が存在しないため isEmployeeTarget() でデフォルト true を返す |
+| **UT-C07** | `createTargetJudge` | フォールバック | unifiedStore.overrides.projects が undefined の場合、空オブジェクトで初期化される | `projects: undefined` | CSV値で isWorkTarget() を判定 |
+| **UT-C08** | `createTargetJudge` | 正常系 | unifiedStore.masters が空オブジェクト {} の場合、エラーなく初期化される | `masters: {}` | 3つのメソッドを持つオブジェクトが返される |
+
+### 5-1. isEmployeeTarget() メソッドのテストケース
+
+| ケースID | 対象メソッド | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **UT-E01** | `isEmployeeTarget` | 正常系 | targetFlags に該当社員が存在し、isTarget が true の場合、true を返す | `targetFlags: { E001: { isTarget: true } }`, `empNo: "E001"` | `true` |
+| **UT-E02** | `isEmployeeTarget` | 正常系 | targetFlags に該当社員が存在し、isTarget が false の場合、false を返す | `targetFlags: { E002: { isTarget: false } }`, `empNo: "E002"` | `false` |
+| **UT-E03** | `isEmployeeTarget` | 正常系 | targetFlags に該当社員が存在しない場合、デフォルト true を返す | `targetFlags: { E001: {...} }`, `empNo: "E999"`（存在しない） | `true` |
+| **UT-E04** | `isEmployeeTarget` | エッジケース | targetFlags が空オブジェクト {} の場合、デフォルト true を返す | `targetFlags: {}`, `empNo: "E001"` | `true` |
+| **UT-E05** | `isEmployeeTarget` | エッジケース | targetFlags に社員がありますが、isTarget が undefined の場合、true を返す（!== false） | `isTarget: undefined` | `true` |
+| **UT-E06** | `isEmployeeTarget` | エッジケース | targetFlags に社員がありますが、isTarget が null の場合、true を返す（!== false） | `isTarget: null` | `true` |
+| **UT-E07** | `isEmployeeTarget` | エッジケース | targetFlags に社員がありますが、isTarget が 0 の場合、true を返す（0 !== false） | `isTarget: 0` | `true` |
+| **UT-E08** | `isEmployeeTarget` | 複合系 | 複数の社員が targetFlags に登録されている場合、各々を正確に判定できる | `targetFlags: { E001: { isTarget: true }, E002: { isTarget: false }, E003: {...} }` | 各社員ごとに正確に true/false を返す |
+
+### 5-2. isWorkTarget() メソッドのテストケース
+
+| ケースID | 対象メソッド | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **UT-W01** | `isWorkTarget` | 正常系 | projectOverrides に設定があり、isTarget が true の場合、true を返す（overrides 優先） | `projectOverrides: { W001: { E001: { isTarget: true } } }`, `csvIsEligible: "0"` | `true`（overrides が優先） |
+| **UT-W02** | `isWorkTarget` | 正常系 | projectOverrides に設定があり、isTarget が false の場合、false を返す（overrides 優先） | `projectOverrides: { W001: { E002: { isTarget: false } } }`, `csvIsEligible: "1"` | `false`（overrides が優先） |
+| **UT-W03** | `isWorkTarget` | 正常系 | projectOverrides に設定がなく、csvIsEligible が "1" の場合、true を返す | `projectOverrides: {}`, `csvIsEligible: "1"` | `true` |
+| **UT-W04** | `isWorkTarget` | 正常系 | projectOverrides に設定がなく、csvIsEligible が "0" の場合、false を返す | `projectOverrides: {}`, `csvIsEligible: "0"` | `false` |
+| **UT-W05** | `isWorkTarget` | 正常系 | projectOverrides に該当社員がなく、csvIsEligible が "1" の場合、true を返す | `projectOverrides: { W001: { E999: {...} } }`, `empNo: "E001"` | `true`（CSV値で判定） |
+| **UT-W06** | `isWorkTarget` | 正常系 | projectOverrides の projects に該当工番がない場合、CSV値で判定する | `projectOverrides: { W001: { E001: { isTarget: false } } }`, `workNo: "W002"` | `true`（異なる工番なので CSV値） |
+| **UT-W07** | `isWorkTarget` | 正常系 | projectOverrides が空の場合、CSV値で判定する | `projectOverrides: {}` | CSV値（csvIsEligible === "1"）に従う |
+| **UT-W08** | `isWorkTarget` | エッジケース | csvIsEligible が null の場合、false を返す | `csvIsEligible: null` | `false` |
+| **UT-W09** | `isWorkTarget` | エッジケース | csvIsEligible が undefined の場合、false を返す | `csvIsEligible: undefined` | `false` |
+| **UT-W10** | `isWorkTarget` | エッジケース | projectOverrides の isTarget が undefined の場合、true を返す（undefined !== false） | `isTarget: undefined` | `true` |
+| **UT-W11** | `isWorkTarget` | エッジケース | projectOverrides の isTarget が null の場合、true を返す（null !== false） | `isTarget: null` | `true` |
+| **UT-W12** | `isWorkTarget` | 異常系 | projectOverrides の projects プロパティがない場合、CSV値で判定する | `projectOverrides: { W001: { E001: {} } }` | CSV値で判定 |
+| **UT-W13** | `isWorkTarget` | 異常系 | csvIsEligible が "1" 以外（"2", "yes" など）の場合、false を返す | `csvIsEligible: "2"` / `"yes"` / `""` | `false` |
+
+### 5-3. createTargetJudge 内の getManagerBonus() メソッドのテストケース
+
+| ケースID | 対象メソッド | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **UT-MB01** | `getManagerBonus` | 正常系 | targetFlags に該当社員がいて、johoKaten が設定されている場合、その値を返す | `targetFlags: { E001: { johoKaten: 10 } }`, `empNo: "E001"` | `10` |
+| **UT-MB02** | `getManagerBonus` | 正常系 | targetFlags に該当社員がいるが、johoKaten が未設定の場合、0 を返す | `targetFlags: { E002: { isTarget: true } }` | `0` |
+| **UT-MB03** | `getManagerBonus` | 正常系 | targetFlags に該当社員がいない場合、0 を返す | `targetFlags: { E001: { johoKaten: 5 } }`, `empNo: "E999"` | `0` |
+| **UT-MB04** | `getManagerBonus` | エッジケース | targetFlags が空の場合、0 を返す | `targetFlags: {}` | `0` |
+| **UT-MB05** | `getManagerBonus` | 異常系 | targetFlags の社員データが null の場合、0 を返す | `targetFlags: { E005: null }` | `0` |
+| **UT-MB06** | `getManagerBonus` | エッジケース | johoKaten が 0 の場合、0 を返す（truthy チェックで 0 は false） | `johoKaten: 0` | `0` |
+| **UT-MB07** | `getManagerBonus` | 正常系 | johoKaten が負の値の場合、その値を返す | `johoKaten: -15` | `-15` |
+| **UT-MB08** | `getManagerBonus` | 異常系 | johoKaten が空文字列の場合、0 を返す（truthy チェック） | `johoKaten: ""` | `0` |
+| **UT-MB09** | `getManagerBonus` | 複合系 | 複数の社員の上長加点を各々取得できる | `targetFlags: { E001: { johoKaten: 10 }, E002: { johoKaten: 20 }, E003: {...} }` | 各社員ごとの上長加点を返す |
+
+### 5-4. クロスファンクショナルテスト
+
+| ケースID | 対象 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **UT-CF01** | 複数メソッド | 複合系 | createTargetJudge で生成された judge オブジェクトの各メソッドが独立して動作する | `isEmployeeTarget: true`, `isWorkTarget（projectOverrides）: false`, `getManagerBonus: 5` | 各メソッドが独立して正確に動作 |
+| **UT-CF02** | 複数インスタンス | 複合系 | 異なる unifiedStore で複数の judge インスタンスを生成しても、相互に干渉しない | `judge1.isEmployeeTarget('E001'): true`, `judge2.isEmployeeTarget('E001'): false` | 各インスタンスが独立した状態を保持 |
+
+---
+
 ## テスト実行方法
 
 ```bash
@@ -148,5 +215,6 @@ npm test -- --coverage
 
 | バージョン | 更新日 | 内容 |
 | :--- | :--- | :--- |
+| v3.0 | 2026-10-05 | createTargetJudge（47件：初期化8件 + isEmployeeTarget 8件 + isWorkTarget 13件 + getManagerBonus 9件 + クロス2件）のテストケースを追加（計 128件） |
 | v2.0 | 2026-10-05 | getManagerBonus（27件）+ isEligible（27件）のテストケースを追加（計 81件） |
 | v1.0 | 2026-10-05 | 初版作成（awardForRank 15件 + getDepartmentName 18件 = 計 33件のテストケースを網羅） |
