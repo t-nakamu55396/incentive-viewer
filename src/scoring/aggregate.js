@@ -130,7 +130,7 @@ function getManagerBonus(empId, employeeOverrides = {}, employeeMaster = {}) {
 
 /**
  * 賞判定の既定区分（基準pt.csv に賞判定セクションが無い旧レイアウト用のフォールバック）。
- * 通常は基準pt.csv の「賞判定」マスター（masters.awards）を参照する。
+ * 通常は「賞判定」マスター（masters.awards）を参照する。
  */
 const DEFAULT_AWARD_TIERS = [
   { maxRank: 1, 賞: 'トップ賞', 賞キー: 'top' },
@@ -157,9 +157,9 @@ function awardForRank(rank, awardMaster) {
   return last ? { 賞: last.賞, 賞キー: last.賞キー } : { 賞: '支給無し', 賞キー: 'none' };
 }
 
-/** 対象FLGが「1」で始まるなら集計対象。 */
+/** 対象FLGが「1」なら集計対象。 */
 function isEligible(record) {
-  return /^1/.test(String(record[COL.targetFlg]).trim());
+  return /^1$/.test(String(record[COL.targetFlg]).trim());
 }
 
 /**
@@ -998,4 +998,4 @@ function csvRowsToText(rows) {
   }).join('\n');
 }
 
-module.exports = { buildRanking, awardForRank, rankingToCsv, csvRowsToText, COL, createTargetJudge };
+module.exports = { buildRanking, awardForRank, rankingToCsv, csvRowsToText, COL, createTargetJudge, isEligible };
