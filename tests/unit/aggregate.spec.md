@@ -58,6 +58,74 @@
 
 ---
 
+## 3. getManagerBonus() テストケース
+
+| ケースID | 対象関数 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **UT-G01** | `getManagerBonus` | 正常系 | overrides に上長加点がある場合、overrides から取得 | `empId: "E001"`, `employeeOverrides: { E001: { johoKaten: 10 } }` | `10` |
+| **UT-G02** | `getManagerBonus` | 正常系 | employee_master に上長加点がある場合（overrides にない） | `empId: "E002"`, `employeeMaster: { employees: { E002: { jocho_katen: 15 } } }` | `15` |
+| **UT-G03** | `getManagerBonus` | 正常系 | overrides と employee_master 両方にある場合、overrides を優先 | `empId: "E003"`, `employeeOverrides: { E003: { johoKaten: 20 } }`, `employeeMaster: { employees: { E003: { jocho_katen: 5 } } }` | `20`（overrides 優先） |
+| **UT-G04** | `getManagerBonus` | 正常系 | 正の上長加点（上限値 30）を返す | `empId: "E004"`, `employeeOverrides: { E004: { johoKaten: 30 } }` | `30` |
+| **UT-G05** | `getManagerBonus` | 正常系 | 負の上長加点（下限値 -30）を返す | `empId: "E005"`, `employeeOverrides: { E005: { johoKaten: -30 } }` | `-30` |
+| **UT-G06** | `getManagerBonus` | 正常系 | 0 を上長加点として返す | `empId: "E006"`, `employeeOverrides: { E006: { johoKaten: 0 } }` | `0` |
+| **UT-G07** | `getManagerBonus` | エッジケース | empId が空文字列の場合、0 を返す | `empId: ""` | `0` |
+| **UT-G08** | `getManagerBonus` | エッジケース | empId が null の場合、0 を返す | `empId: null` | `0` |
+| **UT-G09** | `getManagerBonus` | エッジケース | empId が undefined の場合、0 を返す | `empId: undefined` | `0` |
+| **UT-G10** | `getManagerBonus` | 異常系 | overrides の johoKaten が NaN の場合、0 を返す | `johoKaten: NaN` | `0`（Number.isFinite チェック） |
+| **UT-G11** | `getManagerBonus` | 異常系 | overrides の johoKaten が Infinity の場合、0 を返す | `johoKaten: Infinity` | `0` |
+| **UT-G12** | `getManagerBonus` | 異常系 | overrides の johoKaten が -Infinity の場合、0 を返す | `johoKaten: -Infinity` | `0` |
+| **UT-G13** | `getManagerBonus` | 異常系 | employee_master の jocho_katen が NaN の場合、0 を返す | `jocho_katen: NaN` | `0` |
+| **UT-G14** | `getManagerBonus` | 異常系 | overrides の johoKaten が undefined の場合、デフォルト 0 を使用 | `johoKaten: undefined` | `0` |
+| **UT-G15** | `getManagerBonus` | 異常系 | overrides に johoKaten プロパティが存在しない場合、デフォルト 0 を使用 | `employeeOverrides: { E012: {} }` | `0` |
+| **UT-G16** | `getManagerBonus` | フォールバック | employeeOverrides が null の場合、employee_master を参照 | `employeeOverrides: null`, `employeeMaster: { employees: { E013: { jocho_katen: 5 } } }` | `5` |
+| **UT-G17** | `getManagerBonus` | フォールバック | employeeOverrides が undefined の場合、employee_master を参照 | `employeeOverrides: undefined` | `5`（employee_master から） |
+| **UT-G18** | `getManagerBonus` | フォールバック | employeeOverrides が空オブジェクト {} の場合、employee_master を参照 | `employeeOverrides: {}` | `12`（employee_master から） |
+| **UT-G19** | `getManagerBonus` | フォールバック | employeeOverrides に該当 empId がない場合、employee_master を参照 | `empId: "E016"`, `employeeOverrides: { E999: {...} }` | `3`（employee_master から） |
+| **UT-G20** | `getManagerBonus` | 異常系 | employeeMaster が null の場合、0 を返す | `employeeMaster: null` | `0` |
+| **UT-G21** | `getManagerBonus` | 異常系 | employeeMaster が undefined の場合、0 を返す | `employeeMaster: undefined` | `0` |
+| **UT-G22** | `getManagerBonus` | 異常系 | employeeMaster が空オブジェクト {} の場合、0 を返す | `employeeMaster: {}` | `0` |
+| **UT-G23** | `getManagerBonus` | 異常系 | employeeMaster.employees が undefined の場合、0 を返す | `employeeMaster: { employees: undefined }` | `0` |
+| **UT-G24** | `getManagerBonus` | 異常系 | employeeMaster.employees が null の場合、0 を返す | `employeeMaster: { employees: null }` | `0` |
+| **UT-G25** | `getManagerBonus` | 異常系 | employeeMaster.employees に該当 empId がない場合、0 を返す | `empId: "E022"`, `employeeMaster: { employees: { E999: {...} } }` | `0` |
+| **UT-G26** | `getManagerBonus` | デフォルト | 引数が empId のみの場合、デフォルト {} で動作 | `getManagerBonus("E023")` | `0` |
+| **UT-G27** | `getManagerBonus` | デフォルト | 引数が empId と employeeOverrides のみの場合 | `getManagerBonus("E024", { E024: { johoKaten: 7 } })` | `7` |
+
+---
+
+## 4. isEligible() テストケース
+
+| ケースID | 対象関数 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **UT-E01** | `isEligible` | 正常系 | 対象FLGが「1」の場合、true を返す | `record: { 対象FLG: "1" }` | `true` |
+| **UT-E02** | `isEligible` | 正常系 | 対象FLGが先頭スペース付き「 1」の場合、trim() で処理されて true を返す | `対象FLG: " 1"` | `true` |
+| **UT-E03** | `isEligible` | 正常系 | 対象FLGが末尾スペース付き「1 」の場合、trim() で処理されて true を返す | `対象FLG: "1 "` | `true` |
+| **UT-E04** | `isEligible` | 正常系 | 対象FLGが両側スペース付き「 1 」の場合、trim() で処理されて true を返す | `対象FLG: "  1  "` | `true` |
+| **UT-E05** | `isEligible` | 正常系 | 対象FLGが数値 1 の場合、String() で文字列化されて true を返す | `対象FLG: 1`（数値） | `true` |
+| **UT-E06** | `isEligible` | 正常系 | 対象FLGが「0」の場合、false を返す | `対象FLG: "0"` | `false` |
+| **UT-E07** | `isEligible` | 正常系 | 対象FLGが「0 」（スペース付き）の場合、false を返す | `対象FLG: "0 "` | `false` |
+| **UT-E08** | `isEligible` | 正常系 | 対象FLGが数値 0 の場合、false を返す | `対象FLG: 0`（数値） | `false` |
+| **UT-E09** | `isEligible` | エッジケース | 対象FLGが null の場合、false を返す | `対象FLG: null` | `false` |
+| **UT-E10** | `isEligible` | エッジケース | 対象FLGが undefined の場合、false を返す | `対象FLG: undefined` | `false` |
+| **UT-E11** | `isEligible` | エッジケース | 対象FLGが空文字列「」の場合、false を返す | `対象FLG: ""` | `false` |
+| **UT-E12** | `isEligible` | 異常系 | 対象FLGが「11」の場合、正確に「1」のみという条件に不一致のため false を返す | `対象FLG: "11"` | `false`（正規表現 /^1$/ で不一致） |
+| **UT-E13** | `isEligible` | 異常系 | 対象FLGが「1.0」の場合、false を返す | `対象FLG: "1.0"` | `false` |
+| **UT-E14** | `isEligible` | 異常系 | 対象FLGが「 10 」の場合、false を返す | `対象FLG: " 10 "` | `false` |
+| **UT-E15** | `isEligible` | 異常系 | 対象FLGが「yes」の場合、false を返す | `対象FLG: "yes"` | `false` |
+| **UT-E16** | `isEligible` | 異常系 | 対象FLGが「true」の場合、false を返す | `対象FLG: "true"` | `false` |
+| **UT-E17** | `isEligible` | 異常系 | 対象FLGが 2 以上の数値の場合、false を返す | `対象FLG: 2`（数値） | `false` |
+| **UT-E18** | `isEligible` | 異常系 | record が null の場合、エラーが発生する | `record: null` | エラー（TypeError） |
+| **UT-E19** | `isEligible` | 異常系 | record が undefined の場合、エラーが発生する | `record: undefined` | エラー（TypeError） |
+| **UT-E20** | `isEligible` | エッジケース | record が空オブジェクト {} で、対象FLG キーが存在しない場合、false を返す | `record: {}` | `false` |
+| **UT-E21** | `isEligible` | エッジケース | record が { 対象FLG: undefined } の場合、false を返す | `対象FLG: undefined` | `false` |
+| **UT-E22** | `isEligible` | 正常系 | COL.targetFlg キー（「対象FLG」）で正確にアクセスされる | `{ "対象FLG": "1" }` | `true` |
+| **UT-E23** | `isEligible` | エッジケース | 誤ったキー名（例：「対象フラグ」）では認識されない場合、false を返す | `{ "対象フラグ": "1" }` | `false` |
+| **UT-E24** | `isEligible` | 複合系 | 対象FLGの値が多くのスペース「   1   」の場合、true を返す | `対象FLG: "   1   "` | `true` |
+| **UT-E25** | `isEligible` | 複合系 | 対象FLGの値がタブを含む「\t1\t」の場合、trim() で処理されて true を返す | `対象FLG: "\t1\t"` | `true` |
+| **UT-E26** | `isEligible` | 複合系 | 対象FLGの値が改行を含む「\n1」の場合、trim() で処理されて true を返す | `対象FLG: "\n1"` | `true` |
+| **UT-E27** | `isEligible` | 複合系 | 複数の工番を持つレコードでも、対象FLG フィールドだけが検査される | `record: { 工番: "W001", 社員番号: "E001", 対象FLG: "1" }` | `true` |
+
+---
+
 ## テスト実行方法
 
 ```bash
@@ -80,4 +148,5 @@ npm test -- --coverage
 
 | バージョン | 更新日 | 内容 |
 | :--- | :--- | :--- |
+| v2.0 | 2026-10-05 | getManagerBonus（27件）+ isEligible（27件）のテストケースを追加（計 81件） |
 | v1.0 | 2026-10-05 | 初版作成（awardForRank 15件 + getDepartmentName 18件 = 計 33件のテストケースを網羅） |

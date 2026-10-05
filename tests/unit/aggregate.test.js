@@ -1,4 +1,5 @@
-const { awardForRank, getDepartmentName } = require('../../src/scoring/aggregate');
+const { awardForRank, getDepartmentName, getManagerBonus, isEligible } = require('../../src/scoring/aggregate');
+const { COL } = require('../../src/scoring/aggregate');
 
 describe('aggregate.js - awardForRank() の単体網羅テスト', () => {
 
@@ -264,6 +265,450 @@ describe('aggregate.js - getDepartmentName() の単体網羅テスト', () => {
       getDepartmentName('D999', { items: [] });
       getDepartmentName('D888', { items: [] });
       expect(console.info).toHaveBeenCalledTimes(2);
+    });
+  });
+});
+
+describe('aggregate.js - getManagerBonus() の単体網羅テスト', () => {
+
+  // ===== 1. 正常系：上長加点の正常取得 =====
+  describe('正常系：上長加点を正常に取得', () => {
+    test('UT-G01: overrides に上長加点がある場合、overrides から取得すること（優先度1）', () => {
+      const empId = 'E001';
+      const employeeOverrides = {
+        E001: { johoKaten: 10 }
+      };
+      expect(getManagerBonus(empId, employeeOverrides)).toBe(10);
+    });
+
+    test('UT-G02: employee_master に上長加点がある場合（overrides にない）、employee_master から取得すること（優先度2）', () => {
+      const empId = 'E002';
+      const employeeMaster = {
+        employees: {
+          E002: { jocho_katen: 15 }
+        }
+      };
+      expect(getManagerBonus(empId, undefined, employeeMaster)).toBe(15);
+    });
+
+    test('UT-G03: overrides と employee_master 両方に値がある場合、overrides を優先すること', () => {
+      const empId = 'E003';
+      const employeeOverrides = {
+        E003: { johoKaten: 20 }
+      };
+      const employeeMaster = {
+        employees: {
+          E003: { jocho_katen: 5 }
+        }
+      };
+      expect(getManagerBonus(empId, employeeOverrides, employeeMaster)).toBe(20);
+    });
+
+    test('UT-G04: 正の上長加点（上限値 30）を返すこと', () => {
+      const empId = 'E004';
+      const employeeOverrides = {
+        E004: { johoKaten: 30 }
+      };
+      expect(getManagerBonus(empId, employeeOverrides)).toBe(30);
+    });
+
+    test('UT-G05: 負の上長加点（下限値 -30）を返すこと', () => {
+      const empId = 'E005';
+      const employeeOverrides = {
+        E005: { johoKaten: -30 }
+      };
+      expect(getManagerBonus(empId, employeeOverrides)).toBe(-30);
+    });
+
+    test('UT-G06: 0を上長加点として返すこと', () => {
+      const empId = 'E006';
+      const employeeOverrides = {
+        E006: { johoKaten: 0 }
+      };
+      expect(getManagerBonus(empId, employeeOverrides)).toBe(0);
+    });
+  });
+
+  // ===== 2. empId が不正な値の場合 =====
+  describe('empId が不正な値', () => {
+    test('UT-G07: empId が空文字列の場合、0を返すこと', () => {
+      const employeeOverrides = {
+        '': { johoKaten: 10 }
+      };
+      expect(getManagerBonus('', employeeOverrides)).toBe(0);
+    });
+
+    test('UT-G08: empId が null の場合、0を返すこと', () => {
+      const employeeOverrides = {
+        null: { johoKaten: 10 }
+      };
+      expect(getManagerBonus(null, employeeOverrides)).toBe(0);
+    });
+
+    test('UT-G09: empId が undefined の場合、0を返すこと', () => {
+      expect(getManagerBonus(undefined)).toBe(0);
+    });
+  });
+
+  // ===== 3. 上長加点の値が不正な場合 =====
+  describe('上長加点の値が不正な場合', () => {
+    test('UT-G10: overrides の johoKaten が NaN の場合、0を返すこと', () => {
+      const empId = 'E007';
+      const employeeOverrides = {
+        E007: { johoKaten: NaN }
+      };
+      expect(getManagerBonus(empId, employeeOverrides)).toBe(0);
+    });
+
+    test('UT-G11: overrides の johoKaten が Infinity の場合、0を返すこと', () => {
+      const empId = 'E008';
+      const employeeOverrides = {
+        E008: { johoKaten: Infinity }
+      };
+      expect(getManagerBonus(empId, employeeOverrides)).toBe(0);
+    });
+
+    test('UT-G12: overrides の johoKaten が -Infinity の場合、0を返すこと', () => {
+      const empId = 'E009';
+      const employeeOverrides = {
+        E009: { johoKaten: -Infinity }
+      };
+      expect(getManagerBonus(empId, employeeOverrides)).toBe(0);
+    });
+
+    test('UT-G13: employee_master の jocho_katen が NaN の場合、0を返すこと', () => {
+      const empId = 'E010';
+      const employeeMaster = {
+        employees: {
+          E010: { jocho_katen: NaN }
+        }
+      };
+      expect(getManagerBonus(empId, undefined, employeeMaster)).toBe(0);
+    });
+
+    test('UT-G14: overrides の johoKaten が未定義（undefined）の場合、0を返すこと（デフォルト 0 を使用）', () => {
+      const empId = 'E011';
+      const employeeOverrides = {
+        E011: { johoKaten: undefined }
+      };
+      expect(getManagerBonus(empId, employeeOverrides)).toBe(0);
+    });
+
+    test('UT-G15: overrides に johoKaten プロパティが存在しない場合、0を返すこと（デフォルト 0 を使用）', () => {
+      const empId = 'E012';
+      const employeeOverrides = {
+        E012: {}
+      };
+      expect(getManagerBonus(empId, employeeOverrides)).toBe(0);
+    });
+  });
+
+  // ===== 4. employeeOverrides が不正な値の場合 =====
+  describe('employeeOverrides が不正な値', () => {
+    test('UT-G16: employeeOverrides が null の場合、employee_master を参照すること', () => {
+      const empId = 'E013';
+      const employeeMaster = {
+        employees: {
+          E013: { jocho_katen: 5 }
+        }
+      };
+      expect(getManagerBonus(empId, null, employeeMaster)).toBe(5);
+    });
+
+    test('UT-G17: employeeOverrides が undefined の場合、employee_master を参照すること', () => {
+      const empId = 'E014';
+      const employeeMaster = {
+        employees: {
+          E014: { jocho_katen: 8 }
+        }
+      };
+      expect(getManagerBonus(empId, undefined, employeeMaster)).toBe(8);
+    });
+
+    test('UT-G18: employeeOverrides が空オブジェクト {} の場合、employee_master を参照すること', () => {
+      const empId = 'E015';
+      const employeeMaster = {
+        employees: {
+          E015: { jocho_katen: 12 }
+        }
+      };
+      expect(getManagerBonus(empId, {}, employeeMaster)).toBe(12);
+    });
+
+    test('UT-G19: employeeOverrides に該当 empId がない場合、employee_master を参照すること', () => {
+      const empId = 'E016';
+      const employeeOverrides = {
+        E999: { johoKaten: 100 }
+      };
+      const employeeMaster = {
+        employees: {
+          E016: { jocho_katen: 3 }
+        }
+      };
+      expect(getManagerBonus(empId, employeeOverrides, employeeMaster)).toBe(3);
+    });
+  });
+
+  // ===== 5. employeeMaster が不正な値の場合 =====
+  describe('employeeMaster が不正な値', () => {
+    test('UT-G20: employeeMaster が null の場合、0を返すこと', () => {
+      const empId = 'E017';
+      expect(getManagerBonus(empId, undefined, null)).toBe(0);
+    });
+
+    test('UT-G21: employeeMaster が undefined の場合、0を返すこと', () => {
+      const empId = 'E018';
+      expect(getManagerBonus(empId, undefined, undefined)).toBe(0);
+    });
+
+    test('UT-G22: employeeMaster が空オブジェクト {} の場合、0を返すこと', () => {
+      const empId = 'E019';
+      expect(getManagerBonus(empId, undefined, {})).toBe(0);
+    });
+
+    test('UT-G23: employeeMaster.employees が undefined の場合、0を返すこと', () => {
+      const empId = 'E020';
+      const employeeMaster = {
+        employees: undefined
+      };
+      expect(getManagerBonus(empId, undefined, employeeMaster)).toBe(0);
+    });
+
+    test('UT-G24: employeeMaster.employees が null の場合、0を返すこと', () => {
+      const empId = 'E021';
+      const employeeMaster = {
+        employees: null
+      };
+      expect(getManagerBonus(empId, undefined, employeeMaster)).toBe(0);
+    });
+
+    test('UT-G25: employeeMaster.employees に該当 empId がない場合、0を返すこと', () => {
+      const empId = 'E022';
+      const employeeMaster = {
+        employees: {
+          E999: { jocho_katen: 100 }
+        }
+      };
+      expect(getManagerBonus(empId, undefined, employeeMaster)).toBe(0);
+    });
+  });
+
+  // ===== 6. デフォルト引数の処理 =====
+  describe('デフォルト引数の処理', () => {
+    test('UT-G26: 引数が empId のみの場合、デフォルト {} で動作し、0を返すこと', () => {
+      expect(getManagerBonus('E023')).toBe(0);
+    });
+
+    test('UT-G27: 引数が empId と employeeOverrides のみの場合、デフォルト {} で動作すること', () => {
+      const empId = 'E024';
+      const employeeOverrides = {
+        E024: { johoKaten: 7 }
+      };
+      expect(getManagerBonus(empId, employeeOverrides)).toBe(7);
+    });
+  });
+});
+
+describe('aggregate.js - isEligible() の単体網羅テスト', () => {
+
+  // ===== 1. 正常系：対象FLGが「1」の場合 =====
+  describe('正常系：対象FLGが「1」の場合、true を返す', () => {
+    test('UT-E01: 対象FLGが「1」の場合、true を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: '1'
+      };
+      expect(isEligible(record)).toBe(true);
+    });
+
+    test('UT-E02: 対象FLGが先頭スペース付き「 1」の場合、trim() で処理されて true を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: ' 1'
+      };
+      expect(isEligible(record)).toBe(true);
+    });
+
+    test('UT-E03: 対象FLGが末尾スペース付き「1 」の場合、trim() で処理されて true を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: '1 '
+      };
+      expect(isEligible(record)).toBe(true);
+    });
+
+    test('UT-E04: 対象FLGが両側スペース付き「 1 」の場合、trim() で処理されて true を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: '  1  '
+      };
+      expect(isEligible(record)).toBe(true);
+    });
+
+    test('UT-E05: 対象FLGが数値 1 の場合、String() で文字列化されて true を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: 1
+      };
+      expect(isEligible(record)).toBe(true);
+    });
+  });
+
+  // ===== 2. 対象FLGが「0」の場合、false を返す =====
+  describe('対象FLGが「0」の場合、false を返す', () => {
+    test('UT-E06: 対象FLGが「0」の場合、false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: '0'
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E07: 対象FLGが「0 」（スペース付き）の場合、false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: '0 '
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E08: 対象FLGが数値 0 の場合、false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: 0
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+  });
+
+  // ===== 3. 対象FLGが不正な値の場合、false を返す =====
+  describe('対象FLGが不正な値の場合、false を返す', () => {
+    test('UT-E09: 対象FLGが null の場合、false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: null
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E10: 対象FLGが undefined の場合、false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: undefined
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E11: 対象FLGが空文字列「」の場合、false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: ''
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E12: 対象FLGが「11」の場合、正確に「1」のみという条件に不一致のため false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: '11'
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E13: 対象FLGが「1.0」の場合、false を返すこと（正確に「1」のみ）', () => {
+      const record = {
+        [COL.targetFlg]: '1.0'
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E14: 対象FLGが「 10 」の場合、false を返すこと（正確に「1」のみ）', () => {
+      const record = {
+        [COL.targetFlg]: ' 10 '
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E15: 対象FLGが「yes」の場合、false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: 'yes'
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E16: 対象FLGが「true」の場合、false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: 'true'
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E17: 対象FLGが 2 以上の数値の場合、false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: 2
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+  });
+
+  // ===== 4. record が不正な値の場合 =====
+  describe('record が不正な値の場合', () => {
+    test('UT-E18: record が null の場合、エラーが発生すること（対象FLG キー参照時）', () => {
+      expect(() => isEligible(null)).toThrow();
+    });
+
+    test('UT-E19: record が undefined の場合、エラーが発生すること（対象FLG キー参照時）', () => {
+      expect(() => isEligible(undefined)).toThrow();
+    });
+
+    test('UT-E20: record が空オブジェクト {} で、対象FLG キーが存在しない場合、false を返すこと', () => {
+      const record = {};
+      expect(isEligible(record)).toBe(false);
+    });
+
+    test('UT-E21: record が { 対象FLG: undefined } の場合、false を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: undefined
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+  });
+
+  // ===== 5. COL.targetFlg キー参照の動作 =====
+  describe('COL.targetFlg キー参照の動作', () => {
+    test('UT-E22: COL.targetFlg キー（「対象FLG」）で正確にアクセスされること', () => {
+      const record = {
+        '対象FLG': '1'
+      };
+      expect(isEligible(record)).toBe(true);
+    });
+
+    test('UT-E23: 誤ったキー名（例：「対象フラグ」）では認識されない場合、false を返すこと', () => {
+      const record = {
+        '対象フラグ': '1'
+      };
+      expect(isEligible(record)).toBe(false);
+    });
+  });
+
+  // ===== 6. 複合的なエッジケース =====
+  describe('複合的なエッジケース', () => {
+    test('UT-E24: 対象FLGの値が多くのスペース「   1   」の場合、true を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: '   1   '
+      };
+      expect(isEligible(record)).toBe(true);
+    });
+
+    test('UT-E25: 対象FLGの値がタブを含む「\\t1\\t」の場合、trim() で処理されて true を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: '\t1\t'
+      };
+      expect(isEligible(record)).toBe(true);
+    });
+
+    test('UT-E26: 対象FLGの値が改行を含む「\\n1」の場合、trim() で処理されて true を返すこと', () => {
+      const record = {
+        [COL.targetFlg]: '\n1'
+      };
+      expect(isEligible(record)).toBe(true);
+    });
+
+    test('UT-E27: 複数の工番を持つレコードでも、対象FLG フィールドだけが検査されること', () => {
+      const record = {
+        '工番': 'W001',
+        '社員番号': 'E001',
+        [COL.targetFlg]: '1'
+      };
+      expect(isEligible(record)).toBe(true);
     });
   });
 });
