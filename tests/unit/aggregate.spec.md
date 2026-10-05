@@ -193,6 +193,33 @@
 
 ---
 
+## 6. buildRanking() テストケース
+
+| ケースID | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
+| :--- | :--- | :--- | :--- | :--- |
+| **UT-BR-01** | 正常系 | 対象工番のみの社員1名でランキング計算 | records: [{社員番号: "E001", 工番: "W001", 対象FLG: "1", 対工期: "80", 総労働時間: 100, ...}], employeeMaster: {employees: {E001: {emp_name: "太郎", dept_cd: "D001", target_type: "対象"}}} | 順位1、社員名「太郎」、品質pt>0、生産性=100、不備=false |
+| **UT-BR-02** | 正常系 | 対象外工番のみの社員でランキング計算 | records: [{社員番号: "E002", 工番: "W002", 対象FLG: "0", 総労働時間: 50, ...}] | 不備: true、品質: 0、生産性: 0、収益力: 0 |
+| **UT-BR-03** | 正常系 | 対象工番と対象外工番の混在 | records: [{E001, W001, 対象FLG: "1", 総労働時間: 100}, {E001, W002, 対象FLG: "0", 総労働時間: 50}] | E001の生産性 = (100 / 150) * 100 = 66.67、不備=false |
+| **UT-BR-04** | 正常系 | 複数社員のランキング計算＋同点処理 | records: 2社員で同じ合計pt、employeeMaster: {employees: {E001: {...}, E002: {...}}} | 両社員の順位が同じ値、次の社員の順位がスキップ |
+| **UT-BR-05** | 正常系 | 上長加点の加算 | records: [{E001, ...}], employeeOverrides: {E001: {johoKaten: 10}}, employeeMaster: {employees: {E001: {...}}} | E001の合計 = 品質 + 生産性 + 収益力 + 10 |
+| **UT-BR-06** | 正常系 | 賞判定の付与 | ranking: [1位から150位の社員データ] | 1位: トップ賞、20位: 金賞、50位: 銀賞、100位: 銅賞、150位: 期待賞 |
+| **UT-BR-07** | エッジケース | 空のレコード配列 | records: [], masters: {quality: [], scale: [], awards: []} | [] が返ること |
+| **UT-BR-08** | エッジケース | 社員マスタに存在しない社員 | records: [{社員番号: "E999", ...}], employeeMaster: {...}（E999なし） | E999が処理対象外となるか、空文字列で処理 |
+| **UT-BR-09** | エッジケース | 対工期が空欄・非数値 | records: [{対工期: "", ...}, {対工期: "#DIV/0!", ...}] | 対工期を 0 として計算、またはスキップ |
+| **UT-BR-10** | 正常系 | 生産性計算（対象時間/全時間）| records: [{E001, W001, 対象FLG: "1", 総労働時間: 100}, {E001, W002, 対象FLG: "0", 総労働時間: 50}] | 生産性 = (100 / 150) * 100 = 66.67% |
+| **UT-BR-11** | 正常系 | 品質ポイント計算（平均対工期からマスタ参照） | records: [{対工期: "60%"}, {対工期: "80%"}], masters: {quality: [...]} | 平均対工期 = 70%、該当する品質ptを取得 |
+| **UT-BR-12** | 正常系 | 収益力計算（収益金額の合計からマスタ参照） | records: [{収益金額: 100000}, {収益金額: 150000}], masters: {scale: [...]} | 合計 250000円、該当する収益力ptを取得 |
+| **UT-BR-13** | 正常系 | 後方互換性：旧形式の引数で呼び出し | buildRanking(records, masters, excludedIds, allWorks, ..., 13個の引数) | 新形式と同じ結果が返ること |
+| **UT-BR-14** | 正常系 | allWorksWithHours ベースの処理フロー | allWorksWithHoursMap: Map<empId, Map<workNo, {工番名, 時間}>> | 対象工番の計算が正確に行われること |
+| **UT-BR-15** | エッジケース | allWorksWithHours が空 Map | allWorksWithHoursMap: Map() （空） | フォールバック：records ベースの処理 |
+| **UT-BR-16** | 正常系 | projectOverrides による対象/対象外上書き | projectOverridesMap: Map<workNo, {empId: {isTarget: false}}} | overridesが優先され、CSVの対象FLGを上書き |
+| **UT-BR-17** | 正常系 | projectOverrides による対工期上書き | projectOverridesMap: Map<workNo, {empId: {progress: 75}}} | 対工期が75%に変更、品質ptが再計算 |
+| **UT-BR-18** | 正常系 | 部署マスタから部署名を参照 | departmentMaster: {items: [{deptCd: "D001", deptName: "営業部"}]}, records: [{部署コード: "D001"}] | 部署名「営業部」がランキングに含まれること |
+| **UT-BR-19** | 正常系 | ツールチップ用の targetDetails 統計値計算 | records: [対象工番データ] | targetDetails.items、targetDetails.avgProgress、targetDetails.qualityPoints が計算される |
+| **UT-BR-20** | 正常系 | 小数2桁丸め（round2）の正確性 | 品質: 66.667、生産性: 83.334、収益力: 44.445 | 品質: 66.67、生産性: 83.33、収益力: 44.45 に丸められること |
+
+---
+
 ## テスト実行方法
 
 ```bash

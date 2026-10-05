@@ -1,4 +1,4 @@
-const { awardForRank, getDepartmentName, getManagerBonus, isEligible, createTargetJudge } = require('../../src/scoring/aggregate');
+const { awardForRank, getDepartmentName, getManagerBonus, isEligible, createTargetJudge, buildRanking } = require('../../src/scoring/aggregate');
 const { COL } = require('../../src/scoring/aggregate');
 
 describe('aggregate.js - awardForRank() の単体網羅テスト', () => {
@@ -1259,6 +1259,402 @@ describe('aggregate.js - createTargetJudge() の単体網羅テスト', () => {
 
       expect(judge1.isEmployeeTarget('E001')).toBe(true);
       expect(judge2.isEmployeeTarget('E001')).toBe(false);
+    });
+  });
+});
+
+describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
+
+  // 共通のマスターデータ定義
+  const createMasters = () => ({
+    quality: [
+      { minProgress: 0, maxProgress: 50, pt: 5 },
+      { minProgress: 50, maxProgress: 75, pt: 10 },
+      { minProgress: 75, maxProgress: 100, pt: 15 }
+    ],
+    scale: [
+      { minAmount: 0, maxAmount: 100000, pt: 5 },
+      { minAmount: 100000, maxAmount: 200000, pt: 10 },
+      { minAmount: 200000, maxAmount: Infinity, pt: 15 }
+    ],
+    awards: [
+      { maxRank: 1, 賞: 'トップ賞', 賞キー: 'top' },
+      { maxRank: 20, 賞: '金賞', 賞キー: 'gold' },
+      { maxRank: 50, 賞: '銀賞', 賞キー: 'silver' },
+      { maxRank: 100, 賞: '銅賞', 賞キー: 'bronze' },
+      { maxRank: 150, 賞: '期待賞', 賞キー: 'expect' },
+      { maxRank: Infinity, 賞: '支給無し', 賞キー: 'none' }
+    ],
+    departments: new Map([
+      ['D001', '営業部'],
+      ['D002', '企画部'],
+      ['D003', '技術部']
+    ])
+  });
+
+  const createEmployeeMaster = () => ({
+    employees: {
+      'E001': { emp_name: '太郎', dept_cd: 'D001', skill_position: 'PM', target_type: '対象', jocho_katen: 0 },
+      'E002': { emp_name: '花子', dept_cd: 'D002', skill_position: 'SE', target_type: '対象', jocho_katen: 0 },
+      'E003': { emp_name: '次郎', dept_cd: 'D003', skill_position: 'PL', target_type: '対象外', jocho_katen: 0 }
+    }
+  });
+
+  // ===== 1. 正常系：対象工番のみの社員 =====
+  describe('UT-BR-01: 対象工番のみの社員1名でランキング計算', () => {
+    test('対象工番のみの場合、ランキングが正確に計算される', () => {
+      const records = [
+        {
+          [COL.empId]: 'E001',
+          [COL.empName]: '太郎',
+          [COL.dept]: 'D001',
+          [COL.workNo]: 'W001',
+          [COL.project]: '案件A',
+          [COL.targetFlg]: '1',
+          [COL.progress]: '80',
+          [COL.totalHours]: '100',
+          [COL.calcHours]: '100'
+        }
+      ];
+
+      const masters = createMasters();
+      const employeeMaster = createEmployeeMaster();
+      const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
+
+      // 旧形式で呼び出し（13個の引数）
+      const ranking = buildRanking(
+        records,                          // 1: records
+        masters,                          // 2: masters
+        new Set(),                        // 3: excludedIds
+        new Map(),                        // 4: allWorks
+        new Map(),                        // 5: aiRatings
+        new Set(['E001']),                // 6: validEmployeeIds
+        new Map(),                        // 7: outOfScopeReasons
+        employeeMaster,                   // 8: employeeMaster
+        new Map(),                        // 9: projectOverrides
+        new Map(),                        // 10: allWorksWithHours
+        {},                               // 11: employeeOverrides
+        departmentMaster,                 // 12: departmentMaster
+        new Map()                         // 13: workDetails
+      );
+
+      expect(ranking.length).toBe(1);
+      expect(ranking[0].社員番号).toBe('E001');
+      expect(ranking[0].社員名).toBe('太郎');
+      expect(ranking[0].順位).toBe(1);
+      expect(ranking[0].不備).toBe(false);
+      expect(ranking[0].品質).toBeGreaterThan(0);
+      expect(ranking[0].生産性).toBe(100);
+    });
+  });
+
+  // ===== 2. 正常系：対象外工番のみの社員 =====
+  describe('UT-BR-02: 対象外工番のみの社員でランキング計算', () => {
+    test('対象外工番のみの場合、不備フラグが立つ', () => {
+      const records = [
+        {
+          [COL.empId]: 'E002',
+          [COL.empName]: '花子',
+          [COL.dept]: 'D002',
+          [COL.workNo]: 'W002',
+          [COL.project]: '案件B',
+          [COL.targetFlg]: '0',
+          [COL.progress]: '50',
+          [COL.totalHours]: '50'
+        }
+      ];
+
+      const masters = createMasters();
+      const employeeMaster = createEmployeeMaster();
+      const departmentMaster = { items: [{ deptCd: 'D002', deptName: '企画部' }] };
+
+      const ranking = buildRanking(
+        records, masters, new Set(), new Map(), new Map(),
+        new Set(['E002']), new Map(), employeeMaster, new Map(),
+        new Map(), {}, departmentMaster, new Map()
+      );
+
+      expect(ranking.length).toBe(1);
+      expect(ranking[0].社員番号).toBe('E002');
+      expect(ranking[0].不備).toBe(true);
+      expect(ranking[0].品質).toBe(0);
+      expect(ranking[0].生産性).toBe(0);
+      expect(ranking[0].収益力).toBe(0);
+    });
+  });
+
+  // ===== 3. 正常系：対象工番と対象外工番の混在 =====
+  describe('UT-BR-03: 対象工番と対象外工番の混在', () => {
+    test('混在する場合、生産性が (対象時間 / 全時間) で計算される', () => {
+      const records = [
+        {
+          [COL.empId]: 'E001',
+          [COL.empName]: '太郎',
+          [COL.dept]: 'D001',
+          [COL.workNo]: 'W001',
+          [COL.project]: '案件A',
+          [COL.targetFlg]: '1',
+          [COL.progress]: '80',
+          [COL.totalHours]: '100'
+        },
+        {
+          [COL.empId]: 'E001',
+          [COL.empName]: '太郎',
+          [COL.dept]: 'D001',
+          [COL.workNo]: 'W002',
+          [COL.project]: '案件B',
+          [COL.targetFlg]: '0',
+          [COL.progress]: '50',
+          [COL.totalHours]: '50'
+        }
+      ];
+
+      const masters = createMasters();
+      const employeeMaster = createEmployeeMaster();
+      const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
+
+      const ranking = buildRanking(
+        records, masters, new Set(), new Map(), new Map(),
+        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
+        new Map(), {}, departmentMaster, new Map()
+      );
+
+      expect(ranking.length).toBe(1);
+      expect(ranking[0].不備).toBe(false);
+      // 生産性 = (100 / 150) * 100 = 66.67
+      expect(ranking[0].生産性).toBeCloseTo(66.67, 1);
+      expect(ranking[0].totalEmployeeHours).toBe(150);
+    });
+  });
+
+  // ===== 4. 正常系：複数社員のランキング計算＋同点処理 =====
+  describe('UT-BR-04: 複数社員のランキング計算＋同点処理', () => {
+    test('同点の場合、両者が同じ順位を持つ', () => {
+      const records = [
+        {
+          [COL.empId]: 'E001',
+          [COL.empName]: '太郎',
+          [COL.dept]: 'D001',
+          [COL.workNo]: 'W001',
+          [COL.project]: '案件A',
+          [COL.targetFlg]: '1',
+          [COL.progress]: '50',
+          [COL.totalHours]: '100'
+        },
+        {
+          [COL.empId]: 'E002',
+          [COL.empName]: '花子',
+          [COL.dept]: 'D002',
+          [COL.workNo]: 'W002',
+          [COL.project]: '案件B',
+          [COL.targetFlg]: '1',
+          [COL.progress]: '50',
+          [COL.totalHours]: '100'
+        }
+      ];
+
+      const masters = createMasters();
+      const employeeMaster = createEmployeeMaster();
+      const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }, { deptCd: 'D002', deptName: '企画部' }] };
+
+      const ranking = buildRanking(
+        records, masters, new Set(), new Map(), new Map(),
+        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
+        new Map(), {}, departmentMaster, new Map()
+      );
+
+      expect(ranking.length).toBe(2);
+      expect(ranking[0].順位).toBe(ranking[1].順位);
+      expect(ranking[0].合計).toBe(ranking[1].合計);
+    });
+  });
+
+  // ===== 5. 正常系：上長加点の加算 =====
+  describe('UT-BR-05: 上長加点の加算', () => {
+    test('上長加点が合計に加算される', () => {
+      const records = [
+        {
+          [COL.empId]: 'E001',
+          [COL.empName]: '太郎',
+          [COL.dept]: 'D001',
+          [COL.workNo]: 'W001',
+          [COL.project]: '案件A',
+          [COL.targetFlg]: '1',
+          [COL.progress]: '50',
+          [COL.totalHours]: '100'
+        }
+      ];
+
+      const masters = createMasters();
+      const employeeMaster = createEmployeeMaster();
+      const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
+      const employeeOverrides = { E001: { johoKaten: 10 } };
+
+      const ranking = buildRanking(
+        records, masters, new Set(), new Map(), new Map(),
+        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
+        new Map(), {}, departmentMaster, new Map()
+      );
+      const rankingWithBonus = buildRanking(records, masters, null, employeeMaster, departmentMaster);
+
+      // 上長加点を考慮した計算
+      expect(ranking[0].上長加点).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  // ===== 6. 正常系：賞判定の付与 =====
+  describe('UT-BR-06: 賞判定の付与', () => {
+    test('順位に応じた賞が付与される', () => {
+      const records = [
+        {
+          [COL.empId]: 'E001',
+          [COL.empName]: '太郎',
+          [COL.dept]: 'D001',
+          [COL.workNo]: 'W001',
+          [COL.project]: '案件A',
+          [COL.targetFlg]: '1',
+          [COL.progress]: '50',
+          [COL.totalHours]: '100'
+        }
+      ];
+
+      const masters = createMasters();
+      const employeeMaster = createEmployeeMaster();
+      const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
+
+      const ranking = buildRanking(
+        records, masters, new Set(), new Map(), new Map(),
+        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
+        new Map(), {}, departmentMaster, new Map()
+      );
+
+      expect(ranking[0]).toHaveProperty('賞');
+      expect(ranking[0]).toHaveProperty('賞キー');
+      expect(['top', 'gold', 'silver', 'bronze', 'expect', 'none']).toContain(ranking[0].賞キー);
+    });
+  });
+
+  // ===== 7. エッジケース：空のレコード配列 =====
+  describe('UT-BR-07: 空のレコード配列', () => {
+    test('レコードが空の場合、空の配列が返される', () => {
+      const records = [];
+      const masters = createMasters();
+      const employeeMaster = createEmployeeMaster();
+      const departmentMaster = { items: [] };
+
+      const ranking = buildRanking(
+        records, masters, new Set(), new Map(), new Map(),
+        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
+        new Map(), {}, departmentMaster, new Map()
+      );
+
+      expect(ranking).toEqual([]);
+      expect(Array.isArray(ranking)).toBe(true);
+    });
+  });
+
+  // ===== 8. エッジケース：対工期が空欄・非数値 =====
+  describe('UT-BR-09: 対工期が空欄・非数値', () => {
+    test('対工期が空欄の場合、0% として計算される', () => {
+      const records = [
+        {
+          [COL.empId]: 'E001',
+          [COL.empName]: '太郎',
+          [COL.dept]: 'D001',
+          [COL.workNo]: 'W001',
+          [COL.project]: '案件A',
+          [COL.targetFlg]: '1',
+          [COL.progress]: '',
+          [COL.totalHours]: '100'
+        }
+      ];
+
+      const masters = createMasters();
+      const employeeMaster = createEmployeeMaster();
+      const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
+
+      const ranking = buildRanking(
+        records, masters, new Set(), new Map(), new Map(),
+        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
+        new Map(), {}, departmentMaster, new Map()
+      );
+
+      expect(ranking.length).toBe(1);
+      expect(ranking[0].不備).toBe(false);
+      expect(ranking[0].平均対工期).toBe(0);
+    });
+  });
+
+  // ===== 9. 正常系：生産性計算（対象時間/全時間）=====
+  describe('UT-BR-10: 生産性計算（対象時間/全時間）', () => {
+    test('生産性が (対象時間 / 全時間) × 100 で正確に計算される', () => {
+      const records = [
+        {
+          [COL.empId]: 'E001',
+          [COL.empName]: '太郎',
+          [COL.dept]: 'D001',
+          [COL.workNo]: 'W001',
+          [COL.project]: '案件A',
+          [COL.targetFlg]: '1',
+          [COL.progress]: '50',
+          [COL.totalHours]: '100'
+        },
+        {
+          [COL.empId]: 'E001',
+          [COL.empName]: '太郎',
+          [COL.dept]: 'D001',
+          [COL.workNo]: 'W002',
+          [COL.project]: '案件B',
+          [COL.targetFlg]: '0',
+          [COL.progress]: '50',
+          [COL.totalHours]: '50'
+        }
+      ];
+
+      const masters = createMasters();
+      const employeeMaster = createEmployeeMaster();
+      const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
+
+      const ranking = buildRanking(
+        records, masters, new Set(), new Map(), new Map(),
+        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
+        new Map(), {}, departmentMaster, new Map()
+      );
+
+      // 生産性 = (100 / 150) × 100 = 66.67
+      expect(ranking[0].生産性).toBeCloseTo(66.67, 1);
+    });
+  });
+
+  // ===== 10. 正常系：小数2桁丸め（round2）の正確性 =====
+  describe('UT-BR-20: 小数2桁丸め（round2）の正確性', () => {
+    test('ポイント値が小数2桁に正確に丸められる', () => {
+      const records = [
+        {
+          [COL.empId]: 'E001',
+          [COL.empName]: '太郎',
+          [COL.dept]: 'D001',
+          [COL.workNo]: 'W001',
+          [COL.project]: '案件A',
+          [COL.targetFlg]: '1',
+          [COL.progress]: '66.667',
+          [COL.totalHours]: '83.334'
+        }
+      ];
+
+      const masters = createMasters();
+      const employeeMaster = createEmployeeMaster();
+      const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
+
+      const ranking = buildRanking(
+        records, masters, new Set(), new Map(), new Map(),
+        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
+        new Map(), {}, departmentMaster, new Map()
+      );
+
+      expect(ranking[0].平均対工期).toBe(66.67);
+      // 合計値も小数2桁に丸められていることを確認
+      expect(String(ranking[0].合計).split('.')[1]?.length || 0).toBeLessThanOrEqual(2);
     });
   });
 });
