@@ -998,4 +998,4 @@ function csvRowsToText(rows) {
   }).join('\n');
 }
 
-module.exports = { buildRanking, awardForRank, rankingToCsv, csvRowsToText, COL, createTargetJudge, isEligible };
+module.exports = { buildRanking, awardForRank, rankingToCsv, csvRowsToText, COL, createTargetJudge, isEligible, getEmployeeAttribute, getDepartmentName };
