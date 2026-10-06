@@ -171,7 +171,6 @@ async function init() {
   initEditModal();
   initPrintButton();
   initPublishButton();
-  await renderRules(); // API からルール定義を取得して描画
   try {
     // 【v5.4.0】URL パラメータ ?period=... をチェック
     const urlParams = new URLSearchParams(window.location.search);
@@ -179,6 +178,9 @@ async function init() {
 
     // 【v7.2.9修復】グローバル変数に保存（タブ切り替え後も period を維持）
     currentPeriodKey = periodKey;
+
+    // 【v7.3.x修復】currentPeriodKey を設定してから renderRules() を呼ぶ（アーカイブ対応）
+    await renderRules(); // API からルール定義を取得して描画
 
     // 管理者モードと一般モード＋アーカイブ表示の分岐
     let apiUrl;
@@ -1512,7 +1514,8 @@ async function renderRules() {
     if (isAdminMode) {
       res = await adminFetch('/api/admin/rules');
     } else {
-      res = await fetch('/api/rules');
+      const periodParam = currentPeriodKey ? `?period=${currentPeriodKey}` : '';
+      res = await fetch(`/api/rules${periodParam}`);
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rulesData = await res.json();

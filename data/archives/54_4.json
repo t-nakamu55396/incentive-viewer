@@ -4,7 +4,7 @@
   "periodLabel": "2026/01～2026/03",
   "termNo": 54,
   "quarter": "第4四半期",
-  "savedAt": "2026-10-02T11:01:05.780Z",
+  "savedAt": "2026-10-02T11:48:56.232Z",
   "ranking": {
     "ranking": [
       {
@@ -80716,7 +80716,7 @@
       "periodKey": "54_4",
       "updatedAt": "2026-10-02T01:52:36.146Z"
     },
-    "generatedAt": "2026-10-02T01:52:36.343Z",
+    "generatedAt": "2026-10-02T02:21:44.813Z",
     "totalEmployees": 151,
     "excludedEmployeesCount": 0,
     "employeeMaster": {
@@ -82497,9 +82497,9 @@
   },
   "rules": {
     "header": {
-      "title": "システム開発 インセンティブ制度について",
+      "title": "システム開発 インセンティブ制度について　■",
       "date": "2026年4月1日",
-      "department": "事業推進本部 / デジタル開発・運用本部",
+      "department": "事業推進本部 / デジタル開発・運用本部　■",
       "pillars": [
         {
           "text": "品質（質）",
