@@ -1300,9 +1300,10 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
     }
   });
 
-  // ===== 1. 正常系：対象工番のみの社員 =====
-  describe('UT-BR-01: 対象工番のみの社員1名でランキング計算', () => {
-    test('対象工番のみの場合、ランキングが正確に計算される', () => {
+  describe('buildRanking', () => {
+    // ===== 正常系 =====
+    describe('正常系', () => {
+      test('UT-BR-01: 対象工番のみの社員1名でランキング計算 - 対象工番のみの場合、ランキングが正確に計算される', () => {
       const records = [
         {
           [COL.empId]: 'E001',
@@ -1338,12 +1339,9 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       expect(ranking[0].不備).toBe(false);
       expect(ranking[0].品質).toBeGreaterThan(0);
       expect(ranking[0].生産性).toBe(100);
-    });
-  });
+      });
 
-  // ===== 2. 正常系：対象外工番のみの社員 =====
-  describe('UT-BR-02: 対象外工番のみの社員でランキング計算', () => {
-    test('対象外工番のみの場合、不備フラグが立つ', () => {
+      test('UT-BR-02: 対象外工番のみの社員でランキング計算 - 対象外工番のみの場合、不備フラグが立つ', () => {
       const records = [
         {
           [COL.empId]: 'E002',
@@ -1381,12 +1379,9 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       expect(ranking[0].品質).toBe(0);
       expect(ranking[0].生産性).toBe(0);
       expect(ranking[0].収益力).toBe(0);
-    });
-  });
+      });
 
-  // ===== 3. 正常系：対象工番と対象外工番の混在 =====
-  describe('UT-BR-03: 対象工番と対象外工番の混在', () => {
-    test('混在する場合、生産性が (対象時間 / 全時間) で計算される', () => {
+      test('UT-BR-03: 対象工番と対象外工番の混在 - 混在する場合、生産性が (対象時間 / 全時間) で計算される', () => {
       const records = [
         {
           [COL.empId]: 'E001',
@@ -1433,12 +1428,9 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       // 生産性 = (100 / 150) * 100 = 66.67
       expect(ranking[0].生産性).toBeCloseTo(66.67, 1);
       expect(ranking[0].totalEmployeeHours).toBe(150);
-    });
-  });
+      });
 
-  // ===== 4. 正常系：複数社員のランキング計算＋同点処理 =====
-  describe('UT-BR-04: 複数社員のランキング計算＋同点処理', () => {
-    test('同点の場合、両者が同じ順位を持つ', () => {
+      test('UT-BR-04: 複数社員のランキング計算＋同点処理 - 同点の場合、両者が同じ順位を持つ', () => {
       const records = [
         {
           [COL.empId]: 'E001',
@@ -1484,12 +1476,9 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       expect(ranking.length).toBe(2);
       expect(ranking[0].順位).toBe(ranking[1].順位);
       expect(ranking[0].合計).toBe(ranking[1].合計);
-    });
-  });
+      });
 
-  // ===== 5. 正常系：上長加点の加算 =====
-  describe('UT-BR-05: 上長加点の加算', () => {
-    test('上長加点が合計に加算される', () => {
+      test('UT-BR-05: 上長加点の加算 - 上長加点が合計に加算される', () => {
       const records = [
         {
           [COL.empId]: 'E001',
@@ -1529,12 +1518,9 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       expect(ranking.length).toBe(1);
       expect(ranking[0].上長加点).toBe(10);
       expect(ranking[0].合計).toBeGreaterThan(0);
-    });
-  });
+      });
 
-  // ===== 6. 正常系：賞判定の付与 =====
-  describe('UT-BR-06: 賞判定の付与', () => {
-    test('順位に応じた賞が付与される', () => {
+      test('UT-BR-06: 賞判定の付与 - 順位に応じた賞が付与される', () => {
       const records = [
         {
           [COL.empId]: 'E001',
@@ -1569,12 +1555,12 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       expect(ranking[0]).toHaveProperty('賞');
       expect(ranking[0]).toHaveProperty('賞キー');
       expect(['top', 'gold', 'silver', 'bronze', 'expect', 'none']).toContain(ranking[0].賞キー);
+      });
     });
-  });
 
-  // ===== 7. エッジケース：空のレコード配列 =====
-  describe('UT-BR-07: 空のレコード配列', () => {
-    test('レコードが空の場合、空の配列が返される', () => {
+    // ===== エッジケース =====
+    describe('エッジケース', () => {
+      test('UT-BR-07: 空のレコード配列 - レコードが空の場合、空の配列が返される', () => {
       const records = [];
       const masters = createMasters();
       const employeeMaster = createEmployeeMaster();
@@ -1594,12 +1580,9 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
 
       expect(ranking).toEqual([]);
       expect(Array.isArray(ranking)).toBe(true);
-    });
-  });
+      });
 
-  // ===== 8. エッジケース：対工期が空欄・非数値 =====
-  describe('UT-BR-09: 対工期が空欄・非数値', () => {
-    test('対工期が空欄の場合、0% として計算される', () => {
+      test('UT-BR-09: 対工期が空欄・非数値 - 対工期が空欄の場合、0% として計算される', () => {
       const records = [
         {
           [COL.empId]: 'E001',
@@ -1634,12 +1617,9 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       expect(ranking.length).toBe(1);
       expect(ranking[0].不備).toBe(false);
       expect(ranking[0].平均対工期).toBe(0);
-    });
-  });
+      });
 
-  // ===== 9. 正常系：生産性計算（対象時間/全時間）=====
-  describe('UT-BR-10: 生産性計算（対象時間/全時間）', () => {
-    test('生産性が (対象時間 / 全時間) × 100 で正確に計算される', () => {
+      test('UT-BR-10: 生産性計算（対象時間/全時間） - 生産性が (対象時間 / 全時間) × 100 で正確に計算される', () => {
       const records = [
         {
           [COL.empId]: 'E001',
@@ -1683,12 +1663,9 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
 
       // 生産性 = (100 / 150) × 100 = 66.67
       expect(ranking[0].生産性).toBeCloseTo(66.67, 1);
-    });
-  });
+      });
 
-  // ===== 10. 正常系：小数2桁丸め（round2）の正確性 =====
-  describe('UT-BR-20: 小数2桁丸め（round2）の正確性', () => {
-    test('ポイント値が小数2桁に正確に丸められる', () => {
+      test('UT-BR-20: 小数2桁丸め（round2）の正確性 - ポイント値が小数2桁に正確に丸められる', () => {
       const records = [
         {
           [COL.empId]: 'E001',
@@ -1723,6 +1700,7 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       expect(ranking[0].平均対工期).toBe(66.67);
       // 合計値も小数2桁に丸められていることを確認
       expect(String(ranking[0].合計).split('.')[1]?.length || 0).toBeLessThanOrEqual(2);
+      });
     });
   });
 });
