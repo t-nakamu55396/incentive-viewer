@@ -3509,6 +3509,17 @@ async function openEditModal(employeeId) {
     // 対象工番（details）を表示
     // 【修復v3.0.5】user_overrides の工番別フラグを反映
     if (emp.details && emp.details.length > 0) {
+      // 【v7.3.x新規】工番明細をソート（第1ソートキー: isFromAllData、第2以降: CSV元の順序保持）
+      // isFromAllData=false（CSV登録工番）を上に、その後isFromAllData=true（ALL由来工番）
+      emp.details.sort((a, b) => {
+        // 第1ソート: isFromAllData（false を上に）
+        if (a.isFromAllData !== b.isFromAllData) {
+          return a.isFromAllData ? 1 : -1;  // false が上（昇順）
+        }
+        // 第2以降: 元のCSV行順を保持（JavaScriptの安定ソートで自動保持）
+        return 0;
+      });
+
       emp.details.forEach((originalDetail, idx) => {
         // 【v5.0.6修復】クロージャー内の参照を確実に保つため、ローカル変数で参照を確保
         const detail = Object.assign({}, originalDetail);
@@ -3663,8 +3674,10 @@ async function openEditModal(employeeId) {
       // 【v5.0.5新規】総労働時間と収益対応時間を再計算
       updateModalSummary();
     });
-    // 初期状態：チェックOFF → ALL工番非表示
-    showAllProjectsCheckbox.checked = false;
+    // 初期状態：チェックON → ALL工番を初期表示
+    showAllProjectsCheckbox.checked = true;
+    // 【v7.3.x修復】チェックボックス ON に設定後、change イベントを手動発火させて ALL工番を表示
+    showAllProjectsCheckbox.dispatchEvent(new Event('change'));
   }
 
   // 【v5.0.5新規】工番明細の対象チェックボックス change イベントで再計算

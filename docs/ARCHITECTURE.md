@@ -12,7 +12,7 @@
 - **起動方法**: `npm start` または `npm run dev`
 - **URL**: http://localhost:3001
 - **技術スタック**: Node.js + Express + バニラ JavaScript + Tailwind CSS
-- **最新バージョン**: v7.3.15
+- **最新バージョン**: v7.3.16
 
 ---
 
@@ -169,11 +169,25 @@ buildRanking(
 )
 ```
 
-**パラメータ優先度（判定ロジック）:**
-- 工番対象判定: projectOverrides（unified_store.overrides.projects） > CSV対象FLG
-- 社員対象判定: employee_master.json（target_type） > unified_store.targetFlags > CSV値
-- 上長加点: unified_store.overrides.employees[empId].johoKaten
-- 20時間未満自動対象外: allWorksWithHours の累積時間 < 20 時間
+**工番対象判定の優先度と判定基準（v7.3.8以降）:**
+
+工番が集計対象かどうかは以下の優先度で判定：
+
+1. **自動フィルタリング** (loadFilteredRecordsFromAll):
+   - 工番収支区分: `"00"` (収支対応工番) **OR** `"25"` (ソフトウェア仮勘定工番)
+   - **かつ** 10扱い: `"07"` (システム開発)
+   - **かつ** 時間: **>= 20時間**
+   - これを満たさないレコードは集計対象外
+
+2. **対象FLG自動生成** (aggregate.js):
+   - 上記フィルタを通ったレコードのみで対象FLG が生成される
+   - 対象FLG = `"1"` (対象) または `"0"` (20時間未満の場合)
+
+3. **上長による手修正** (unified_store.overrides.projects):
+   - projectOverrides で社員・工番ごとに isTarget の上書き可能
+
+4. **社員対象判定**: employee_master.json（target_type） > unified_store.targetFlags
+5. **上長加点**: unified_store.overrides.employees[empId].johoKaten
 
 ### 集計対象者
 
@@ -726,6 +740,46 @@ scripts/
   - src/scoring/aggregate.js: rankingToCsv()、csvRowsToText() の JSDoc コメント拡張
 
 - **バージョン**: v7.3.15
+
+---
+
+### v7.3.16：詳細編集モーダル工番明細の初期表示改善＆ソート機能追加
+
+- **【UI改善】詳細編集モーダルの工番明細を初期表示時に全件表示**
+  - 修正内容: 「開発作業外の工番を表示」チェックボックスの初期状態を ON に変更
+  - 修正前: チェック OFF（ALL由来工番非表示）→ ユーザーがチェック ON/OFF 切り替え時に表示更新
+  - 修正後: 初期状態から ALL由来工番を表示 → change イベントを手動発火させて即時反映
+  - 修正ファイル: public/js/app.js
+    - 行 3512-3521: 工番明細ソート処理を追加
+    - 行 3678-3680: チェックボックス初期状態 ON + change イベント手動発火
+
+- **【機能追加】工番明細表示の第1ソートキー追加**
+  - ソート基準（優先度順）:
+    1. **第1キー: isFromAllData** (false 上) → CSV登録工番を上部に集約
+    2. **第2以降: CSV元の行順保持** → JavaScriptの安定ソート利用で同一グループ内の相対順序を保持
+  - 効果: ユーザーがモーダルを開いた時点で、集計対象工番（CSV登録）が上に表示、対象外工番（ALL由来）が下に表示
+  - 修正ロジック:
+    ```javascript
+    emp.details.sort((a, b) => {
+      if (a.isFromAllData !== b.isFromAllData) {
+        return a.isFromAllData ? 1 : -1;  // false(CSV) が上
+      }
+      return 0;  // CSV行順を保持
+    });
+    ```
+
+- **修正ファイル**: public/js/app.js のみ
+  - 新規コード追加: 11行（ソート + イベント発火）
+  - 既存ロジック破壊: なし
+
+- **動作確認済み**:
+  - ✅ 詳細編集モーダル初期表示時に「開発作業外の工番を表示」= ON
+  - ✅ ALL由来工番が初期表示状態で表示される
+  - ✅ 工番明細は CSV登録工番 → ALL由来工番の順で並ぶ
+  - ✅ CSV工番内の相対順序は保持される
+  - ✅ チェック OFF/ON 切り替えで表示/非表示が正常に動作
+
+- **バージョン**: v7.3.16
 
 ---
 
