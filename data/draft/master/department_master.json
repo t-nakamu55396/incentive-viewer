@@ -9,8 +9,8 @@
       "displayOrder": 1,
       "remarks": "",
       "isActive": true,
-      "createdAt": "2026-09-29T06:10:42.370Z",
-      "updatedAt": "2026-09-29T06:10:42.370Z"
+      "createdAt": "2026-10-02T10:42:37.583Z",
+      "updatedAt": "2026-10-02T10:42:37.583Z"
     },
     {
       "id": "dept_HC10",
@@ -19,8 +19,8 @@
       "displayOrder": 2,
       "remarks": "",
       "isActive": true,
-      "createdAt": "2026-09-29T06:10:42.370Z",
-      "updatedAt": "2026-09-29T06:10:42.370Z"
+      "createdAt": "2026-10-02T10:42:37.583Z",
+      "updatedAt": "2026-10-02T10:42:37.583Z"
     },
     {
       "id": "dept_HC60",
@@ -29,8 +29,8 @@
       "displayOrder": 3,
       "remarks": "",
       "isActive": true,
-      "createdAt": "2026-09-29T06:10:42.370Z",
-      "updatedAt": "2026-09-29T06:10:42.370Z"
+      "createdAt": "2026-10-02T10:42:37.583Z",
+      "updatedAt": "2026-10-02T10:42:37.583Z"
     },
     {
       "id": "dept_HC70",
@@ -39,8 +39,8 @@
       "displayOrder": 4,
       "remarks": "",
       "isActive": true,
-      "createdAt": "2026-09-29T06:10:42.370Z",
-      "updatedAt": "2026-09-29T06:10:42.370Z"
+      "createdAt": "2026-10-02T10:42:37.583Z",
+      "updatedAt": "2026-10-02T10:42:37.583Z"
     },
     {
       "id": "dept_KB10",
@@ -49,8 +49,8 @@
       "displayOrder": 5,
       "remarks": "",
       "isActive": true,
-      "createdAt": "2026-09-29T06:10:42.370Z",
-      "updatedAt": "2026-09-29T06:10:42.370Z"
+      "createdAt": "2026-10-02T10:42:37.583Z",
+      "updatedAt": "2026-10-02T10:42:37.583Z"
     },
     {
       "id": "dept_KB20",
@@ -59,8 +59,8 @@
       "displayOrder": 6,
       "remarks": "",
       "isActive": true,
-      "createdAt": "2026-09-29T06:10:42.370Z",
-      "updatedAt": "2026-09-29T06:10:42.370Z"
+      "createdAt": "2026-10-02T10:42:37.583Z",
+      "updatedAt": "2026-10-02T10:42:37.583Z"
     },
     {
       "id": "dept_KB30",
@@ -69,8 +69,8 @@
       "displayOrder": 7,
       "remarks": "",
       "isActive": true,
-      "createdAt": "2026-09-29T06:10:42.370Z",
-      "updatedAt": "2026-09-29T06:10:42.370Z"
+      "createdAt": "2026-10-02T10:42:37.583Z",
+      "updatedAt": "2026-10-02T10:42:37.583Z"
     }
   ]
 }

@@ -8,8 +8,8 @@
       "lowerBound": 120,
       "point": 100,
       "description": "120.00%以上",
-      "createdAt": "2026-10-01T15:50:46.844Z",
-      "updatedAt": "2026-10-01T15:50:46.844Z"
+      "createdAt": "2026-10-02T10:43:40.067Z",
+      "updatedAt": "2026-10-02T10:43:40.067Z"
     },
     {
       "id": "quality_tier_1",
@@ -17,8 +17,8 @@
       "lowerBound": 110,
       "point": 80,
       "description": "110.00%～119.99%",
-      "createdAt": "2026-10-01T15:50:46.844Z",
-      "updatedAt": "2026-10-01T15:50:46.844Z"
+      "createdAt": "2026-10-02T10:43:40.067Z",
+      "updatedAt": "2026-10-02T10:43:40.067Z"
     },
     {
       "id": "quality_tier_1788312277927",
@@ -26,8 +26,8 @@
       "lowerBound": 104,
       "point": 60,
       "description": "104.00%～109.99%",
-      "createdAt": "2026-10-01T15:50:46.844Z",
-      "updatedAt": "2026-10-01T15:50:46.844Z"
+      "createdAt": "2026-10-02T10:43:40.067Z",
+      "updatedAt": "2026-10-02T10:43:40.067Z"
     },
     {
       "id": "quality_tier_3",
@@ -35,8 +35,8 @@
       "lowerBound": 98,
       "point": 40,
       "description": "98.00%～103.99%",
-      "createdAt": "2026-10-01T15:50:46.844Z",
-      "updatedAt": "2026-10-01T15:50:46.844Z"
+      "createdAt": "2026-10-02T10:43:40.067Z",
+      "updatedAt": "2026-10-02T10:43:40.067Z"
     },
     {
       "id": "quality_tier_4",
@@ -44,8 +44,8 @@
       "lowerBound": null,
       "point": 0,
       "description": "97.99%未満",
-      "createdAt": "2026-10-01T15:50:46.844Z",
-      "updatedAt": "2026-10-01T15:50:46.844Z"
+      "createdAt": "2026-10-02T10:43:40.067Z",
+      "updatedAt": "2026-10-02T10:43:40.067Z"
     }
   ]
 }

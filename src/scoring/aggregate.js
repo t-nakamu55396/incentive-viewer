@@ -113,9 +113,9 @@ function getDepartmentName(deptCd, departmentMaster) {
 function getManagerBonus(empId, employeeOverrides = {}, employeeMaster = {}) {
   if (!empId) return 0;
 
-  // 優先度1: overrides（unified_store）から取得
+  // 優先度1: overrides（unified_store）から取得（jocho_katen または johoKaten の両方に対応）
   if (employeeOverrides && employeeOverrides[empId]) {
-    const bonus = employeeOverrides[empId].johoKaten ?? 0;
+    const bonus = employeeOverrides[empId].jocho_katen ?? employeeOverrides[empId].johoKaten ?? 0;
     if (Number.isFinite(bonus)) return bonus;
   }
 
@@ -325,7 +325,9 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
   let departmentMasterObj = departmentMaster;
   let workDetailsMap = new Map();
   const sysCfg = loadSystemConfig('public');
-  if (arguments.length > 4) {
+  // 旧形式判別：arguments.length > 4 かつ unifiedStore が新形式オブジェクトではない場合
+  const isOldFormat = arguments.length > 4 && !(unifiedStore && typeof unifiedStore === 'object' && 'overrides' in unifiedStore);
+  if (isOldFormat) {
     const excludedIds = arguments[2];
     allWorks = arguments[3];
     const aiRatings = arguments[4];
@@ -365,6 +367,18 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       for (const [workNo, empDict] of Object.entries(unifiedStoreObj.overrides.projects)) {
         projectOverridesMap.set(workNo, empDict);
       }
+    }
+    if (unifiedStoreObj.overrides && unifiedStoreObj.overrides.outOfScopeReasons instanceof Map) {
+      outOfScopeReasonsMap = unifiedStoreObj.overrides.outOfScopeReasons;
+    }
+    if (unifiedStoreObj.allWorksWithHours instanceof Map) {
+      allWorksWithHoursMap = unifiedStoreObj.allWorksWithHours;
+    }
+    if (unifiedStoreObj.overrides && unifiedStoreObj.overrides.employees) {
+      employeeOverridesObj = unifiedStoreObj.overrides.employees;
+    }
+    if (unifiedStoreObj.workDetails instanceof Map) {
+      workDetailsMap = unifiedStoreObj.workDetails;
     }
   }
   // 【v5.0.3修復】社員マスタが真実のソース
@@ -731,40 +745,6 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
 
   return ranking;
 }
-
-/**
- * ランキングデータをCSV形式の行配列に変換する（v2.17.0）
- *
- * 【v7.2.0 以降 未使用】
- * 集計.csv が廃止（自動生成キャッシュから削除）されたため、
- * 現在このコードの呼び出し箇所がない。
- * 将来、CSV エクスポート機能が実装される場合の復活を想定して保持。
- *
- * 出力項目（最小限の列に絞込）:
- *   順位, 部署CD, 部署名, 社員番号, 社員名, スキルポジション,
- *   品質pt, 生産性pt, 収益力pt, 上長加点, 合計pt, 賞名, 支給対象区分
- *
- * 処理ロジック:
- * - 対象者（不備=false）のみを対象に順位を 1 から採番
- * - 対象外者（不備=true）は末尾に「【開発インセンティブ対象外者】」セクションでまとめて出力
- * - CSV出力用のヘッダー行 + データ行を返す
- *
- * @param {Array<Object>} ranking - buildRanking() の出力（順位付き）
- * @returns {Array<Array<string>>} CSV形式の行配列（ヘッダー+データ）
- */
-
-/**
- * 【Phase 3抽出】対象工番の統計値を計算・構築（ツールチップ用）
- *
- * buildRanking() 内で構築する targetDetailStats オブジェクトを独立関数化。
- * 責務: 対象工番・対象外工番の詳細統計値を API レスポンス用に生成。
- *
- * @param {Array<Object>} targetDetails 対象FLG=1 の details 配列
- * @param {Array<Object>} outOfScopeDetails 対象外案件の詳細
- * @param {boolean} 不備 インセンティブ対象外フラグ
- * @param {number} 収益力合計 規模Pt 合計値
- * @param {number} empTotalHours 社員の総労働時間グランド合計
- * @returns {Object} ツールチップ用の詳細統計値
 
 /**
  * ランキングデータをCSV形式の行配列に変換する（v2.17.0）

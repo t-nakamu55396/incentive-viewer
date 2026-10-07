@@ -8,8 +8,8 @@
       "lowerBound": 20000000,
       "point": 70,
       "description": "20,000,000円以上",
-      "createdAt": "2026-09-29T06:01:09.509Z",
-      "updatedAt": "2026-09-29T06:01:09.509Z"
+      "createdAt": "2026-10-02T10:43:48.297Z",
+      "updatedAt": "2026-10-02T10:43:48.297Z"
     },
     {
       "id": "scale_tier_1",
@@ -17,8 +17,8 @@
       "lowerBound": 10000000,
       "point": 50,
       "description": "10,000,000円～19,999,999円",
-      "createdAt": "2026-09-29T06:01:09.509Z",
-      "updatedAt": "2026-09-29T06:01:09.509Z"
+      "createdAt": "2026-10-02T10:43:48.297Z",
+      "updatedAt": "2026-10-02T10:43:48.297Z"
     },
     {
       "id": "scale_tier_2",
@@ -26,8 +26,8 @@
       "lowerBound": 5000000,
       "point": 40,
       "description": "5,000,000円～9,999,999円",
-      "createdAt": "2026-09-29T06:01:09.509Z",
-      "updatedAt": "2026-09-29T06:01:09.509Z"
+      "createdAt": "2026-10-02T10:43:48.297Z",
+      "updatedAt": "2026-10-02T10:43:48.297Z"
     },
     {
       "id": "scale_tier_3",
@@ -35,8 +35,8 @@
       "lowerBound": 3000000,
       "point": 30,
       "description": "3,000,000円～4,999,999円",
-      "createdAt": "2026-09-29T06:01:09.509Z",
-      "updatedAt": "2026-09-29T06:01:09.509Z"
+      "createdAt": "2026-10-02T10:43:48.297Z",
+      "updatedAt": "2026-10-02T10:43:48.297Z"
     },
     {
       "id": "scale_tier_4",
@@ -44,8 +44,8 @@
       "lowerBound": 2000000,
       "point": 20,
       "description": "2,000,000円～2,999,999円",
-      "createdAt": "2026-09-29T06:01:09.509Z",
-      "updatedAt": "2026-09-29T06:01:09.509Z"
+      "createdAt": "2026-10-02T10:43:48.297Z",
+      "updatedAt": "2026-10-02T10:43:48.297Z"
     },
     {
       "id": "scale_tier_5",
@@ -53,8 +53,8 @@
       "lowerBound": 1000000,
       "point": 10,
       "description": "1,000,000円～1,999,999円",
-      "createdAt": "2026-09-29T06:01:09.509Z",
-      "updatedAt": "2026-09-29T06:01:09.509Z"
+      "createdAt": "2026-10-02T10:43:48.297Z",
+      "updatedAt": "2026-10-02T10:43:48.297Z"
     },
     {
       "id": "scale_tier_6",
@@ -62,8 +62,8 @@
       "lowerBound": 500000,
       "point": 5,
       "description": "500,000円～999,999円",
-      "createdAt": "2026-09-29T06:01:09.509Z",
-      "updatedAt": "2026-09-29T06:01:09.509Z"
+      "createdAt": "2026-10-02T10:43:48.297Z",
+      "updatedAt": "2026-10-02T10:43:48.297Z"
     },
     {
       "id": "scale_tier_7",
@@ -71,8 +71,8 @@
       "lowerBound": null,
       "point": 0,
       "description": "499,999円未満",
-      "createdAt": "2026-09-29T06:01:09.509Z",
-      "updatedAt": "2026-09-29T06:01:09.509Z"
+      "createdAt": "2026-10-02T10:43:48.297Z",
+      "updatedAt": "2026-10-02T10:43:48.297Z"
     }
   ]
 }

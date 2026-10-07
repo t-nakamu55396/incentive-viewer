@@ -1421,7 +1421,7 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
         masters: {},
         overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
         allWorksWithHours: new Map([
-          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+          ['E001', new Map([['W001', { 工番名: '案件A', 時間: '100' }], ['W002', { 工番名: '案件B', 時間: '50' }]])]
         ])
       },
         employeeMaster,
@@ -1473,7 +1473,8 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
         masters: {},
         overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
         allWorksWithHours: new Map([
-          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+          ['E001', new Map([['W001', { 工番名: '案件A', 時間: '100' }]])],
+          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '100' }]])]
         ])
       },
         employeeMaster,
@@ -1505,25 +1506,29 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const masters = createMasters();
       const employeeMaster = createEmployeeMaster();
       const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
-      const employeeOverrides = { E001: { johoKaten: 10 } };
 
       const ranking = buildRanking(
         records,
         masters,
         {
         masters: {},
-        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        overrides: {
+          employees: { E001: { jocho_katen: 10 } },
+          projects: {},
+          outOfScopeReasons: new Map()
+        },
         allWorksWithHours: new Map([
-          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+          ['E001', new Map([['W001', { 工番名: '案件A', 時間: '100' }]])]
         ])
       },
         employeeMaster,
         departmentMaster
       );
-      const rankingWithBonus = buildRanking(records, masters, null, employeeMaster, departmentMaster);
 
       // 上長加点を考慮した計算
-      expect(ranking[0].上長加点).toBeGreaterThanOrEqual(0);
+      expect(ranking.length).toBe(1);
+      expect(ranking[0].上長加点).toBe(10);
+      expect(ranking[0].合計).toBeGreaterThan(0);
     });
   });
 
@@ -1554,7 +1559,7 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
         masters: {},
         overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
         allWorksWithHours: new Map([
-          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+          ['E001', new Map([['W001', { 工番名: '案件A', 時間: '100' }]])]
         ])
       },
         employeeMaster,
@@ -1581,9 +1586,7 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
         {
         masters: {},
         overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
-        allWorksWithHours: new Map([
-          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
-        ])
+        allWorksWithHours: new Map([])
       },
         employeeMaster,
         departmentMaster
@@ -1621,7 +1624,7 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
         masters: {},
         overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
         allWorksWithHours: new Map([
-          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+          ['E001', new Map([['W001', { 工番名: '案件A', 時間: '100' }]])]
         ])
       },
         employeeMaster,
@@ -1671,7 +1674,7 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
         masters: {},
         overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
         allWorksWithHours: new Map([
-          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+          ['E001', new Map([['W001', { 工番名: '案件A', 時間: '100' }], ['W002', { 工番名: '案件B', 時間: '50' }]])]
         ])
       },
         employeeMaster,
@@ -1710,7 +1713,7 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
         masters: {},
         overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
         allWorksWithHours: new Map([
-          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+          ['E001', new Map([['W001', { 工番名: '案件A', 時間: '83.334' }]])]
         ])
       },
         employeeMaster,
