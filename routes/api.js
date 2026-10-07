@@ -31,15 +31,23 @@ const {
 // CSV エクスポート ユーティリティ
 const { exportIncentiveDataCsv } = require('../src/utils/exportIncentiveCsv');
 
-// JST タイムスタンプユーティリティ
-const { getNowJst } = require('../src/utils/jstTime');
-
 const router = express.Router();
 
 // アーカイブ保存先ディレクトリ
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 
-// getNowJst, toJstIso は src/utils/jstTime.js で定義（上記で require済み）
+/** 現在時刻を JST ISO フォーマットで取得 */
+function getNowJst() {
+  const now = new Date();
+  const jstTime = new Date(now.getTime() + 9 * 3600000);
+  return jstTime.toISOString();
+}
+
+/** Date オブジェクトを JST ISO フォーマットに変換 */
+function toJstIso(date) {
+  const jstTime = new Date(date.getTime() + 9 * 3600000);
+  return jstTime.toISOString();
+}
 
 /** キャッシュ無効化ヘッダーを設定する。 */
 function setNoCacheHeaders(res) {

@@ -6,7 +6,6 @@ const crypto = require('crypto');
 const { loadCsvObjects } = require('./csvLoader');
 const { loadMasters } = require('./masters');
 const { loadExcludedEmployees, loadDeficiencyReasons, loadValidEmployeeIds } = require('./shuukei');
-const { getNowJst } = require('../utils/jstTime');
 
 /**
  * 社員マスタビルダー
@@ -211,7 +210,7 @@ function buildEmployeeMaster(extractDataCsvPathOrRecords, shuukeiCsvPath, master
 
   // 6. employee_master.json を構築して保存
   const masterJson = {
-    generatedAt: getNowJst(),
+    generatedAt: new Date().toISOString(),
     sourceVersion: {
       extractDataCsv: extractHash,
       shuukeiCsv: shuukeiHash,
@@ -286,8 +285,8 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
 
   // 既存の employee_master.json を読み込む、または新規作成
   let master = {
-    generatedAt: getNowJst(),
-    updatedAt: getNowJst(),
+    generatedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
     sourceVersion: {},
     employees: {},
   };
@@ -419,8 +418,8 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
   }
 
   const tempPath = `${masterJsonPath}.tmp`;
-  master.generatedAt = getNowJst();
-  master.updatedAt = getNowJst();
+  master.generatedAt = new Date().toISOString();
+  master.updatedAt = new Date().toISOString();
 
   try {
     fs.writeFileSync(tempPath, JSON.stringify(master, null, 2), 'utf-8');
@@ -524,7 +523,7 @@ function generateMasterDiffReport(draftDir) {
     }
 
     // CSV形式でレポートを生成
-    const timestamp = getNowJst().replace(/[^\d]/g, '').substring(0, 14);
+    const timestamp = new Date().toISOString().replace(/[^\d]/g, '').substring(0, 14);
     const reportPath = path.join(reportsDir, `master_diff_${timestamp}.csv`);
 
     const headers = ['種別', '社員番号', '社員名', '部署CD', 'マスタ部署CD', '不一致内容'];
@@ -678,8 +677,8 @@ async function updateEmployeeMasterFromSheetObjects(records, masterJsonPath) {
 
     // 既存の employee_master.json を読み込む、または新規作成
     let master = {
-      generatedAt: getNowJst(),
-      updatedAt: getNowJst(),
+      generatedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       sourceVersion: {},
       employees: {},
     };
@@ -788,8 +787,8 @@ async function updateEmployeeMasterFromSheetObjects(records, masterJsonPath) {
     }
 
     const tempPath = `${masterJsonPath}.tmp`;
-    master.generatedAt = getNowJst();
-    master.updatedAt = getNowJst();
+    master.generatedAt = new Date().toISOString();
+    master.updatedAt = new Date().toISOString();
 
     try {
       fs.writeFileSync(tempPath, JSON.stringify(master, null, 2), 'utf-8');
