@@ -159,22 +159,50 @@ function generateCsvRows(csvRecords, unifiedStore) {
 
 /**
  * CSV 文字列を生成（BOM付き）
+ * 先頭0落ち防止のため、数字のみの文字列に対して常にクォートをつける
  * @param {Array<string>} headers - ヘッダー配列
  * @param {Array<Array<string>>} rows - データ行配列
  * @returns {string} CSV 文字列（BOM付き）
  */
 function generateCsvString(headers, rows) {
-  const escapeCsvField = (field) => {
+  // Excel で先頭0が落ちる可能性のあるカラム名
+  const leadingZeroColumns = new Set([
+    '部署CD', '部署CD(社員マスタ)',
+    '社員番号', '社員番号(社員マスタ)', '社員番号(画面入力)',
+    '工番', '工番(画面入力)',
+    'スキルポジション区分',
+    '10扱い',
+    'スキルポジション区分',
+  ]);
+
+  const escapeCsvField = (field, columnName) => {
     const str = String(field || '');
+
+    // 空文字列の場合はそのまま返す
+    if (str === '') return '';
+
+    // 先頭0落ち対象カラムの場合は常にクォート
+    if (columnName && leadingZeroColumns.has(columnName) && /^\d+$/.test(str)) {
+      return '"' + str + '"';
+    }
+
+    // 通常のエスケープ処理
     if (str.includes(',') || str.includes('"') || str.includes('\n')) {
       return '"' + str.replace(/"/g, '""') + '"';
     }
     return str;
   };
 
-  let csv = headers.map(escapeCsvField).join(',') + '\n';
+  // ヘッダー行を出力
+  let csv = headers.map((h) => escapeCsvField(h, null)).join(',') + '\n';
+
+  // データ行を出力
   rows.forEach((row) => {
-    csv += row.map(escapeCsvField).join(',') + '\n';
+    const escapedRow = row.map((field, colIndex) => {
+      const columnName = headers[colIndex];
+      return escapeCsvField(field, columnName);
+    });
+    csv += escapedRow.join(',') + '\n';
   });
 
   // BOM を付与（Excel での文字化け防止）
