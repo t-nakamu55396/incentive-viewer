@@ -28,6 +28,9 @@ const {
   UnifiedStoreError
 } = require('../src/data/unifiedStoreLoader');
 
+// CSV エクスポート ユーティリティ
+const { exportIncentiveDataCsv } = require('../src/utils/exportIncentiveCsv');
+
 const router = express.Router();
 
 // アーカイブ保存先ディレクトリ
@@ -2988,6 +2991,48 @@ router.get('/ranking-archive', (req, res) => {
   } catch (err) {
     console.error('アーカイブ読み込みエラー:', err);
     res.status(500).json({ ok: false, error: `アーカイブ読み込みに失敗しました: ${err.message}` });
+  }
+});
+
+/**
+ * GET /api/admin/export/incentive-csv
+ * 開発インセンティブデータを CSV 形式でエクスポート（40項目）
+ * 管理者のみアクセス可能（server.js で /api/admin パスに requireAdminAuth ミドルウェアが設定）
+ */
+router.get('/admin/export/incentive-csv', async (req, res) => {
+  try {
+    // Draft データを読み込み
+    const rawAllRecords = await loadCsvObjects('draft/抽出データ(ALL).csv');
+    const unifiedStore = await loadUnifiedStore('draft');
+
+    if (!rawAllRecords || !Array.isArray(rawAllRecords)) {
+      return res.status(400).json({
+        ok: false,
+        error: '抽出データ(ALL).csv が見つかりません。',
+      });
+    }
+
+    if (!unifiedStore) {
+      return res.status(400).json({
+        ok: false,
+        error: 'unified_store.json が見つかりません。',
+      });
+    }
+
+    // CSV を生成
+    const csvContent = exportIncentiveDataCsv(rawAllRecords, unifiedStore);
+
+    // CSV として返却
+    res.setHeader('Content-Type', 'text/csv;charset=utf-8');
+    res.setHeader('Content-Disposition', 'inline');
+    setNoCacheHeaders(res);
+    res.send(csvContent);
+  } catch (err) {
+    console.error('[CSV エクスポート] エラー:', err);
+    res.status(500).json({
+      ok: false,
+      error: `CSV エクスポートに失敗しました: ${err.message}`,
+    });
   }
 });
 

@@ -2456,6 +2456,14 @@ function initAdmin() {
     });
   }
 
+  // 開発インセンティブデータ出力（CSV）ボタンのイベントハンドラーを追加
+  const btnExportCsv = document.getElementById('btn-export-incentive-csv');
+  if (btnExportCsv) {
+    btnExportCsv.addEventListener('click', async () => {
+      await handleExportIncentiveCsv();
+    });
+  }
+
   // 【v7.3.0】新期情報入力モーダルを初期化（initConfigForm() 内）
   function initNewPeriodModal() {
     const newPeriodModal = document.getElementById('new-period-modal');
@@ -2827,6 +2835,79 @@ async function handleSyncSpreadsheet() {
   } finally {
     btn.disabled = false;
   }
+}
+
+/**
+ * 開発インセンティブデータを CSV で出力する
+ */
+async function handleExportIncentiveCsv() {
+  const btn = document.getElementById('btn-export-incentive-csv');
+  const alertBox = document.getElementById('export-csv-alert');
+
+  btn.disabled = true;
+  showAlert(alertBox, 'warn', '<b>CSVを生成中…</b>お待ちください。');
+
+  try {
+    const res = await adminFetch('/api/admin/export/incentive-csv', {
+      method: 'GET',
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showAlert(alertBox, 'error', `<b>${escapeHtml(data.message || 'エラーが発生しました')}</b>`);
+      return;
+    }
+
+    const csvContent = await res.text();
+    const timestamp = new Date().toISOString().split('T')[0];
+    const filename = `インセンティブデータ_${timestamp}.csv`;
+
+    await saveCsvFile(csvContent, filename);
+
+    showAlert(alertBox, 'success', '<b>✨ CSVファイルを出力しました</b>', [
+      filename,
+    ]);
+  } catch (err) {
+    console.error('[CSV出力] エラー:', err);
+    showAlert(alertBox, 'error', '<b>エラーが発生しました</b>', [err.message]);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/**
+ * CSV ファイルを保存（showSaveFilePicker + フォールバック）
+ */
+async function saveCsvFile(csvContent, defaultFilename) {
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+
+  if ('showSaveFilePicker' in window) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: defaultFilename,
+        types: [{
+          description: 'CSV Files',
+          accept: { 'text/csv': ['.csv'] },
+        }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      console.warn('[showSaveFilePicker] 失敗、従来のダウンロードにフォールバック:', err);
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = defaultFilename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 /** ファイルをbase64化してサーバーに送信し、結果アラートを描画する。 */
