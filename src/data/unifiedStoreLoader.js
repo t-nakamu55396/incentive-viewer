@@ -2,6 +2,7 @@
 
 const fs = require('fs').promises;
 const path = require('path');
+const { getNowJst } = require('../utils/jstTime');
 
 /**
  * src/data/unifiedStoreLoader.js
@@ -172,7 +173,7 @@ async function updateSection(mode = 'draft', section, updates, options = {}) {
   }
 
   // タイムスタンプ更新
-  store.lastModifiedAt = new Date().toISOString();
+  store.lastModifiedAt = getNowJst();
 
   // 保存
   await saveUnifiedStore(mode, store);
@@ -296,10 +297,10 @@ async function updateEmployee(mode = 'draft', employeeId, updates) {
   store.overrides.employees[normalizedEmpId] = {
     ...store.overrides.employees[normalizedEmpId],
     ...updates,
-    updatedAt: new Date().toISOString()
+    updatedAt: getNowJst()
   };
 
-  store.lastModifiedAt = new Date().toISOString();
+  store.lastModifiedAt = getNowJst();
   await saveUnifiedStore(mode, store);
 
 
@@ -330,11 +331,11 @@ async function updateProject(mode = 'draft', workNo, projectStatuses = []) {
       isTarget: proj.isTarget,
       reason: proj.reason || '',
       progress: proj.progress !== undefined ? proj.progress : null,
-      updatedAt: new Date().toISOString()
+      updatedAt: getNowJst()
     };
   });
 
-  store.lastModifiedAt = new Date().toISOString();
+  store.lastModifiedAt = getNowJst();
   await saveUnifiedStore(mode, store);
 
   return store.overrides.projects[workNo];
@@ -358,9 +359,9 @@ async function mergeCSVData(mode = 'draft', csvType, records = []) {
   if (!store.metadata.csvInputs) {
     store.metadata.csvInputs = {};
   }
-  store.metadata.csvInputs[csvType] = new Date().toISOString();
+  store.metadata.csvInputs[csvType] = getNowJst();
 
-  store.lastModifiedAt = new Date().toISOString();
+  store.lastModifiedAt = getNowJst();
   await saveUnifiedStore(mode, store);
 
   return store;
@@ -378,7 +379,7 @@ async function copyBetweenModes() {
     ...draftStore,
     metadata: {
       ...draftStore.metadata,
-      publishedAt: new Date().toISOString(),
+      publishedAt: getNowJst(),
       publishedFrom: 'draft'
     }
   });

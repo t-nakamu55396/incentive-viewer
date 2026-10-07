@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { google } = require('googleapis');
 const crypto = require('crypto');
+const { getNowJst } = require('../utils/jstTime');
 require('dotenv').config();
 
 /**
@@ -80,7 +81,7 @@ async function handleCallback(code) {
       access_token: tokens.access_token,
       refresh_token: tokens.refresh_token,
       expiry_date: tokens.expiry_date,
-      saved_at: new Date().toISOString(),
+      saved_at: getNowJst(),
     };
 
     fs.writeFileSync(TOKENS_FILE, JSON.stringify(tokenData, null, 2), 'utf-8');

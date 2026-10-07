@@ -3,6 +3,7 @@ const path = require('path');
 const os = require('os');
 const apiRouter = require('./routes/api');
 const { initializeCache } = require('./src/rankingService');
+const { getNowJst } = require('./src/utils/jstTime');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -12,12 +13,6 @@ const HOST = process.env.HOST || '0.0.0.0';
 const originalLog = console.log;
 const originalWarn = console.warn;
 const originalError = console.error;
-
-function getNowJst() {
-  const now = new Date();
-  const jstTime = new Date(now.getTime() + 9 * 3600000);
-  return jstTime.toISOString();
-}
 
 function formatLog(level, message) {
   const timestamp = `[${getNowJst()}]`;
