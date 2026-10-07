@@ -1321,22 +1321,15 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const employeeMaster = createEmployeeMaster();
       const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
 
-      // 旧形式で呼び出し（13個の引数）
-      const ranking = buildRanking(
-        records,                          // 1: records
-        masters,                          // 2: masters
-        new Set(),                        // 3: excludedIds
-        new Map(),                        // 4: allWorks
-        new Map(),                        // 5: aiRatings
-        new Set(['E001']),                // 6: validEmployeeIds
-        new Map(),                        // 7: outOfScopeReasons
-        employeeMaster,                   // 8: employeeMaster
-        new Map(),                        // 9: projectOverrides
-        new Map(),                        // 10: allWorksWithHours
-        {},                               // 11: employeeOverrides
-        departmentMaster,                 // 12: departmentMaster
-        new Map()                         // 13: workDetails
-      );
+      // 新形式で呼び出し（unifiedStore）
+      const unifiedStore = {
+        masters: {},
+        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        allWorksWithHours: new Map([
+          ['E001', new Map([['W001', { 工番名: '案件A', 時間: '100' }]])]
+        ])
+      };
+      const ranking = buildRanking(records, masters, unifiedStore, employeeMaster, departmentMaster);
 
       expect(ranking.length).toBe(1);
       expect(ranking[0].社員番号).toBe('E001');
@@ -1371,7 +1364,13 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const ranking = buildRanking(
         records,
         masters,
-        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        {
+        masters: {},
+        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        allWorksWithHours: new Map([
+          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+        ])
+      },
         employeeMaster,
         departmentMaster
       );
@@ -1418,7 +1417,13 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const ranking = buildRanking(
         records,
         masters,
-        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        {
+        masters: {},
+        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        allWorksWithHours: new Map([
+          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+        ])
+      },
         employeeMaster,
         departmentMaster
       );
@@ -1464,7 +1469,13 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const ranking = buildRanking(
         records,
         masters,
-        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        {
+        masters: {},
+        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        allWorksWithHours: new Map([
+          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+        ])
+      },
         employeeMaster,
         departmentMaster
       );
@@ -1499,7 +1510,13 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const ranking = buildRanking(
         records,
         masters,
-        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        {
+        masters: {},
+        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        allWorksWithHours: new Map([
+          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+        ])
+      },
         employeeMaster,
         departmentMaster
       );
@@ -1533,7 +1550,13 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const ranking = buildRanking(
         records,
         masters,
-        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        {
+        masters: {},
+        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        allWorksWithHours: new Map([
+          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+        ])
+      },
         employeeMaster,
         departmentMaster
       );
@@ -1555,7 +1578,13 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const ranking = buildRanking(
         records,
         masters,
-        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        {
+        masters: {},
+        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        allWorksWithHours: new Map([
+          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+        ])
+      },
         employeeMaster,
         departmentMaster
       );
@@ -1588,7 +1617,13 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const ranking = buildRanking(
         records,
         masters,
-        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        {
+        masters: {},
+        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        allWorksWithHours: new Map([
+          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+        ])
+      },
         employeeMaster,
         departmentMaster
       );
@@ -1632,7 +1667,13 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const ranking = buildRanking(
         records,
         masters,
-        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        {
+        masters: {},
+        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        allWorksWithHours: new Map([
+          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+        ])
+      },
         employeeMaster,
         departmentMaster
       );
@@ -1665,7 +1706,13 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const ranking = buildRanking(
         records,
         masters,
-        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        {
+        masters: {},
+        overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() },
+        allWorksWithHours: new Map([
+          ['E002', new Map([['W002', { 工番名: '案件B', 時間: '50' }]])]
+        ])
+      },
         employeeMaster,
         departmentMaster
       );
