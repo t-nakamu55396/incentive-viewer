@@ -1,0 +1,417 @@
+<title>Unified Store & Overrides 詳細一覧</title>
+<style>
+  body { font-family: system-ui; margin: 0; padding: 20px; background: #f5f5f5; }
+  .container { max-width: 1200px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  h1 { color: #222; border-bottom: 3px solid #2563eb; padding-bottom: 10px; }
+  h2 { color: #1e40af; margin-top: 30px; border-left: 4px solid #2563eb; padding-left: 12px; }
+  h3 { color: #1e3a8a; margin-top: 20px; }
+  table { width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 14px; }
+  th { background: #dbeafe; color: #0c2d57; text-align: left; padding: 12px; font-weight: 600; border-bottom: 2px solid #0c4da6; }
+  td { padding: 12px; border-bottom: 1px solid #e5e7eb; }
+  tr:hover { background: #f9fafb; }
+  .section { background: #f0f9ff; border-left: 3px solid #0ea5e9; padding: 12px; margin: 10px 0; border-radius: 4px; }
+  .structure { background: #fef3c7; border-left: 3px solid #f59e0b; padding: 10px; margin: 8px 0; font-family: 'Courier New'; font-size: 13px; }
+  .note { background: #d1fae5; border-left: 3px solid #10b981; padding: 10px; margin: 10px 0; font-size: 13px; }
+  .warning { background: #fee2e2; border-left: 3px solid #ef4444; padding: 10px; margin: 10px 0; font-size: 13px; }
+  .field-name { color: #0c2d57; font-weight: 600; font-family: monospace; }
+  .source-code { color: #16a34a; }
+  .source-manual { color: #7c3aed; }
+  .source-api { color: #db2777; }
+  code { background: #f3f4f6; padding: 2px 6px; border-radius: 3px; font-family: monospace; }
+</style>
+
+<div class="container">
+  <h1>📊 Unified Store データ構造 & 値の流れ</h1>
+
+  <div class="note">
+    <strong>⚠️ 重要:</strong> 実装ベースの現在の状態を記載します。<code>unified_store.json</code> が統一データソース（SSOT）です。<code>user_overrides.json</code> は v5 互換性のため残存していますが、新規実装では <code>unified_store.json</code> に統合されています。
+  </div>
+
+  <!-- ==================== -->
+  <h2>📁 unified_store.json（メイン統合ストア）</h2>
+  <!-- ==================== -->
+
+  <h3>1️⃣ ファイル位置・更新タイミング</h3>
+  <div class="section">
+    <strong>ファイルパス:</strong> <code>data/draft/unified_store.json</code> | <code>data/public/unified_store.json</code><br>
+    <strong>更新タイミング:</strong><br>
+    • 手修正フォーム送信時 → API 呼び出し → <code>unifiedStoreLoader.updateEmployee() / updateProject()</code><br>
+    • CSV アップロード時 → <code>unifiedStoreLoader.mergeCSVData()</code><br>
+    • 本番公開時（draft → public） → <code>unifiedStoreLoader.copyBetweenModes()</code><br>
+    <strong>lastModifiedAt:</strong> 毎回更新（JST タイムスタンプ）
+  </div>
+
+  <h3>2️⃣ トップレベルセクション</h3>
+  <table>
+    <tr>
+      <th>セクション</th>
+      <th>項目</th>
+      <th>データ型</th>
+      <th>役割</th>
+      <th>値の設定元</th>
+    </tr>
+    <tr>
+      <td rowspan="2"><strong>メタデータ</strong></td>
+      <td><span class="field-name">version</span></td>
+      <td>string</td>
+      <td>スキーマバージョン（現在 "1.0"）</td>
+      <td>初期化時のみ（固定）</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">generatedAt</span></td>
+      <td>ISO 8601</td>
+      <td>ストア初期生成日時</td>
+      <td>初回生成時（固定）</td>
+    </tr>
+    <tr>
+      <td rowspan="1"><strong>更新管理</strong></td>
+      <td><span class="field-name">lastModifiedAt</span></td>
+      <td>ISO 8601</td>
+      <td>最終更新日時（毎回更新）</td>
+      <td><code>new Date().toISOString()</code>（JST 時刻）</td>
+    </tr>
+  </table>
+
+  <!-- ==================== -->
+  <h3>3️⃣ masters セクション（マスタデータ）</h3>
+
+  <table>
+    <tr>
+      <th>項目</th>
+      <th>データ構造</th>
+      <th>役割</th>
+      <th>値の設定元</th>
+      <th>更新契機</th>
+    </tr>
+    <tr>
+      <td><span class="field-name">targetFlags</span></td>
+      <td>Object {}</td>
+      <td>対象/対象外フラグ定義（予約用、現在未使用）</td>
+      <td>マスタデータ初期化時</td>
+      <td>v7.2.0+ で追加（未実装）</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">qualities[]</span></td>
+      <td>Array of {<br/>  id, name, points,<br/>  description<br/>}</td>
+      <td>品質ランク定義（S/A/B/C/...等）</td>
+      <td><code>quality_master.json</code></td>
+      <td>管理画面「マスタ管理」で更新</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">scales[]</span></td>
+      <td>Array of {<br/>  id, name, factor<br/>}</td>
+      <td>スケール（規模）定義と係数</td>
+      <td><code>scale_master.json</code></td>
+      <td>管理画面「マスタ管理」で更新</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">departments[]</span></td>
+      <td>Array of {<br/>  dept_cd, dept_name<br/>}</td>
+      <td>部署マスタ</td>
+      <td><code>department_master.json</code></td>
+      <td>管理画面「マスタ管理」で更新</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">awards[]</span></td>
+      <td>Array of {<br/>  id, name, criteria<br/>}</td>
+      <td>賞定義（ MVP, Best Team等）</td>
+      <td><code>award_master.json</code></td>
+      <td>管理画面「マスタ管理」で更新</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">employees</span></td>
+      <td>Object {<br/>  [emp_no]: {<br/>    emp_no, emp_name,<br/>    dept_cd, skill_position,<br/>    target_type, out_of_scope_reason,<br/>    jocho_katen<br/>  }<br/>}</td>
+      <td><strong>社員マスタ</strong><br/>（対象/対象外判定を含む）</td>
+      <td><code>employee_master.json</code><br/>（CSV アップロード時に更新）</td>
+      <td>管理画面 CSV アップロード時<br/>（社員マスタ.csv）</td>
+    </tr>
+  </table>
+
+  <div class="note">
+    <strong>📌 masters.employees の項目詳細:</strong><br>
+    • <code>emp_no</code>: 社員番号（8桁、ゼロパディング）<br>
+    • <code>emp_name</code>: 社員名<br>
+    • <code>dept_cd</code>: 部署コード（GB20 等）<br>
+    • <code>skill_position</code>: スキルポジション（アソシエイト, PL, PM 等）<br>
+    • <code>target_type</code>: "対象" または "対象外"<br>
+    • <code>out_of_scope_reason</code>: 対象外の理由（"維持メンテ要員のため" 等）<br>
+    • <code>jocho_katen</code>: 上長加点（初期値 0、手修正で変更）
+  </div>
+
+  <!-- ==================== -->
+  <h3>4️⃣ overrides セクション（手修正・上長オーバーライドデータ）</h3>
+
+  <table>
+    <tr>
+      <th>項目</th>
+      <th>データ構造</th>
+      <th>役割</th>
+      <th>値の設定元</th>
+      <th>更新契機</th>
+    </tr>
+    <tr>
+      <td><span class="field-name">employees</span></td>
+      <td>Object {<br/>  [emp_no]: {<br/>    isTarget: boolean,<br/>    johoKaten: number,<br/>    updatedAt: ISO 8601<br/>  }<br/>}</td>
+      <td><strong>社員全体の手修正</strong><br/>（対象/対象外、上長加点の上書き）</td>
+      <td>管理画面「社員編集」フォーム<br/><code>unifiedStoreLoader.updateEmployee()</code></td>
+      <td>管理画面で社員の対象/対象外を変更時<br/>上長加点を手修正時</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">projects</span></td>
+      <td>Object {<br/>  [work_no]: {<br/>    [emp_no]: {<br/>      isTarget: boolean,<br/>      reason: string,<br/>      progress: number | null,<br/>      updatedAt: ISO 8601<br/>    }<br/>  }<br/>}</td>
+      <td><strong>工番別・社員別対象/対象外設定</strong><br/>（上長による工番ごとの制御）</td>
+      <td>管理画面「工番詳細編集」モーダル<br/><code>unifiedStoreLoader.updateProject()</code></td>
+      <td>管理画面で工番の対象/対象外を変更時</td>
+    </tr>
+  </table>
+
+  <div class="note">
+    <strong>📌 overrides.projects の項目詳細:</strong><br>
+    • <code>work_no</code>: 工番（"428734-00" 等）<br>
+    • <code>emp_no</code>: 社員番号（8桁）<br>
+    • <code>isTarget</code>: true = 対象, false = 対象外<br>
+    • <code>reason</code>: 対象外の理由（オプション）<br>
+    • <code>progress</code>: 進捗率（オプション、null で未設定）<br>
+    • <code>updatedAt</code>: 更新日時
+  </div>
+
+  <!-- ==================== -->
+  <h3>5️⃣ rankings セクション（ランキング計算結果・キャッシュ）</h3>
+
+  <div class="section">
+    <strong>役割:</strong> ランキング計算結果をキャッシュしたセクション<br>
+    <strong>構造:</strong> Array of {<br>
+    &nbsp;&nbsp;emp_no, rank, score, incentive_amount, ...<br>
+    }<br>
+    <strong>更新タイミング:</strong> ランキング再計算時<br>
+    <strong>設定元:</strong> <code>buildRanking()</code> 関数の出力
+  </div>
+
+  <!-- ==================== -->
+  <h3>6️⃣ metadata セクション（メタデータ・統計情報）</h3>
+
+  <table>
+    <tr>
+      <th>項目</th>
+      <th>データ型</th>
+      <th>役割</th>
+      <th>値の設定元</th>
+    </tr>
+    <tr>
+      <td><span class="field-name">source</span></td>
+      <td>Object</td>
+      <td>ソースファイルのハッシュ値・変更検知用</td>
+      <td>初回生成時に計算</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">mode</span></td>
+      <td>string</td>
+      <td>"draft" or "public"</td>
+      <td>ファイルの配置場所に応じて自動設定</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">csvInputs</span></td>
+      <td>Object {<br/>  [csvType]: ISO 8601<br/>}</td>
+      <td>CSV インポート履歴（いつ何が読み込まれたか）</td>
+      <td><code>unifiedStoreLoader.mergeCSVData()</code></td>
+    </tr>
+    <tr>
+      <td><span class="field-name">statistics</span></td>
+      <td>Object</td>
+      <td>統計情報（対象者数、対象外者数等）</td>
+      <td>ランキング計算時に集計</td>
+    </tr>
+  </table>
+
+  <!-- ==================== -->
+  <h2>📁 user_overrides.json（レガシーオーバーライドファイル）</h2>
+  <!-- ==================== -->
+
+  <div class="warning">
+    <strong>⚠️ 廃止予定ファイル:</strong> v5 互換性のため残存していますが、新規実装では <code>unified_store.json</code> の <code>overrides</code> セクションに統合されつつあります。
+  </div>
+
+  <h3>1️⃣ ファイル位置・使用状況</h3>
+  <div class="section">
+    <strong>ファイルパス:</strong> <code>data/draft/user_overrides.json</code><br>
+    <strong>更新タイミング:</strong> 古い実装パスでのみ更新（直接編集禁止）<br>
+    <strong>使用状況:</strong> 段階的に廃止予定（互換性レイヤーとして読み込まれる）
+  </div>
+
+  <h3>2️⃣ トップレベル構造</h3>
+  <table>
+    <tr>
+      <th>キー</th>
+      <th>データ構造</th>
+      <th>役割</th>
+      <th>現在の使用状況</th>
+    </tr>
+    <tr>
+      <td><span class="field-name">employees</span></td>
+      <td>Object {<br/>  [emp_no]: {<br/>    isTarget: boolean,<br/>    johoKaten: number<br/>  }<br/>}</td>
+      <td>社員全体の対象/対象外フラグと上長加点</td>
+      <td>互換性のため読み込まれるが、<br/>新規保存は <code>unified_store.json</code> に</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">works</span></td>
+      <td>Object {} or Array []</td>
+      <td>予約用（現在未使用）</td>
+      <td>将来の拡張用</td>
+    </tr>
+    <tr>
+      <td><span class="field-name">[emp_no].projects</span></td>
+      <td>Object {<br/>  [work_no]: {<br/>    isTarget: boolean,<br/>    reason: string,<br/>    updatedAt: ISO 8601<br/>  }<br/>}</td>
+      <td>上長社員番号をキーに、<br/>その配下の工番別対象/対象外設定</td>
+      <td>読み込み互換性あり<br/>新規保存は <code>unified_store.json</code> に</td>
+    </tr>
+  </table>
+
+  <div class="note">
+    <strong>📌 構造例:</strong><br>
+    <code>{
+      "employees": { "00056437": { "isTarget": true, "johoKaten": 0 } },
+      "works": {},
+      "00055775": {  ← 上長社員番号
+        "projects": {
+          "428734-00": { "isTarget": false, "reason": "テスト用" }
+        }
+      }
+    }</code>
+  </div>
+
+  <!-- ==================== -->
+  <h2>🔄 データフロー図</h2>
+  <!-- ==================== -->
+
+  <h3>読み込み優先順位（対象/対象外判定）</h3>
+  <div class="structure">
+    1. employee_master.json の target_type
+       ↓
+    2. unified_store.json / overrides.employees.isTarget（手修正で上書き）
+       ↓
+    3. unified_store.json / overrides.projects[work_no][emp_no].isTarget（工番別制御）
+  </div>
+
+  <h3>CSV アップロードの流れ</h3>
+  <div class="structure">
+    抽出データ(ALL).csv
+    ↓
+    employee_master.json (更新)
+    ↓
+    unified_store.json / masters.employees (同期)
+    ↓
+    buildRanking() でランキング計算
+  </div>
+
+  <h3>手修正フォームの流れ</h3>
+  <div class="structure">
+    管理画面 UI
+    ↓
+    API /api/admin/override-employee または /api/admin/override-project
+    ↓
+    unifiedStoreLoader.updateEmployee() / updateProject()
+    ↓
+    unified_store.json / overrides に保存
+    ↓
+    buildRanking() で再計算
+  </div>
+
+  <h3>本番公開の流れ</h3>
+  <div class="structure">
+    draft の unified_store.json
+    ↓
+    unifiedStoreLoader.copyBetweenModes()
+    ↓
+    public の unified_store.json にコピー（publishedAt 追加）
+  </div>
+
+  <!-- ==================== -->
+  <h2>✅ 値の設定元（一覧）</h2>
+  <!-- ==================== -->
+
+  <table>
+    <tr>
+      <th>値・フィールド</th>
+      <th>primary source</th>
+      <th>設定方法</th>
+      <th>実装ファイル</th>
+    </tr>
+    <tr>
+      <td>masters.employees (対象/対象外)</td>
+      <td><span class="source-code">employee_master.json</span></td>
+      <td>CSV アップロード時に同期</td>
+      <td>routes/api.js:825</td>
+    </tr>
+    <tr>
+      <td>masters.employees.jocho_katen</td>
+      <td><span class="source-code">employee_master.json</span></td>
+      <td>初期値 0（上書き不可）</td>
+      <td>employeeMasterBuilder.js</td>
+    </tr>
+    <tr>
+      <td>overrides.employees.isTarget</td>
+      <td><span class="source-manual">手修正フォーム</span></td>
+      <td>管理画面で変更 → API 呼び出し</td>
+      <td>routes/api.js:1194</td>
+    </tr>
+    <tr>
+      <td>overrides.employees.johoKaten</td>
+      <td><span class="source-manual">手修正フォーム</span></td>
+      <td>管理画面で入力 → updateEmployee()</td>
+      <td>routes/api.js:1369</td>
+    </tr>
+    <tr>
+      <td>overrides.projects[work_no][emp_no]</td>
+      <td><span class="source-manual">工番詳細編集モーダル</span></td>
+      <td>管理画面で選択 → updateProject()</td>
+      <td>routes/api.js:1383</td>
+    </tr>
+    <tr>
+      <td>qualities / scales / departments / awards</td>
+      <td><span class="source-code">*_master.json</span></td>
+      <td>管理画面「マスタ管理」で更新</td>
+      <td>routes/api.js: マスタアップロード</td>
+    </tr>
+    <tr>
+      <td>lastModifiedAt</td>
+      <td><span class="source-api">自動生成</span></td>
+      <td>毎回 <code>new Date().toISOString()</code></td>
+      <td>unifiedStoreLoader.js: saveUnifiedStore()</td>
+    </tr>
+    <tr>
+      <td>metadata.csvInputs</td>
+      <td><span class="source-api">自動生成</span></td>
+      <td>CSV インポート時に記録</td>
+      <td>unifiedStoreLoader.js: mergeCSVData()</td>
+    </tr>
+  </table>
+
+  <!-- ==================== -->
+  <h2>⚙️ 実装の注意点</h2>
+  <!-- ==================== -->
+
+  <h3>✅ やるべきこと</h3>
+  <ul>
+    <li><strong>読み込み:</strong> <code>unifiedStoreLoader.loadUnifiedStore()</code> で unified_store.json を読み込む</li>
+    <li><strong>更新:</strong> <code>updateEmployee()` / `updateProject()</code> 経由で保存（atomic write 保証）</li>
+    <li><strong>対象判定:</strong> employee_master.json の target_type → overrides.employees.isTarget → overrides.projects[work_no][emp_no].isTarget の順で優先度を判定</li>
+    <li><strong>タイムスタンプ:</strong> JST（日本時間 UTC+9）を使用（`new Date().toISOString()`）</li>
+    <li><strong>データ保全:</strong> ディープコピーで元データを保護、null/undefined チェックで破損防止</li>
+  </ul>
+
+  <h3>🛑 やってはいけないこと</h3>
+  <ul>
+    <li>❌ user_overrides.json を直接操作（互換性レイヤーのため読み込み止まり）</li>
+    <li>❌ unified_store.json の masters.employees を手修正（CSV アップロードで上書きされる）</li>
+    <li>❌ overrides 以外のセクションに対象/対象外フラグを保存（マスタセクションが正規の場所）</li>
+    <li>❌ 2重データ管理（unified_store と別ファイルで並行管理禁止）</li>
+  </ul>
+
+  <div class="note">
+    <strong>📌 SSOT 原則:</strong><br>
+    Single Source of Truth - 各データは唯一の場所から読み込む<br>
+    • 社員マスタ → masters.employees<br>
+    • 手修正 → overrides セクション<br>
+    • ランキング結果 → rankings セクション
+  </div>
+</div>
