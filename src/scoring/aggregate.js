@@ -624,45 +624,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     const targetDetails = emp.details.filter(d => d.対象FLG === 1);
     const outOfScopeDetails = emp.details.filter(d => d.対象FLG === 0);
 
-    // 対象工番の統計値
-    const targetDetailStats = {
-      // 品質ポイント関連
-      avgProgress: !不備 && emp._progressVals.length ? round2(mean(emp._progressVals)) : null,
-      qualityPoints: targetDetails.length > 0
-        ? targetDetails.map(d => d.品質pt).filter(p => p != null)
-        : [],
-
-      // 生産性関連
-      targetHours: targetDetails.reduce((sum, d) => sum + (Number.isFinite(d.総労働時間) ? d.総労働時間 : 0), 0),
-      allHours: empTotalHours,
-
-      // 収益力関連
-      totalRevenueAmount: 不備 ? 0 : 収益力合計,  // 規模Pt（ポイント値）
-      totalRevenueAmountValue: !不備 ? targetDetails.reduce((sum, d) => sum + (Number.isFinite(d.収益金額) ? d.収益金額 : 0), 0) : 0,  // 【v5.0.13修復】対象工番の収益金額合計（金額値）
-      revenueDetails: targetDetails.map(d => ({
-        workNo: d.工番,
-        projectName: d.案件名,
-        amount: d.収益金額
-      })),
-
-      // 対象案件の詳細
-      items: targetDetails.map(d => ({
-        workNo: d.工番,
-        projectName: d.案件名,
-        progress: d.対工期,
-        qualityPt: d.品質pt,
-        calcHours: d.算出対象時間,
-        revenue: d.収益金額
-      })),
-
-      // 対象外案件の詳細
-      outOfScopeItems: outOfScopeDetails.map(d => ({
-        workNo: d.工番,
-        projectName: d.案件名,
-        totalHours: d.総労働時間,
-        reason: d.対象外理由
-      }))
-    };
+    // 【Phase 3】buildTargetDetailStats() で対象工番の統計値を構築
+    const targetDetailStats = buildTargetDetailStats(targetDetails, outOfScopeDetails, 不備, 収益力合計, empTotalHours);
 
     ranking.push({
       部署CD: emp.部署CD,
@@ -733,6 +696,63 @@ function mean(arr) {
  * @param {Array<Object>} ranking - buildRanking() の出力（順位付き）
  * @returns {Array<Array<string>>} CSV形式の行配列（ヘッダー+データ）
  */
+
+/**
+ * 【Phase 3抽出】対象工番の統計値を計算・構築（ツールチップ用）
+ *
+ * buildRanking() 内で構築する targetDetailStats オブジェクトを独立関数化。
+ * 責務: 対象工番・対象外工番の詳細統計値を API レスポンス用に生成。
+ *
+ * @param {Array<Object>} targetDetails 対象FLG=1 の details 配列
+ * @param {Array<Object>} outOfScopeDetails 対象FLG=0 の details 配列
+ * @param {boolean} 不備 インセンティブ対象外フラグ
+ * @param {number} 収益力合計 規模Pt 合計値
+ * @param {number} empTotalHours 社員の総労働時間グランド合計
+ * @returns {Object} ツールチップ用の詳細統計値
+ */
+function buildTargetDetailStats(targetDetails, outOfScopeDetails, 不備, 収益力合計, empTotalHours) {
+  return {
+    // 品質ポイント関連
+    avgProgress: !不備 && targetDetails.length > 0
+      ? round2(mean(targetDetails.map(d => d.対工期).filter(p => p != null)))
+      : null,
+    qualityPoints: targetDetails.length > 0
+      ? targetDetails.map(d => d.品質pt).filter(p => p != null)
+      : [],
+
+    // 生産性関連
+    targetHours: targetDetails.reduce((sum, d) => sum + (Number.isFinite(d.総労働時間) ? d.総労働時間 : 0), 0),
+    allHours: empTotalHours,
+
+    // 収益力関連
+    totalRevenueAmount: 不備 ? 0 : 収益力合計,
+    totalRevenueAmountValue: !不備 ? targetDetails.reduce((sum, d) => sum + (Number.isFinite(d.収益金額) ? d.収益金額 : 0), 0) : 0,
+    revenueDetails: targetDetails.map(d => ({
+      workNo: d.工番,
+      projectName: d.案件名,
+      amount: d.収益金額
+    })),
+
+    // 対象案件の詳細
+    items: targetDetails.map(d => ({
+      workNo: d.工番,
+      projectName: d.案件名,
+      progress: d.対工期,
+      qualityPt: d.品質pt,
+      calcHours: d.算出対象時間,
+      revenue: d.収益金額
+    })),
+
+    // 対象外案件の詳細
+    outOfScopeItems: outOfScopeDetails.map(d => ({
+      workNo: d.工番,
+      projectName: d.案件名,
+      totalHours: d.総労働時間,
+      reason: d.対象外理由
+    }))
+  };
+}
+
 function rankingToCsv(ranking) {
   if (!ranking || !Array.isArray(ranking)) {
     return [];
