@@ -1369,9 +1369,11 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const departmentMaster = { items: [{ deptCd: 'D002', deptName: '企画部' }] };
 
       const ranking = buildRanking(
-        records, masters, new Set(), new Map(), new Map(),
-        new Set(['E002']), new Map(), employeeMaster, new Map(),
-        new Map(), {}, departmentMaster, new Map()
+        records,
+        masters,
+        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        employeeMaster,
+        departmentMaster
       );
 
       expect(ranking.length).toBe(1);
@@ -1414,9 +1416,11 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
 
       const ranking = buildRanking(
-        records, masters, new Set(), new Map(), new Map(),
-        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
-        new Map(), {}, departmentMaster, new Map()
+        records,
+        masters,
+        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        employeeMaster,
+        departmentMaster
       );
 
       expect(ranking.length).toBe(1);
@@ -1458,9 +1462,11 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }, { deptCd: 'D002', deptName: '企画部' }] };
 
       const ranking = buildRanking(
-        records, masters, new Set(), new Map(), new Map(),
-        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
-        new Map(), {}, departmentMaster, new Map()
+        records,
+        masters,
+        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        employeeMaster,
+        departmentMaster
       );
 
       expect(ranking.length).toBe(2);
@@ -1491,9 +1497,11 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const employeeOverrides = { E001: { johoKaten: 10 } };
 
       const ranking = buildRanking(
-        records, masters, new Set(), new Map(), new Map(),
-        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
-        new Map(), {}, departmentMaster, new Map()
+        records,
+        masters,
+        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        employeeMaster,
+        departmentMaster
       );
       const rankingWithBonus = buildRanking(records, masters, null, employeeMaster, departmentMaster);
 
@@ -1523,9 +1531,11 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
 
       const ranking = buildRanking(
-        records, masters, new Set(), new Map(), new Map(),
-        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
-        new Map(), {}, departmentMaster, new Map()
+        records,
+        masters,
+        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        employeeMaster,
+        departmentMaster
       );
 
       expect(ranking[0]).toHaveProperty('賞');
@@ -1543,9 +1553,11 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const departmentMaster = { items: [] };
 
       const ranking = buildRanking(
-        records, masters, new Set(), new Map(), new Map(),
-        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
-        new Map(), {}, departmentMaster, new Map()
+        records,
+        masters,
+        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        employeeMaster,
+        departmentMaster
       );
 
       expect(ranking).toEqual([]);
@@ -1574,9 +1586,11 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
 
       const ranking = buildRanking(
-        records, masters, new Set(), new Map(), new Map(),
-        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
-        new Map(), {}, departmentMaster, new Map()
+        records,
+        masters,
+        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        employeeMaster,
+        departmentMaster
       );
 
       expect(ranking.length).toBe(1);
@@ -1616,9 +1630,11 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
 
       const ranking = buildRanking(
-        records, masters, new Set(), new Map(), new Map(),
-        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
-        new Map(), {}, departmentMaster, new Map()
+        records,
+        masters,
+        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        employeeMaster,
+        departmentMaster
       );
 
       // 生産性 = (100 / 150) × 100 = 66.67
@@ -1647,9 +1663,11 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
       const departmentMaster = { items: [{ deptCd: 'D001', deptName: '営業部' }] };
 
       const ranking = buildRanking(
-        records, masters, new Set(), new Map(), new Map(),
-        new Set(['E001', 'E002']), new Map(), employeeMaster, new Map(),
-        new Map(), {}, departmentMaster, new Map()
+        records,
+        masters,
+        { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } },
+        employeeMaster,
+        departmentMaster
       );
 
       expect(ranking[0].平均対工期).toBe(66.67);

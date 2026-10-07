@@ -243,14 +243,13 @@ function mean(arr) {
  * @param {boolean} 不備 インセンティブ対象外フラグ
  * @param {number} 収益力合計 規模Pt 合計値
  * @param {number} empTotalHours 社員の総労働時間グランド合計
+ * @param {number|null} avgProgress 平均対工期（emp._progressVals から計算済み）
  * @returns {Object} ツールチップ用の詳細統計値
  */
-function buildTargetDetailStats(targetDetails, outOfScopeDetails, 不備, 収益力合計, empTotalHours) {
+function buildTargetDetailStats(targetDetails, outOfScopeDetails, 不備, 収益力合計, empTotalHours, avgProgress) {
   return {
     // 品質ポイント関連
-    avgProgress: !不備 && targetDetails.length > 0
-      ? round2(mean(targetDetails.map(d => d.対工期).filter(p => Number.isFinite(p))))
-      : null,
+    avgProgress: avgProgress,
     qualityPoints: targetDetails.length > 0
       ? targetDetails.map(d => d.品質pt).filter(p => p != null)
       : [],
@@ -686,7 +685,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     const outOfScopeDetails = emp.details.filter(d => d.対象FLG === 0);
 
     // 【Phase 3】buildTargetDetailStats() で対象工番の統計値を構築
-    const targetDetailStats = buildTargetDetailStats(targetDetails, outOfScopeDetails, 不備, 収益力合計, empTotalHours);
+    // avgProgress は emp._progressVals から計算した平均対工期を渡す
+    const targetDetailStats = buildTargetDetailStats(targetDetails, outOfScopeDetails, 不備, 収益力合計, empTotalHours, 平均対工期);
 
     ranking.push({
       部署CD: emp.部署CD,
