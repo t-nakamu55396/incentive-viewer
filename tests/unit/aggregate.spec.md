@@ -209,9 +209,9 @@
 | **UT-BR-10** | 正常系 | 生産性計算（対象時間/全時間）| records: [{E001, W001, 対象フラグ: "1", 総労働時間: 100}, {E001, W002, 対象フラグ: "0", 総労働時間: 50}] | 生産性 = (100 / 150) * 100 = 66.67% |
 | **UT-BR-11** | 正常系 | 品質ポイント計算（平均進捗率からマスタ参照） | records: [{進捗率（対工期）: "60%"}, {進捗率: "80%"}]、masters: {quality: [...]} | 平均進捗率 = 70%、該当する品質ptを取得 |
 | **UT-BR-12** | 正常系 | 収益力計算（売上高の合計からマスタ参照） | records: [{売上高: 100000}, {売上高: 150000}]、masters: {scale: [...]}（マスタ） | 合計 250000円、該当する収益力ptを取得 |
-| **UT-BR-13** | 正常系 | 後方互換性：旧形式の引数で呼び出し | buildRanking(records, masters, excludedIds, allWorks, ..., 13個の引数)（旧形式） | 新形式と同じ結果が返ること |
+| **UT-BR-13** | 正常系 | 新形式引数での呼び出し（unifiedStore） | buildRanking(records, masters, unifiedStore, employeeMaster, departmentMaster)（新形式） | ランキングが正確に計算されること（overrides 情報が反映） |
 | **UT-BR-14** | 正常系 | 工番時間情報ベースの処理フロー | allWorksWithHoursMap: Map<社員番号, Map<工番, {工番名, 時間}>>（工番時間情報） | 対象工番の計算が正確に行われること |
-| **UT-BR-15** | エッジケース | 工番時間情報が空 Map | allWorksWithHoursMap: Map()（空、フォールバック）| フォールバック：records ベースの処理 |
+| **UT-BR-15** | 正常系 | unifiedStore 内の overrides.projects で工番制御 | unifiedStore.overrides.projects: {工番: {社員番号: {isTarget: true/false}}}（overrides） | 画面入力による対象/対象外の上書きが正確に反映される |
 | **UT-BR-16** | 正常系 | 工番オーバーライド（画面入力）による対象/対象外上書き | projectOverridesMap: Map<工番, {社員番号: {isTarget: false}}}（画面入力） | 画面入力が優先され、CSVの対象フラグを上書き |
 | **UT-BR-17** | 正常系 | 工番オーバーライド（画面入力）による進捗率上書き | projectOverridesMap: Map<工番, {社員番号: {progress: 75}}}（画面入力、進捗率） | 進捗率が75%に変更、品質ptが再計算 |
 | **UT-BR-18** | 正常系 | 部署マスタから部署名を参照 | departmentMaster: {items: [{deptCd: "D001", deptName: "営業部"}]}（部署マスタ）、records: [{部署コード（deptCd）: "D001"}] | 部署名「営業部」がランキングに含まれること |
