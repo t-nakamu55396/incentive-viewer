@@ -48,11 +48,13 @@ function getCsvHeaders() {
     '対象外理由(画面入力)',
     '対工期(画面入力)',
     '更新日時(工番)',
-    // No.37～40: unified_store.json rankings.byEmpNo[empId].details
+    // No.37～42: unified_store.json rankings.byEmpNo[empId].details
     '総労働時間(集計)',
     '工番別合計時間(集計)',
     '収益対応時間(集計)',
     '収益金額(集計)',
+    '集計対象工番(集計)',
+    '開発外工番(集計)',
   ];
 }
 
@@ -137,7 +139,7 @@ function generateCsvRows(csvRecords, unifiedStore) {
       projectOverride.updatedAt || '', // No.36
     );
 
-    // No.37～40: unified_store.json rankings.byEmpNo[empId].details（社員番号＋工番一致）
+    // No.37～42: unified_store.json rankings.byEmpNo[empId].details（社員番号＋工番一致）
     const empRanking = rankingsByEmpNo[empNo] || {};
     const details = empRanking.details || [];
     const matchingDetail = details.find(
@@ -149,6 +151,8 @@ function generateCsvRows(csvRecords, unifiedStore) {
       matchingDetail ? String(matchingDetail.工番別合計時間 ?? '') : '', // No.38
       matchingDetail ? String(matchingDetail.収益対応時間 ?? '') : '', // No.39
       matchingDetail ? String(matchingDetail.収益金額 ?? '') : '', // No.40
+      matchingDetail ? (matchingDetail.isIncludedInScoring ? '対象' : '対象外') : '', // No.41
+      matchingDetail ? (matchingDetail.isFromAllData ? 'はい' : 'いいえ') : '', // No.42
     );
 
     rows.push(row);
