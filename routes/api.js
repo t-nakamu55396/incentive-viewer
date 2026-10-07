@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const { getRanking, getDraftRanking, publishDraft, reload, recalculateDraft, getCsvPaths, DRAFT_DATA_DIR, PUBLIC_DATA_DIR } = require('../src/rankingService');
+const { getRanking, getDraftRanking, publishDraft, reload, recalculateDraft, getCsvPaths, DRAFT_DATA_DIR, PUBLIC_DATA_DIR, DRAFT_EXTRACT_ALL_CSV } = require('../src/rankingService');
 const { loadCsvObjects, loadCsvRows, normalizeHeader, parsePercent } = require('../src/data/csvLoader');
 const {
   validateAllExtractLayout,
@@ -3002,7 +3002,8 @@ router.get('/ranking-archive', (req, res) => {
 router.get('/admin/export/incentive-csv', async (req, res) => {
   try {
     // Draft データを読み込み
-    const rawAllRecords = await loadCsvObjects('draft/抽出データ(ALL).csv');
+    const rawAllCsvData = loadCsvObjects(DRAFT_EXTRACT_ALL_CSV);
+    const rawAllRecords = rawAllCsvData.records;
     const unifiedStore = await loadUnifiedStore('draft');
 
     if (!rawAllRecords || !Array.isArray(rawAllRecords)) {
