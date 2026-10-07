@@ -250,7 +250,10 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
   // 新形式: buildRanking(records, masters, unifiedStore, employeeMaster)
   // 旧形式: buildRanking(records, masters, excludedIds, allWorks, ..., employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides)
   // → 引数の型と個数で判別
-  let unifiedStoreObj = unifiedStore;
+  // 【Phase 1修復】unifiedStoreObj を ternary operator で安全に初期化
+  const unifiedStoreObj = (unifiedStore && typeof unifiedStore === 'object' && 'overrides' in unifiedStore)
+    ? unifiedStore
+    : { masters: {}, overrides: { employees: {}, projects: {}, outOfScopeReasons: new Map() } };
   let employeeMasterObj = employeeMaster;
   let projectOverridesMap = new Map();
   let outOfScopeReasonsMap = new Map();
@@ -295,8 +298,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
     if (workDetails instanceof Map) {
       workDetailsMap = workDetails;
     }
-  } else if (unifiedStoreObj && typeof unifiedStoreObj === 'object') {
-    // 新形式の場合、unifiedStore から各種データを抽出
+  } else {
+    // 【新形式】unifiedStore から各種データを抽出
     if (unifiedStoreObj.overrides && unifiedStoreObj.overrides.projects) {
       // projectOverrides: workNo をキーとした Map に変換
       for (const [workNo, empDict] of Object.entries(unifiedStoreObj.overrides.projects)) {
@@ -569,188 +572,6 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
         });
       }
     }
-  } else {
-    // === フォールバック：records ベース（後方互換性） ===
-    for (const rec of records) {
-    const empId = String(rec[COL.empId]).trim();
-    if (!empId) continue;
-
-    // 【Phase 1】対象外判定の一元化：employee_master.json のみ参照
-    let isExcluded = false;
-
-    // employee_master.json が唯一の真実のソース
-    if (employeeMasterObj && employeeMasterObj.employees && employeeMasterObj.employees[empId]) {
-      const masterEmp = employeeMasterObj.employees[empId];
-      // target_type === "対象外" の場合のみ除外（その他は対象）
-      if (masterEmp.target_type === '対象外') {
-        isExcluded = true;
-      }
-    }
-
-    if (isExcluded) continue;
-
-    // 集計.csv の有効社員番号リストが存在する場合、その中に含まれている社員のみを処理対象とする。
-    // （集計.csvに記載されていない社員は、他のCSVにあってもシステム全体から完全除外）
-    if (validEmployeeIdsSet.size > 0 && !validEmployeeIdsSet.has(empId)) continue;
-
-    // 社員枠を初回出現時に作成（対象FLG=0 のみの社員も行として残すため、
-    // 【v3.0】社員枠の作成：getEmployeeAttribute() + getDepartmentName() で参照
-    // マスタにない社員はプレースホルダーテキストで表示
-    if (!byEmployee.has(empId)) {
-      const empName = getEmployeeAttribute(empId, 'emp_name', employeeMasterObj);
-      const deptCd = getEmployeeAttribute(empId, 'dept_cd', employeeMasterObj);
-      const skillPosition = getEmployeeAttribute(empId, 'skill_position', employeeMasterObj);
-
-      // 部署マスタから部署名を参照
-      const deptName = getDepartmentName(deptCd, departmentMaster);
-
-      byEmployee.set(empId, {
-        部署CD: deptCd,
-        部署名: deptName,  // ← 新規追加
-        社員番号: empId,
-        社員名: empName,
-        スキルポジション: skillPosition,
-        _qualityPts: [],
-        _productivityVals: [],
-        _progressVals: [],
-        _revenueAmounts: [],  // 対象FLG=1 の収益金額をすべて格納（合計算出用）
-        _hasEligible: false, // 対象FLG=1 の工番を1件でも持つか
-        details: [],
-      });
-    }
-    const emp = byEmployee.get(empId);
-
-    // 【Phase 1】ルール準拠完全一元化：CSV と projectOverrides の統一的処理
-    // 判定ルール：finalIsTarget = (projectOverridesMap に設定が存在する)
-    //                           ? projectOverridesMap.isTarget
-    //                           : CSVの対象FLG === '1'
-    // 「後から更新された方を絶対優先」の方針を実装
-
-    const workNo = String(rec[COL.workNo]).trim();
-
-    // ステップ1: 最終対象フラグ（finalIsTarget）を決定
-    let finalIsTarget = isEligible(rec); // 基本値：CSV の対象FLG
-
-    // projectOverridesMap に該当工番の設定が存在する場合 → それを優先
-    if (projectOverridesMap && projectOverridesMap instanceof Map) {
-      const empDict = projectOverridesMap.get(workNo);
-      if (empDict && empDict[empId] !== undefined) {
-        // projectOverridesMap に明示的な設定がある → それを採用（上書き）
-        finalIsTarget = empDict[empId].isTarget !== false;
-      }
-    }
-
-    // ステップ2: finalIsTarget === false（対象外工番）の場合は、計算スキップ＋表示用 details に追加
-    if (!finalIsTarget) {
-      // 【v6.0.0削減】工番名をCSV に統一（ALL には頼らない）
-      const projectName = String(rec[COL.project]).trim();
-
-      // 【修復】対象外理由を取得（v3.4.0で自動設定された「20時間未満のため」等）
-      const outOfScopeReason = String(rec['対象外理由'] || '').trim();
-
-      // 【v5.0.9修復】対象外工番も総労働時間を保持し、社員レベルのグランド合計計算に含める
-      const totalHoursOutOfScope = parseNumber(rec[COL.totalHours]) || 0;
-
-      emp.details.push({
-        案件名: projectName,
-        工番: workNo,
-        対工期: null,
-        品質pt: null,
-        品質範囲: '—',
-        算出対象時間: 0,  // 【v6.0.0削減】対象外工番は常に 0
-        総労働時間: Number.isFinite(totalHoursOutOfScope) ? totalHoursOutOfScope : null,  // 【v5.0.9修復】ALL由来の時間を保持（グランド合計用）
-        収益対応時間: null,  // 【v6.0.0削減】対象外工番は常に null（収益計算対象外）
-        生産性: null,
-        収益金額: null,
-        規模範囲: '—',
-        収益力pt: null,
-        対象FLG: 0,  // 【v4.1.0】対象FLG=0 を明示
-        対象外理由: outOfScopeReason,  // 【修復】v3.4.0の自動設定値を含める
-      });
-      continue;
-    }
-
-    // ステップ3: finalIsTarget === true（対象工番）の場合のみ、以下を実行
-    emp._hasEligible = true;
-
-    // 品質Pt（対工期 → マスター換算）
-    // 対工期（入力）が未入力（空欄）の場合は 0% とみなす（#DIV/0!等の非数値は従来どおり除外）。
-    const rawProgress = rec[COL.progress];
-    let progress = parsePercent(rawProgress);
-    if (!Number.isFinite(progress) && String(rawProgress == null ? '' : rawProgress).trim() === '') {
-      progress = 0;
-    }
-
-    // 【Phase 1】projectOverrides から対工期を取得（上書き）
-    if (projectOverridesMap && projectOverridesMap instanceof Map) {
-      const empDict = projectOverridesMap.get(workNo);
-      if (empDict && empDict[empId]) {
-        const projectData = empDict[empId];
-        if (projectData.progress !== undefined && projectData.progress !== null) {
-          progress = parseNumber(projectData.progress);
-        }
-      }
-    }
-
-    const qTier = qualityTier(progress, masters.quality);
-    if (Number.isFinite(progress)) {
-      emp._qualityPts.push(qTier.pt);
-      emp._progressVals.push(progress);
-    }
-
-    // 【v6.0.0削減】要件#12, #13：ALL（workDetail）から直接参照
-    const workDetail = workDetailsMap.get(workNo);
-
-    // 【v6.0.0削減】時間系データをALL のみに統一（フォールバック廃止）
-    const totalHours = parseNumber(rec[COL.totalHours]) || 0;
-
-    // 【v6.0.0修復】生産性の収益対応時間 = 対象工番の「時間」（対象外は 0）
-    const revenueHoursCalc = finalIsTarget ? totalHours : 0;
-
-    // 要件#13: 収益金額 → 工番収支区分が "25" の場合、工番別合計時間×unitPrice。それ以外は売上
-    let amountCalc = 0;
-    if (workDetail) {
-      if (workDetail.profitSection === '25') {
-        amountCalc = (workDetail.totalHours || 0) * sysCfg.investment.unitPrice / sysCfg.investment.profitMargin;
-      } else {
-        amountCalc = workDetail.revenue || 0;
-      }
-    }
-
-    // ポイント集計用の配列に追加
-    if (Number.isFinite(amountCalc)) {
-      emp._revenueAmounts.push(amountCalc);
-    }
-
-
-    // ステップ4: 集計対象工番を details に追加
-    // 【v5.0.10修復】時間データの正確な定義と分離
-    // - 算出対象時間 = 対象工番の実績時間（ポイント計算対象）
-    // - 総労働時間 = 工番単体の実績時間（社員全体のグランド合計計算用）
-    // - 収益対応時間 = 対象工番の実績時間（生産性分母計算用、対象外は 0）
-    const projectHours = totalHours;  // 工番単体の実績時間
-    const calcHours = projectHours;   // 対象工番の算出対象時間 = projectHours
-    const sTier = scaleTier(amountCalc, masters.scale);  // ツールチップ用に1案件ごとのPtも計算
-
-    // 工番名の参照（CSV）
-    const projectName = String(rec[COL.project]).trim();
-
-    emp.details.push({
-      案件名: projectName,
-      工番: workNo,
-      対工期: Number.isFinite(progress) ? progress : null,
-      品質pt: qTier.pt,
-      品質範囲: qTier.label,
-      算出対象時間: Number.isFinite(calcHours) ? calcHours : null,           // 対象工番の実績時間（ポイント計算対象）
-      総労働時間: Number.isFinite(projectHours) ? projectHours : null,       // 工番単体の実績時間（グランド合計用）
-      収益対応時間: Number.isFinite(projectHours) ? projectHours : null,     // 対象工番の実績時間（生産性計算用）
-      生産性: null,  // 【v6.0.0修復】社員レベルで計算（details では未使用）
-      収益金額: Number.isFinite(amountCalc) ? amountCalc : null,
-      規模範囲: sTier.label,
-      収益力pt: sTier.pt,
-      対象FLG: 1,  // 【v4.1.0】対象FLG=1 を明示
-    });
-  }
   }
 
   const ranking = [];
