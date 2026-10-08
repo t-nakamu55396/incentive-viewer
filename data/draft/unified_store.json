@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "generatedAt": "2026-09-11T05:40:30.082Z",
-  "lastModifiedAt": "2026-10-06T02:38:35.550Z",
+  "lastModifiedAt": "2026-10-08T00:49:59.153Z",
   "masters": {
     "targetFlags": {},
     "qualities": [],
@@ -32399,7 +32399,7 @@
             "規模範囲": "—",
             "収益力pt": null,
             "対象FLG": 0,
-            "対象外理由": "開発作業外の工番",
+            "対象外理由": "",
             "isIncludedInScoring": false,
             "isFromAllData": true
           },
@@ -32418,7 +32418,7 @@
             "規模範囲": "—",
             "収益力pt": null,
             "対象FLG": 0,
-            "対象外理由": "開発作業外の工番",
+            "対象外理由": "",
             "isIncludedInScoring": false,
             "isFromAllData": true
           },
@@ -32437,7 +32437,7 @@
             "規模範囲": "—",
             "収益力pt": null,
             "対象FLG": 0,
-            "対象外理由": "開発作業外の工番",
+            "対象外理由": "",
             "isIncludedInScoring": false,
             "isFromAllData": true
           },
@@ -32456,7 +32456,7 @@
             "規模範囲": "—",
             "収益力pt": null,
             "対象FLG": 0,
-            "対象外理由": "開発作業外の工番",
+            "対象外理由": "",
             "isIncludedInScoring": false,
             "isFromAllData": true
           },
@@ -32498,7 +32498,51 @@
             "isFromAllData": false
           }
         ],
-        "対象外案件": []
+        "対象外案件": [],
+        "projectStatuses": [
+          {
+            "workNo": "450292-00",
+            "isTarget": true,
+            "reason": "",
+            "progress": 0
+          },
+          {
+            "workNo": "429842-00",
+            "isTarget": false,
+            "reason": "20時間未満のため",
+            "progress": 0
+          },
+          {
+            "workNo": "008569-00",
+            "isTarget": true,
+            "reason": "",
+            "progress": null
+          },
+          {
+            "workNo": "009999-04",
+            "isTarget": false,
+            "reason": "開発作業外の工番",
+            "progress": null
+          },
+          {
+            "workNo": "226206-01",
+            "isTarget": false,
+            "reason": "開発作業外の工番",
+            "progress": null
+          },
+          {
+            "workNo": "326299-02",
+            "isTarget": false,
+            "reason": "開発作業外の工番",
+            "progress": null
+          },
+          {
+            "workNo": "326507-00",
+            "isTarget": false,
+            "reason": "開発作業外の工番",
+            "progress": null
+          }
+        ]
       },
       "00055443": {
         "社員番号": "00055443",
@@ -43137,8 +43181,72 @@
     }
   },
   "overrides": {
-    "employees": {},
-    "projects": {}
+    "employees": {
+      "00055396": {
+        "isTarget": true,
+        "outOfScopeReason": "",
+        "johoKaten": 0,
+        "updatedAt": "2026-10-07T11:46:15.885Z"
+      }
+    },
+    "projects": {
+      "450292-00": {
+        "00055396": {
+          "isTarget": true,
+          "reason": "",
+          "progress": 0,
+          "updatedAt": "2026-10-07T11:46:15.936Z"
+        }
+      },
+      "429842-00": {
+        "00055396": {
+          "isTarget": false,
+          "reason": "20時間未満のため",
+          "progress": 0,
+          "updatedAt": "2026-10-07T11:46:15.965Z"
+        }
+      },
+      "008569-00": {
+        "00055396": {
+          "isTarget": true,
+          "reason": "",
+          "progress": null,
+          "updatedAt": "2026-10-07T11:46:15.995Z"
+        }
+      },
+      "009999-04": {
+        "00055396": {
+          "isTarget": false,
+          "reason": "開発作業外の工番",
+          "progress": null,
+          "updatedAt": "2026-10-07T11:46:16.025Z"
+        }
+      },
+      "226206-01": {
+        "00055396": {
+          "isTarget": false,
+          "reason": "開発作業外の工番",
+          "progress": null,
+          "updatedAt": "2026-10-07T11:46:16.057Z"
+        }
+      },
+      "326299-02": {
+        "00055396": {
+          "isTarget": false,
+          "reason": "開発作業外の工番",
+          "progress": null,
+          "updatedAt": "2026-10-07T11:46:16.094Z"
+        }
+      },
+      "326507-00": {
+        "00055396": {
+          "isTarget": false,
+          "reason": "開発作業外の工番",
+          "progress": null,
+          "updatedAt": "2026-10-07T11:46:16.128Z"
+        }
+      }
+    }
   },
   "metadata": {
     "source": "initializeUnifiedStore()",

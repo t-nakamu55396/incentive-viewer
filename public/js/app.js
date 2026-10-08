@@ -3590,14 +3590,22 @@ async function openEditModal(employeeId) {
     // 対象工番（details）を表示
     // 【修復v3.0.5】user_overrides の工番別フラグを反映
     if (emp.details && emp.details.length > 0) {
-      // 【v7.3.x新規】工番明細をソート（第1ソートキー: isFromAllData、第2以降: CSV元の順序保持）
-      // isFromAllData=false（CSV登録工番）を上に、その後isFromAllData=true（ALL由来工番）
+      // 【v7.3.x新規】工番明細をソート（第1: 対象FLG、第2: isFromAllData、第3以降: CSV元の順序保持）
+      // 第1ソート: 対象FLG=1（集計対象工番）を上に
+      // 第2ソート: isFromAllData=false（CSV登録工番）を上に
+      // 第3以降: CSV元の行順を保持
       emp.details.sort((a, b) => {
-        // 第1ソート: isFromAllData（false を上に）
+        // 第1ソート: 対象FLG（1 = 集計対象 が上に）
+        const targetA = a.対象FLG === 1;
+        const targetB = b.対象FLG === 1;
+        if (targetA !== targetB) {
+          return targetA ? -1 : 1;  // true が上（降順）
+        }
+        // 第2ソート: isFromAllData（false を上に）
         if (a.isFromAllData !== b.isFromAllData) {
           return a.isFromAllData ? 1 : -1;  // false が上（昇順）
         }
-        // 第2以降: 元のCSV行順を保持（JavaScriptの安定ソートで自動保持）
+        // 第3以降: 元のCSV行順を保持（JavaScriptの安定ソートで自動保持）
         return 0;
       });
 
