@@ -543,10 +543,17 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
 
         // 対象工番：ポイント計算
         if (!rec) {
-          // ALL由来のみで対象FLG=1 の場合：表示用のみ追加（ポイント計算なし）
-          // 【v5.0.5修復】ALL由来工番のデフォルトは「対象外」（対象FLG=0）に設定
-          // 詳細編集モーダルで「開発作業外の工番を表示」時に表示される工番は、
-          // 初期状態では「対象外」チェック OFF の状態で表示される
+          // ALL由来のみの場合：finalIsTarget に応じて対象/対象外を判定
+          // 【v7.3.9改修】モーダル上で対象チェックをONにした場合、対象FLG=1で集計対象に含める
+          // finalIsTarget=true → 対象FLG=1（集計対象、ただしポイント計算なし）
+          // finalIsTarget=false → 対象FLG=0（対象外）
+          const isAllOnlyTarget = finalIsTarget === true;
+
+          // 【v7.3.9改修】ALL由来で対象FLG=1の場合も emp._hasEligible をセット
+          if (isAllOnlyTarget) {
+            emp._hasEligible = true;
+          }
+
           emp.details.push({
             案件名: workInfo.工番名 || '',
             工番: workNo_str,
@@ -561,9 +568,9 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
             収益金額: null,
             規模範囲: '—',
             収益力pt: null,
-            対象FLG: 0,  // ALL由来のデフォルト：対象外
-            対象外理由: '開発作業外の工番',
-            isIncludedInScoring: false,
+            対象FLG: isAllOnlyTarget ? 1 : 0,  // 【v7.3.9改修】対象チェックON/OFFで切り替え
+            対象外理由: isAllOnlyTarget ? '' : '開発作業外の工番',
+            isIncludedInScoring: isAllOnlyTarget,  // 【v7.3.9改修】対象FLGに連動
             isFromAllData: true,  // ALL由来のみ
           });
           continue;
