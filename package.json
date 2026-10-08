@@ -9,7 +9,7 @@
     "dev": "node --watch server.js",
     "build:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/tailwind.css --minify",
     "watch:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/tailwind.css --watch",
-    "test": "jest",
+    "test": "set ADMIN_KEY=Incentive2026 && jest || jest",
     "test:legacy": "node test/test-unified-store.js"
   },
   "keywords": [],

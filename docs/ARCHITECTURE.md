@@ -863,28 +863,89 @@ scripts/
 
 ### 管理者モードアクセス
 
+#### フロント側の認証フロー（v7.3.8 以降）
+
 ```
-URL: http://localhost:3000?mode=admin&key=ADMIN_KEY
+1. ページ読み込み (DOMContentLoaded)
      ↓
-initAdminMode() で key 検証
+2. fetchAdminKey() 実行 → GET /api/config/admin-key
+     ↓ グローバル変数 ADMIN_KEY に取得値を設定
+3. init() 実行 → initAdminMode() で key 検証
      ↓
-sessionStorage に adminToken 保存
+4. URL: http://localhost:3001?mode=admin&key=XXX でアクセス
      ↓
-以後、adminFetch() で x-admin-token ヘッダー付与
+5. initAdminMode() で key と ADMIN_KEY を比較
+   - 一致 → sessionStorage に adminToken 保存
+   - 不一致 → 一般ユーザーモードのまま
      ↓
-サーバー認証ミドルウェアで検証 (server.js line 18-32)
+6. 以後、adminFetch() で x-admin-token ヘッダー付与
 ```
+
+#### バック側の認証フロー
+
+```
+GET /api/admin/* へリクエスト
+     ↓
+requireAdminAuth ミドルウェア実行 (server.js)
+     ↓
+HTTP ヘッダー x-admin-token と process.env.ADMIN_KEY を比較
+     ↓
+一致 → リクエスト処理 / 不一致 → 401/403 Unauthorized
+```
+
+#### ADMIN_KEY の動的取得（v7.3.8 新機能）
+
+**エンドポイント:** `GET /api/config/admin-key`
+
+```javascript
+// レスポンス例
+{"adminKey":"CustomAdminKey2026"}
+```
+
+**特徴：**
+- 認証不要（フロント初期化フェーズで呼び出される）
+- 環境変数 `process.env.ADMIN_KEY` から動的に値を取得
+- デフォルト値：`'Incentive2026'`（環境変数未設定時）
+- キャッシュ無効化ヘッダー付与：`Cache-Control: no-store, no-cache`
 
 ### 環境変数
 
 ```env
-ADMIN_KEY=Incentive2026             # 管理者秘密鍵
+# ==========================================
+# サーバー設定
+# ==========================================
+# 【オプション】管理者モードの認証キー（v7.3.8 以降環境変数化）
+# - フロント側：URL パラメータ ?mode=admin&key=... で初期化時に検証
+# - バック側：API ヘッダー x-admin-token で管理者エンドポイント保護
+# - 環境変数化により、本番環境での KEY 変更に対応
+# デフォルト値: Incentive2026
+ADMIN_KEY=Incentive2026
+
+# Google OAuth 2.0 認証情報
 GOOGLE_CLIENT_ID=xxxxx              # OAuth 2.0 クライアント ID
 GOOGLE_CLIENT_SECRET=xxxxx          # OAuth 2.0 クライアント秘密
 GOOGLE_REDIRECT_URI=http://...      # OAuth 2.0 リダイレクト URI
-HOST=localhost
-PORT=3001
+
+# サーバー設定
+HOST=localhost                       # バインドホストアドレス（localhost または 0.0.0.0）
+PORT=3001                            # リッスンポート番号
 ```
+
+### ADMIN_KEY 設定方法（v7.3.8）
+
+| 環境 | 設定方法 | 例 |
+|-----|--------|-----|
+| **ローカル開発** | `.env` ファイル | `ADMIN_KEY=Incentive2026` |
+| **ステージング** | `.env` ファイル | `ADMIN_KEY=StagingKey_2026_10` |
+| **本番環境** | 環境変数（CI/CD secrets） | `ADMIN_KEY=Prod_RandomKey_16chars_min` |
+
+**本番環境での推奨事項：**
+- KEY は16文字以上のランダム文字列に変更
+- HTTPS を必須にする
+- KEY は月1回程度の頻度で変更
+- `.env` ファイルは版管理から除外（.gitignore に記載）
+
+詳細は [設計書_ADMIN_KEY環境変数化_v7_3_8.md](設計書_ADMIN_KEY環境変数化_v7_3_8.md) を参照。
 
 ---
 

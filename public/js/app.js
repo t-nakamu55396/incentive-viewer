@@ -63,7 +63,28 @@ const fmtHours = (n) => {
   return Number.isNaN(num) ? '—' : `${num.toLocaleString('ja-JP', { maximumFractionDigits: 2 })}`;
 };
 
-document.addEventListener('DOMContentLoaded', init);
+/**
+ * サーバーから ADMIN_KEY を取得
+ * フロント起動時（init() の前）に実行
+ */
+async function fetchAdminKey() {
+  try {
+    const res = await fetch('/api/config/admin-key');
+    if (res.ok) {
+      const data = await res.json();
+      ADMIN_KEY = data.adminKey;
+    } else {
+      ADMIN_KEY = 'Incentive2026';
+    }
+  } catch (err) {
+    ADMIN_KEY = 'Incentive2026';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await fetchAdminKey();
+  init();
+});
 
 // 現在の対象者総数（タイトル下メタの再描画に使う）
 let currentTotal = 0;
@@ -77,7 +98,7 @@ const tableSort = {
 
 // ===== アクセス制御・管理者モード =====
 let isAdminMode = false;
-const ADMIN_KEY = 'Incentive2026'; // バックエンドと同じキーを定義
+let ADMIN_KEY; // サーバーから動的に取得（fetchAdminKey() で設定）
 
 /**
  * URLパラメータとセッションストレージから管理者モードを初期化する。

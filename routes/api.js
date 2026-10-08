@@ -250,6 +250,20 @@ router.get('/config', (req, res) => {
 });
 
 /**
+ * GET /api/config/admin-key
+ * フロントエンドが ADMIN_KEY を取得するためのエンドポイント
+ * - 認証不要（フロント初期化時に呼び出される）
+ * - JSON で返す: { adminKey: process.env.ADMIN_KEY }
+ * - キャッシュ無効化ヘッダーを設定
+ */
+router.get('/config/admin-key', (req, res) => {
+  setNoCacheHeaders(res);
+  res.json({
+    adminKey: process.env.ADMIN_KEY || 'Incentive2026'
+  });
+});
+
+/**
  * 【v5.5.0】GET /api/admin/config
  * 管理画面用: 下書き（draft）の表示設定を取得
  */
