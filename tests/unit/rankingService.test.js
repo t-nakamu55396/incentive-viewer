@@ -25,11 +25,47 @@ describe('rankingService.js ユニットテスト', () => {
     // ログ汚染防止のためのスパイ
     consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    // ============================================================
+    // 共通モック設定（全テスト共通）
+    // ============================================================
+
+    // validateMastersJson のモック設定
+    mastersModule.validateMastersJson.mockReturnValue({
+      ok: true,
+      errors: [],
+    });
+
+    // loadAllExtractWithHours のモック設定（空Mapで初期化）
+    extractAllModule.loadAllExtractWithHours.mockReturnValue(new Map());
+
+    // 基本的なマスタモック
+    mastersModule.loadMastersAuto.mockReturnValue({
+      quality: [],
+      scale: [],
+      awards: [],
+      departments: new Map(),
+    });
+
+    // その他の抽出データモック
+    extractAllModule.loadFilteredRecordsFromAll.mockReturnValue({ records: [] });
+    extractAllModule.loadAllExtract.mockReturnValue(new Map());
+    extractAllModule.loadOutOfScopeReasons.mockReturnValue(new Map());
+    extractAllModule.loadAllExtractWorkDetails.mockReturnValue(new Map());
+
+    // unifiedStoreLoader のモック設定
+    unifiedStoreLoaderModule.loadUnifiedStoreSync.mockReturnValue({
+      overrides: { employees: {}, projects: {} },
+    });
+
+    // ファイルシステムモック
+    jest.spyOn(fs, 'existsSync').mockReturnValue(true);
   });
 
   afterEach(() => {
     consoleWarnSpy.mockRestore();
     consoleErrorSpy.mockRestore();
+    jest.restoreAllMocks();
   });
 
   /* ==========================================================================
@@ -424,9 +460,13 @@ describe('rankingService.js ユニットテスト', () => {
       configModule.getDisplayConfig.mockReturnValue({ title: '固定' });
 
       rankingService.initializeCache();
-      rankingService.initializeCache();
+      const callCountAfterFirst = configModule.getDisplayConfig.mock.calls.length;
 
-      expect(configModule.getDisplayConfig).toHaveBeenCalled();
+      rankingService.initializeCache();
+      const callCountAfterSecond = configModule.getDisplayConfig.mock.calls.length;
+
+      // 2回目の呼び出しで reload が実行されない（呼び出し回数が増えない）ことを確認
+      expect(callCountAfterSecond).toBe(callCountAfterFirst);
     });
   });
 
