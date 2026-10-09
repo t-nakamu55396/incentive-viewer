@@ -459,16 +459,17 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
         const workNo_str = String(workNo).trim();
         const rec = recordsMap.get(`${empId}|${workNo_str}`);
 
-        // 対象FLG判定：CSV から取得、なければ ALL由来（デフォルト対象）
-        let finalIsTarget = true;
+        // 【v7.3.9修復】対象FLG判定：CSV から取得、なければ ALL由来（デフォルト対象外）
+        let finalIsTarget = false;  // ALL由来のデフォルト: 対象外
         if (rec) {
-          finalIsTarget = isEligible(rec);
+          finalIsTarget = isEligible(rec);  // CSV由来: isEligible で判定
         }
 
-        // 【Phase 1】projectOverrides で上書き（工番キーで統一参照）
+        // 【Phase 1】projectOverrides で上書き（工番キーで統一参照、該当社員のみ）
         if (projectOverridesMap && projectOverridesMap instanceof Map) {
           const empDict = projectOverridesMap.get(workNo_str);
           if (empDict && empDict[empId]) {
+            // 【v7.3.9修復】手修正で対象/対象外を上書き
             finalIsTarget = empDict[empId].isTarget !== false;
           }
         }
@@ -541,31 +542,7 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
           continue;
         }
 
-        // 対象外工番：ALL由来で対象外の場合のみ、表示用値のみ計算
-        if (!rec && !finalIsTarget) {
-          emp.details.push({
-            案件名: workInfo.工番名 || '',
-            工番: workNo_str,
-            対工期: null,
-            品質pt: null,
-            品質範囲: '—',
-            算出対象時間: 0,  // 【v5.x修正】対象外工番は 0（要件#10）
-            総労働時間: parseNumber(workInfo.時間) || null,
-            工番別合計時間: workTotalHoursMap.get(workNo_str) || 0,  // 【v5.0.13修復】この工番に関わる全社員の作業時間の合計
-            収益対応時間: null,
-            生産性: null,
-            収益金額: null,
-            規模範囲: '—',
-            収益力pt: null,
-            対象FLG: 0,  // 対象外
-            対象外理由: '開発作業外の工番',
-            isIncludedInScoring: false,
-            isFromAllData: true,  // ALL由来のみ
-          });
-          continue;
-        }
-
-        // 【v7.3.9】ALL由来で対象化（finalIsTarget === true）された工番もポイント計算に含める
+        // 【v7.3.9】対象工番（finalIsTarget === true）のポイント計算処理
         if (!rec && finalIsTarget) {
           emp._hasEligible = true;
         } else if (rec) {
