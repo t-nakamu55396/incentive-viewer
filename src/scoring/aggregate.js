@@ -572,8 +572,6 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
           emp._hasEligible = true;
         }
 
-        emp._hasEligible = true;
-
         // 【v7.3.9】ALL由来工番（rec === null）でも対工期を取得
         let progress = 0;
         if (rec) {
