@@ -452,7 +452,7 @@ function reload(mode = 'draft') {
 
   // Phase 2: employee_master.json の対象フラグを適用（v2.18.1 以降）
   // ビューアー用ランキング：対象者のみ（対象外を除外）
-  // 優先度: employee_master > employee_master.json
+  // 優先度: employee_master.json ベースで判定
   ranking = applyUserOverrides(ranking, employeeMaster, new Map());
 
   const departments = buildDepartmentSummary(ranking, masters);
