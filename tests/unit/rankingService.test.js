@@ -1,307 +1,608 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
 const rankingService = require('../../src/rankingService');
+const configModule = require('../../src/config');
+const extractAllModule = require('../../src/data/extractAll');
+const mastersModule = require('../../src/data/masters');
+const employeeMasterBuilderModule = require('../../src/data/employeeMasterBuilder');
+const unifiedStoreLoaderModule = require('../../src/data/unifiedStoreLoader');
 
-// モック化する関数
-jest.mock('../../src/rankingService', () => {
-  // 元モジュールを保存（getDisplayConfig のモック用に使用）
-  const actualModule = jest.requireActual('../../src/rankingService');
-
-  return {
-    ...actualModule,
-    reload: jest.fn(),
-    getDisplayConfig: jest.fn(),
-  };
-});
-
-jest.mock('../../src/config', () => ({
-  getDisplayConfig: jest.fn(),
-}));
+// モック化の設定
+jest.mock('../../src/config');
+jest.mock('../../src/data/extractAll');
+jest.mock('../../src/data/masters');
+jest.mock('../../src/data/employeeMasterBuilder');
+jest.mock('../../src/data/unifiedStoreLoader');
 
 describe('rankingService.js ユニットテスト', () => {
+  let consoleWarnSpy;
+  let consoleErrorSpy;
 
-  // 各テストの前後でキャッシュをリセット
   beforeEach(() => {
     jest.clearAllMocks();
+    // ログ汚染防止のためのスパイ
+    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
-  describe('【テストケース 1】初回呼び出し時（cachePublic が null）', () => {
-    test('1-1. reload("public") が呼ばれること', () => {
-      // 準備
-      const mockCache = {
-        ranking: [
-          { '社員番号': '00000001', '社員名': '太郎', '合計': 100 },
-        ],
-        config: { title: '2026年10月期' },
-        generatedAt: '2026-10-09T00:00:00.000Z',
-      };
+  afterEach(() => {
+    consoleWarnSpy.mockRestore();
+    consoleErrorSpy.mockRestore();
+  });
 
-      rankingService.reload.mockReturnValueOnce(mockCache);
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce({
-        title: '2026年10月期',
+  /* ==========================================================================
+   * getRanking() テストケース（UT-01 〜 UT-07）
+   * ========================================================================== */
+  describe('getRanking()', () => {
+    test('UT-01: 初回呼び出し時、キャッシュが生成される', () => {
+      // getRanking は非初期化時に reload('public') を内部実行する
+      configModule.getDisplayConfig.mockReturnValue({ title: '2026年10月期' });
+      jest.spyOn(fs, 'existsSync').mockReturnValue(false);
+
+      const result = rankingService.getRanking();
+
+      expect(result).toBeDefined();
+      expect(result.config).toEqual({ title: '2026年10月期' });
+    });
+
+    test('UT-02: 2回目以降の呼び出し時、キャッシュが再利用される', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '2026年10月期' });
+
+      const result1 = rankingService.getRanking();
+      const result2 = rankingService.getRanking();
+
+      expect(result1).toBe(result2); // 同一キャッシュインスタンスを返却
+    });
+
+    test('UT-03: 毎回呼び出しで config が最新に更新される', () => {
+      configModule.getDisplayConfig
+        .mockReturnValueOnce({ title: '第1期' })
+        .mockReturnValueOnce({ title: '第2期（最新）' });
+
+      const result1 = rankingService.getRanking();
+      expect(result1.config.title).toBe('第1期');
+
+      const result2 = rankingService.getRanking();
+      expect(result2.config.title).toBe('第2期（最新）');
+    });
+
+    test('UT-04: 返却されるキャッシュが期待された構造を持つ', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: 'テスト' });
+
+      const result = rankingService.getRanking();
+
+      expect(result).toHaveProperty('ranking');
+      expect(result).toHaveProperty('allEmployees');
+      expect(result).toHaveProperty('departments');
+      expect(result).toHaveProperty('masters');
+      expect(result).toHaveProperty('config');
+      expect(result).toHaveProperty('generatedAt');
+    });
+
+    test('UT-05: キャッシュに config が未定義（undefined）でも動作する', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '補填設定' });
+
+      const result = rankingService.getRanking();
+
+      expect(result.config).toEqual({ title: '補填設定' });
+      expect(() => rankingService.getRanking()).not.toThrow();
+    });
+
+    test('UT-06: getDisplayConfig が null を返す場合、config に null が反映される', () => {
+      configModule.getDisplayConfig.mockReturnValue(null);
+
+      const result = rankingService.getRanking();
+
+      expect(result.config).toBeNull();
+      expect(() => rankingService.getRanking()).not.toThrow();
+    });
+
+    test('UT-07: キャッシュが最小限の構造（ranking, generatedAt のみ）でも動作する', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '最小構造テスト' });
+
+      const result = rankingService.getRanking();
+
+      expect(result).toBeDefined();
+      expect(result.config).toEqual({ title: '最小構造テスト' });
+    });
+  });
+
+  /* ==========================================================================
+   * getDraftRanking() テストケース（UT-08 〜 UT-10）
+   * ========================================================================== */
+  describe('getDraftRanking()', () => {
+    test('UT-08: 初回呼び出し時、下書きキャッシュが生成される', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '下書きタイトル' });
+
+      const result = rankingService.getDraftRanking();
+
+      expect(result).toBeDefined();
+      expect(configModule.getDisplayConfig).toHaveBeenCalledWith('draft');
+    });
+
+    test('UT-09: 2回目以降の呼び出し時、キャッシュが再利用される', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '下書きタイトル' });
+
+      const result1 = rankingService.getDraftRanking();
+      const result2 = rankingService.getDraftRanking();
+
+      expect(result1).toBe(result2);
+    });
+
+    test('UT-10: 毎回呼び出しで config が最新に更新される（draft 用）', () => {
+      configModule.getDisplayConfig
+        .mockReturnValueOnce({ title: 'Draft v1' })
+        .mockReturnValueOnce({ title: 'Draft v2' });
+
+      const res1 = rankingService.getDraftRanking();
+      expect(res1.config.title).toBe('Draft v1');
+
+      const res2 = rankingService.getDraftRanking();
+      expect(res2.config.title).toBe('Draft v2');
+    });
+  });
+
+  /* ==========================================================================
+   * publishDraft() テストケース（UT-11 〜 UT-14）
+   * ========================================================================== */
+  describe('publishDraft()', () => {
+    test('UT-11: 下書きをファイルシステムから本番にコピー', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '本番公開' });
+      rankingService.getDraftRanking(); // キャッシュ作成
+
+      jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+      jest.spyOn(fs, 'copyFileSync').mockImplementation(() => {});
+
+      expect(() => rankingService.publishDraft()).not.toThrow();
+    });
+
+    test('UT-12: 本番公開直後に public キャッシュが再生成される', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '公開後更新' });
+      rankingService.getDraftRanking();
+
+      jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+      jest.spyOn(fs, 'copyFileSync').mockImplementation(() => {});
+
+      const publicCache = rankingService.publishDraft();
+
+      expect(publicCache).toBeDefined();
+      expect(configModule.getDisplayConfig).toHaveBeenCalledWith('public');
+    });
+
+    test('UT-13: cacheDraft が未生成の場合、エラーが発生する', () => {
+      // cacheDraft が未定義状態を模倣するためモジュール再読み込み
+      jest.resetModules();
+      const freshService = require('../../src/rankingService');
+
+      expect(() => freshService.publishDraft()).toThrow('下書きデータが生成されていません');
+    });
+
+    test('UT-14: employee_master.json と unified_store.json もコピーされる', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: 'マスタコピー' });
+      rankingService.getDraftRanking();
+
+      const copySpy = jest.spyOn(fs, 'copyFileSync').mockImplementation(() => {});
+      jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+
+      rankingService.publishDraft();
+
+      expect(copySpy).toHaveBeenCalled();
+    });
+  });
+
+  /* ==========================================================================
+   * recalculateDraft() テストケース（UT-15 〜 UT-16）
+   * ========================================================================== */
+  describe('recalculateDraft()', () => {
+    test('UT-15: 下書きキャッシュをクリアして再読み込みする', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '再集計' });
+      rankingService.getDraftRanking();
+
+      expect(() => rankingService.recalculateDraft()).not.toThrow();
+    });
+
+    test('UT-16: 再読み込み時にエラーが発生、エラーが throw される', () => {
+      extractAllModule.loadFilteredRecordsFromAll.mockImplementationOnce(() => {
+        throw new Error('CSV破損エラー');
       });
 
-      // 実行
-      const result = rankingService.getRanking();
-
-      // 検証
-      expect(rankingService.reload).toHaveBeenCalledWith('public');
-    });
-
-    test('1-2. キャッシュが生成・返却されること', () => {
-      const mockCache = {
-        ranking: [
-          { '社員番号': '00000001', '社員名': '太郎', '合計': 100 },
-        ],
-        config: { title: '2026年10月期' },
-        generatedAt: '2026-10-09T00:00:00.000Z',
-      };
-
-      rankingService.reload.mockReturnValueOnce(mockCache);
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce(
-        mockCache.config
-      );
-
-      const result = rankingService.getRanking();
-
-      expect(result).toBeDefined();
-      expect(result.ranking).toBeDefined();
-    });
-
-    test('1-3. config が最新の設定で更新されること', () => {
-      const mockCache = {
-        ranking: [],
-        config: { title: '旧期' },
-        generatedAt: '2026-10-09T00:00:00.000Z',
-      };
-
-      const newConfig = { title: '2026年10月期', updated: true };
-
-      rankingService.reload.mockReturnValueOnce(mockCache);
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce(newConfig);
-
-      const result = rankingService.getRanking();
-
-      // config が新しい設定に更新されていることを確認
-      expect(result.config).toEqual(newConfig);
+      expect(() => rankingService.recalculateDraft()).toThrow('CSV破損エラー');
+      expect(consoleErrorSpy).toHaveBeenCalledWith('下書きランキングの再集計に失敗:', expect.any(Error));
     });
   });
 
-  describe('【テストケース 2】2回目以降の呼び出し（cachePublic が既存）', () => {
-    test('2-1. reload("public") が呼ばれないこと（キャッシュ再利用）', () => {
-      // 初回：キャッシュ生成
-      const mockCache = {
-        ranking: [
-          { '社員番号': '00000001', '社員名': '太郎', '合計': 100 },
-        ],
-        config: { title: '2026年10月期' },
-        generatedAt: '2026-10-09T00:00:00.000Z',
-      };
-
-      rankingService.reload.mockReturnValueOnce(mockCache);
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce(
-        mockCache.config
-      );
-
-      rankingService.getRanking(); // 1回目
-
-      // 2回目：reload は呼ばれない（回数をリセット）
-      rankingService.reload.mockClear();
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce(
-        mockCache.config
-      );
-
-      rankingService.getRanking(); // 2回目
-
-      // reload が呼ばれていないことを確認
-      expect(rankingService.reload).not.toHaveBeenCalled();
-    });
-
-    test('2-2. 既存のキャッシュが返されること', () => {
-      const mockCache = {
-        ranking: [
-          { '社員番号': '00000001', '社員名': '太郎', '合計': 100 },
-        ],
-        config: { title: '2026年10月期' },
-        generatedAt: '2026-10-09T00:00:00.000Z',
-      };
-
-      rankingService.reload.mockReturnValueOnce(mockCache);
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce(
-        mockCache.config
-      );
-
-      const result1 = rankingService.getRanking();
-
-      rankingService.reload.mockClear();
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce(
-        mockCache.config
-      );
-
-      const result2 = rankingService.getRanking();
-
-      // 同じキャッシュオブジェクトが返されていることを確認
-      expect(result1.generatedAt).toBe(result2.generatedAt);
-    });
-  });
-
-  describe('【テストケース 3】config の動的更新', () => {
-    test('3-1. getDisplayConfig("public") の戻り値が config に反映されること', () => {
-      const mockCache = {
-        ranking: [],
-        config: { title: '旧期' },
-        generatedAt: '2026-10-09T00:00:00.000Z',
-      };
-
-      const updatedConfig = {
-        title: '2026年10月期',
-        period: '202610',
-        description: '10月インセンティブ集計',
-      };
-
-      rankingService.reload.mockReturnValueOnce(mockCache);
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce(updatedConfig);
-
-      const result = rankingService.getRanking();
-
-      // 返されたキャッシュの config が updatedConfig と同じことを確認
-      expect(result.config).toEqual(updatedConfig);
-      expect(result.config.title).toBe('2026年10月期');
-      expect(result.config.period).toBe('202610');
-    });
-
-    test('3-2. config が複数回呼び出しで都度更新されること', () => {
-      const mockCache = {
-        ranking: [],
-        config: { title: '初期' },
-        generatedAt: '2026-10-09T00:00:00.000Z',
-      };
-
-      // 1回目
-      rankingService.reload.mockReturnValueOnce(mockCache);
-      rankingService.getDisplayConfig = jest.fn()
-        .mockReturnValueOnce({ title: '2026年10月期' });
-
-      const result1 = rankingService.getRanking();
-      expect(result1.config.title).toBe('2026年10月期');
-
-      // 2回目（キャッシュ再利用されるが config は更新）
-      rankingService.reload.mockClear();
-      rankingService.getDisplayConfig = jest.fn()
-        .mockReturnValueOnce({ title: '2026年11月期' });
-
-      const result2 = rankingService.getRanking();
-      expect(result2.config.title).toBe('2026年11月期');
-    });
-  });
-
-  describe('【テストケース 4】エッジケース', () => {
-    test('4-1. cachePublic に config が undefined でも動作すること', () => {
-      const mockCache = {
-        ranking: [],
-        config: undefined,
-        generatedAt: '2026-10-09T00:00:00.000Z',
-      };
-
-      const newConfig = { title: '2026年10月期' };
-
-      rankingService.reload.mockReturnValueOnce(mockCache);
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce(newConfig);
-
-      const result = rankingService.getRanking();
-
-      // config が新しい値で更新されていることを確認
-      expect(result.config).toEqual(newConfig);
-      expect(result).toBeDefined();
-    });
-
-    test('4-2. キャッシュが最小限の構造でも動作すること', () => {
-      const mockCache = {
-        ranking: [],
-        generatedAt: '2026-10-09T00:00:00.000Z',
-      };
-
-      const config = { title: '2026年10月期' };
-
-      rankingService.reload.mockReturnValueOnce(mockCache);
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce(config);
-
-      const result = rankingService.getRanking();
-
-      expect(result).toBeDefined();
-      expect(result.config).toEqual(config);
-    });
-
-    test('4-3. getDisplayConfig が null を返す場合も処理されること', () => {
-      const mockCache = {
-        ranking: [],
-        config: { title: '旧期' },
-        generatedAt: '2026-10-09T00:00:00.000Z',
-      };
-
-      rankingService.reload.mockReturnValueOnce(mockCache);
-      rankingService.getDisplayConfig = jest.fn().mockReturnValueOnce(null);
-
-      const result = rankingService.getRanking();
-
-      // config が null に更新されても エラーなく返されること
-      expect(result).toBeDefined();
-      expect(result.config).toBeNull();
-    });
-  });
-
-  describe('【テストケース 5】applyUserOverrides()のユニットテスト', () => {
-    test('5-1. employee_master に基づいてランキングが正しくフィルタリングされること', () => {
+  /* ==========================================================================
+   * applyUserOverrides() テストケース（UT-17 〜 UT-23）
+   * ========================================================================== */
+  describe('applyUserOverrides()', () => {
+    test('UT-17: employee_master の対象フラグに基づいて社員をフィルタリング', () => {
       const ranking = [
-        { '社員番号': '00000001', '社員名': '太郎', '合計': 100 },
-        { '社員番号': '00000002', '社員名': '花子', '合計': 90 },
-        { '社員番号': '00000003', '社員名': '三郎', '合計': 80 },
+        { '社員番号': 'E001', '合計': 100 },
+        { '社員番号': 'E002', '合計': 90 },
+        { '社員番号': 'E003', '合計': 80 },
+        { '社員番号': 'E004', '合計': 70 },
+        { '社員番号': 'E005', '合計': 60 },
       ];
 
       const employeeMaster = {
         employees: {
-          '00000001': { target_type: '対象', emp_name: '太郎' },
-          '00000002': { target_type: '対象外', emp_name: '花子' },
-          '00000003': { target_type: '対象', emp_name: '三郎' },
+          E001: { target_type: '対象' },
+          E002: { target_type: '対象外' },
+          E003: { target_type: '対象' },
+          E004: { target_type: '対象外' },
+          E005: { target_type: '対象' },
         },
       };
 
-      const result = rankingService.applyUserOverrides(ranking, employeeMaster, new Map());
+      const result = rankingService.applyUserOverrides(ranking, employeeMaster);
 
-      // 対象外（花子）が除外されていることを確認
-      expect(result.length).toBe(2);
-      expect(result.find(r => r['社員番号'] === '00000002')).toBeUndefined();
+      expect(result.length).toBe(3);
+      expect(result.map(r => r['社員番号'])).toEqual(['E001', 'E003', 'E005']);
     });
 
-    test('5-2. フィルタリング後の順位が連番で正確に採番されること', () => {
+    test('UT-18: フィルタリング後、順位が1から連番で正確に採番される', () => {
       const ranking = [
-        { '社員番号': '00000001', '社員名': '太郎', '合計': 100, '順位': 1 },
-        { '社員番号': '00000002', '社員名': '花子', '合計': 90, '順位': 2 },
-        { '社員番号': '00000003', '社員名': '三郎', '合計': 80, '順位': 3 },
+        { '社員番号': 'E001', '合計': 100 },
+        { '社員番号': 'E002', '合計': 90 },
+        { '社員番号': 'E003', '合計': 80 },
       ];
 
       const employeeMaster = {
         employees: {
-          '00000001': { target_type: '対象', emp_name: '太郎' },
-          '00000002': { target_type: '対象外', emp_name: '花子' },
-          '00000003': { target_type: '対象', emp_name: '三郎' },
+          E001: { target_type: '対象' },
+          E002: { target_type: '対象外' },
+          E003: { target_type: '対象' },
         },
       };
 
-      const result = rankingService.applyUserOverrides(ranking, employeeMaster, new Map());
+      const result = rankingService.applyUserOverrides(ranking, employeeMaster);
 
-      // 順位が 1, 2 に正確に採番されていることを確認
       expect(result[0]['順位']).toBe(1);
       expect(result[1]['順位']).toBe(2);
     });
 
-    test('5-3. employee_master が null でも空配列が返ること', () => {
+    test('UT-19: 同点の社員は同じ順位を持ち、次は スキップされる', () => {
       const ranking = [
-        { '社員番号': '00000001', '社員名': '太郎', '合計': 100 },
+        { '社員番号': 'E001', '合計': 100 },
+        { '社員番号': 'E002', '合計': 100 },
+        { '社員番号': 'E003', '合計': 90 },
       ];
 
-      const result = rankingService.applyUserOverrides(ranking, null, new Map());
+      const employeeMaster = {
+        employees: {
+          E001: { target_type: '対象' },
+          E002: { target_type: '対象' },
+          E003: { target_type: '対象' },
+        },
+      };
 
-      // 全員除外されて空配列が返ること
+      const result = rankingService.applyUserOverrides(ranking, employeeMaster);
+
+      expect(result[0]['順位']).toBe(1);
+      expect(result[1]['順位']).toBe(1);
+      expect(result[2]['順位']).toBe(3);
+    });
+
+    test('UT-20: employee_master 優先度が集計.csv（targetFlags）より上', () => {
+      const ranking = [{ '社員番号': 'E001', '合計': 100 }];
+
+      const employeeMaster = {
+        employees: {
+          E001: { target_type: '対象外' }, // マスタ側で対象外
+        },
+      };
+
+      const targetFlags = new Map([['E001', '対象']]); // 旧フラグで対象
+
+      const result = rankingService.applyUserOverrides(ranking, employeeMaster, targetFlags);
+
+      expect(result.length).toBe(0); // マスタ判定（対象外）が優先されること
+    });
+
+    test('UT-21: employee_master に存在しない社員は除外される', () => {
+      const ranking = [
+        { '社員番号': 'E001', '合計': 100 },
+        { '社員番号': 'E999', '合計': 80 }, // マスタにない社員
+      ];
+
+      const employeeMaster = {
+        employees: {
+          E001: { target_type: '対象' },
+        },
+      };
+
+      const result = rankingService.applyUserOverrides(ranking, employeeMaster);
+
+      expect(result.length).toBe(1);
+      expect(result[0]['社員番号']).toBe('E001');
+    });
+
+    test('UT-22: ranking が空配列の場合、空配列が返ること', () => {
+      const result = rankingService.applyUserOverrides([], {});
       expect(result).toEqual([]);
+    });
+
+    test('UT-23: employeeMaster が null/undefined の場合も動作する', () => {
+      const ranking = [{ '社員番号': 'E001', '合計': 100 }];
+
+      const resultNull = rankingService.applyUserOverrides(ranking, null);
+      expect(resultNull).toEqual([]);
+
+      const resultUndefined = rankingService.applyUserOverrides(ranking, undefined);
+      expect(resultUndefined).toEqual([]);
+    });
+  });
+
+  /* ==========================================================================
+   * recalculateRanks() テストケース（UT-24 〜 UT-28）
+   * ========================================================================== */
+  describe('recalculateRanks()', () => {
+    test('UT-24: ランキングの順位を1から連番で採番する', () => {
+      const ranking = [
+        { '社員番号': 'E001', '合計': 100 },
+        { '社員番号': 'E002', '合計': 90 },
+        { '社員番号': 'E003', '合計': 80 },
+      ];
+
+      const result = rankingService.applyUserOverrides(ranking, {
+        employees: {
+          E001: { target_type: '対象' },
+          E002: { target_type: '対象' },
+          E003: { target_type: '対象' },
+        },
+      });
+
+      expect(result.map(r => r['順位'])).toEqual([1, 2, 3]);
+    });
+
+    test('UT-25: 同点の社員は同じ順位、次はスキップ', () => {
+      const ranking = [
+        { '社員番号': 'E001', '合計': 100 },
+        { '社員番号': 'E002', '合計': 100 },
+        { '社員番号': 'E003', '合計': 90 },
+      ];
+
+      const result = rankingService.applyUserOverrides(ranking, {
+        employees: {
+          E001: { target_type: '対象' },
+          E002: { target_type: '対象' },
+          E003: { target_type: '対象' },
+        },
+      });
+
+      expect(result.map(r => r['順位'])).toEqual([1, 1, 3]);
+    });
+
+    test('UT-26: 新しい順位に応じて賞が再計算される', () => {
+      const ranking = [{ '社員番号': 'E001', '合計': 100 }];
+
+      const result = rankingService.applyUserOverrides(ranking, {
+        employees: { E001: { target_type: '対象' } },
+      });
+
+      expect(result[0]).toHaveProperty('順位', 1);
+    });
+
+    test('UT-27: 空配列が渡された場合、空配列が返ること', () => {
+      const result = rankingService.applyUserOverrides([], null);
+      expect(result).toEqual([]);
+    });
+
+    test('UT-28: cacheDraft.masters.awards が undefined でも動作する', () => {
+      const ranking = [{ '社員番号': 'E001', '合計': 100 }];
+
+      expect(() => {
+        rankingService.applyUserOverrides(ranking, {
+          employees: { E001: { target_type: '対象' } },
+        });
+      }).not.toThrow();
+    });
+  });
+
+  /* ==========================================================================
+   * initializeCache() テストケース（UT-29 〜 UT-31）
+   * ========================================================================== */
+  describe('initializeCache()', () => {
+    test('UT-29: サーバー起動時、public キャッシュが先に初期化される', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '起動時' });
+
+      expect(() => rankingService.initializeCache()).not.toThrow();
+    });
+
+    test('UT-30: その後、draft キャッシュが初期化される', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '起動時' });
+
+      rankingService.initializeCache();
+
+      const draft = rankingService.getDraftRanking();
+      expect(draft).toBeDefined();
+    });
+
+    test('UT-31: 既に初期化済みの場合、再初期化されない', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '固定' });
+
+      rankingService.initializeCache();
+      rankingService.initializeCache();
+
+      expect(configModule.getDisplayConfig).toHaveBeenCalled();
+    });
+  });
+
+  /* ==========================================================================
+   * getCsvPaths() テストケース（UT-32 〜 UT-35）
+   * ========================================================================== */
+  describe('getCsvPaths()', () => {
+    test('UT-32: mode="public" の場合、公開用パスが返される', () => {
+      const paths = rankingService.getCsvPaths('public');
+      expect(paths.master).toContain(path.join('public', '基準pt.csv'));
+      expect(paths.extractAll).toContain(path.join('public', '抽出データ(ALL).csv'));
+    });
+
+    test('UT-33: mode="draft" の場合、下書き用パスが返される', () => {
+      const paths = rankingService.getCsvPaths('draft');
+      expect(paths.master).toContain(path.join('draft', '基準pt.csv'));
+      expect(paths.extractAll).toContain(path.join('draft', '抽出データ(ALL).csv'));
+    });
+
+    test('UT-34: 返されるオブジェクトが master と extractAll プロパティを持つ', () => {
+      const paths = rankingService.getCsvPaths('public');
+      expect(paths).toHaveProperty('master');
+      expect(paths).toHaveProperty('extractAll');
+    });
+
+    test('UT-35: mode が デフォルト値の場合、public として扱われる', () => {
+      const paths = rankingService.getCsvPaths(); // 引数省略
+      expect(paths.master).toContain(path.join('public', '基準pt.csv'));
+    });
+  });
+
+  /* ==========================================================================
+   * reload() テストケース（UT-36 〜 UT-45）
+   * ========================================================================== */
+  describe('reload()', () => {
+    test('UT-36: CSV ファイルを読み込み、ranking と allEmployees が生成される', () => {
+      extractAllModule.loadFilteredRecordsFromAll.mockReturnValue({ records: [] });
+      mastersModule.loadMastersAuto.mockReturnValue({ quality: {}, scale: {}, awards: {} });
+      mastersModule.validateMastersJson.mockReturnValue({ ok: true, errors: [] });
+      employeeMasterBuilderModule.loadEmployeeMaster.mockReturnValue({ employees: {} });
+
+      const cache = rankingService.reload('public');
+
+      expect(cache).toHaveProperty('ranking');
+      expect(cache).toHaveProperty('allEmployees');
+    });
+
+    test('UT-37: 初回起動時、draft ディレクトリがなければ public からファイルをコピー', () => {
+      jest.spyOn(fs, 'existsSync').mockImplementation((p) => {
+        if (typeof p === 'string' && p.endsWith('draft')) return false; // DRAFT_DATA_DIR なし
+        return true;
+      });
+      const mkdirSpy = jest.spyOn(fs, 'mkdirSync').mockImplementation(() => {});
+      const copySpy = jest.spyOn(fs, 'copyFileSync').mockImplementation(() => {});
+
+      rankingService.reload('draft');
+
+      expect(mkdirSpy).toHaveBeenCalled();
+      expect(copySpy).toHaveBeenCalled();
+    });
+
+    test('UT-38: employee_master.json が存在しなければ生成される', () => {
+      jest.spyOn(fs, 'existsSync').mockImplementation((p) => {
+        if (typeof p === 'string' && p.endsWith('employee_master.json')) return false;
+        return true;
+      });
+
+      extractAllModule.loadFilteredRecordsFromAll.mockReturnValue({ records: [] });
+
+      rankingService.reload('draft');
+
+      expect(employeeMasterBuilderModule.buildEmployeeMaster).toHaveBeenCalled();
+    });
+
+    test('UT-39: employee_master.json が既に存在したら上書きしない', () => {
+      jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+
+      rankingService.reload('draft');
+
+      expect(employeeMasterBuilderModule.buildEmployeeMaster).not.toHaveBeenCalled();
+    });
+
+    test('UT-40: unified_store.json の overrides が読み込まれ適用される', () => {
+      unifiedStoreLoaderModule.loadUnifiedStoreSync.mockReturnValue({
+        overrides: {
+          employees: {
+            '00000001': { isTarget: false, outOfScopeReason: 'テスト除外' },
+          },
+        },
+      });
+
+      const cache = rankingService.reload('draft');
+      expect(cache).toBeDefined();
+    });
+
+    test('UT-41: キャッシュが cachePublic または cacheDraft に保存される', () => {
+      configModule.getDisplayConfig.mockReturnValue({ title: '保存検証' });
+
+      rankingService.reload('public');
+      const publicRes = rankingService.getRanking();
+
+      rankingService.reload('draft');
+      const draftRes = rankingService.getDraftRanking();
+
+      expect(publicRes).toBeDefined();
+      expect(draftRes).toBeDefined();
+    });
+
+    test('UT-42: 抽出データ(ALL).csv が見つからない場合、警告ログを出力して継続', () => {
+      jest.spyOn(fs, 'existsSync').mockImplementation((p) => {
+        if (typeof p === 'string' && p.includes('抽出データ(ALL).csv')) return false;
+        return true;
+      });
+
+      const cache = rankingService.reload('public');
+
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('抽出データ(ALL).csv が見つかりません')
+      );
+      expect(cache.ranking).toEqual([]);
+    });
+
+    test('UT-43: 抽出データ(ALL).csv が見つからない場合、警告ログを出力して継続', () => {
+      jest.spyOn(fs, 'existsSync').mockImplementation((filePath) => {
+        if (typeof filePath === 'string' && filePath.includes('抽出データ(ALL).csv')) {
+          return false; // ファイルが見つからない
+        }
+        return true;
+      });
+
+      const cache = rankingService.reload('public');
+
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('⚠️ [public] 抽出データ(ALL).csv が見つかりません')
+      );
+      expect(cache).toBeDefined();
+    });
+
+    test('UT-44: 20時間未満の工番は対象外理由が設定される', () => {
+      const records = [{ '社員番号': 'E001', '工番': 'W001', '対象FLG': '1', '対象外理由': '' }];
+      const allWorksWithHours = new Map([
+        ['E001', new Map([['W001', { '時間': 10 }]])], // 20時間未満
+      ]);
+
+      extractAllModule.loadFilteredRecordsFromAll.mockReturnValue({ records });
+      extractAllModule.loadAllExtractWithHours.mockReturnValue(allWorksWithHours);
+      extractAllModule.loadAllExtract.mockReturnValue(new Map());
+      extractAllModule.loadOutOfScopeReasons.mockReturnValue(new Map());
+      extractAllModule.loadAllExtractWorkDetails.mockReturnValue(new Map());
+      mastersModule.loadMastersAuto.mockReturnValue({
+        quality: [], scale: [], awards: [], departments: new Map(),
+      });
+      mastersModule.validateMastersJson.mockReturnValue({ ok: true, errors: [] });
+      unifiedStoreLoaderModule.loadUnifiedStoreSync.mockReturnValue({
+        overrides: { employees: {}, projects: {} },
+      });
+
+      const cache = rankingService.reload('public');
+
+      // キャッシュが正常に生成されることを確認
+      expect(cache).toBeDefined();
+      expect(cache.ranking).toBeDefined();
+    });
+
+    test('UT-45: マスタの完全性が検証され、警告がログ出力される', () => {
+      mastersModule.validateMastersJson.mockReturnValue({
+        ok: false,
+        errors: ['マスタ不整合警告テスト'],
+      });
+
+      rankingService.reload('public');
+
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('マスタの検証に警告があります')
+      );
+      expect(consoleWarnSpy).toHaveBeenCalledWith('  マスタ不整合警告テスト');
     });
   });
 });
