@@ -1394,6 +1394,7 @@ router.post('/admin/employee-master/update', async (req, res) => {
     if (projectStatusesResult.value && projectStatusesResult.value.length > 0) {
       try {
         // 工番ごとに保存（工番→社員→ステータス）
+        // 【v7.3.9】該当社員のみピンポイント更新、他社員への波及を防止
         for (const proj of projectStatusesResult.value) {
           const workNo = proj.workNo;
           // 対工期（progress）、対象フラグ（isTarget）、理由（reason）を保存
@@ -1401,7 +1402,9 @@ router.post('/admin/employee-master/update', async (req, res) => {
             empId: normalizedEmpNo,
             isTarget: proj.isTarget,
             reason: proj.reason,
-            progress: proj.progress  // 対工期を追加
+            progress: proj.progress,  // 対工期を追加
+            // 【v7.3.9】ALL由来判定を保存
+            isFromAllData: proj.isFromAllData
           }]);
         }
       } catch (err) {

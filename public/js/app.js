@@ -3374,12 +3374,16 @@ async function saveEmployeeOverrides() {
       const progressValue = progressInput ? progressInput.value.trim() : '';
       const progress = progressValue ? parseFloat(progressValue) : null;
 
+      // 【v7.3.9】ALL由来判定を収集（対象化時は false に変換）
+      const isFromAllData = row.getAttribute('data-is-from-all-data') === 'true';
 
       projectStatuses.push({
         workNo: workNo,
         isTarget: isTarget, // チェック ON = true（対象）、OFF = false（対象外）
         reason: !isTarget ? reason : '', // 対象外の場合のみ理由を保存
         progress: Number.isFinite(progress) ? progress : null,  // 対工期を追加
+        // 【v7.3.9】ALL由来で対象化時は false に（集計対象扱い）
+        isFromAllData: isFromAllData && isTarget ? false : (isFromAllData ? true : false)
       });
     });
 
@@ -3690,6 +3694,8 @@ async function openEditModal(employeeId) {
           : (isTargetFromOverrides ? 'hover:bg-blue-50/30 modal-project-row' : 'bg-slate-50 hover:bg-slate-100/50 modal-project-row');
         row.className = rowClass;
         if (isAllOnly) row.style.display = 'none';  // 初期状態：ALL由来工番は非表示
+        // 【v7.3.9】ALL由来判定を属性で保持（モーダル保存時に使用）
+        row.setAttribute('data-is-from-all-data', isAllOnly ? 'true' : 'false');
         const progressInputId = `project-progress-${idx}`;
         row.innerHTML = `
           <td class="px-3 py-2 text-sm font-mono text-slate-700">${escapeHtml(workNo)}</td>

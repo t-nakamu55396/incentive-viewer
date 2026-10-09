@@ -541,19 +541,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
           continue;
         }
 
-        // 対象工番：ポイント計算
-        if (!rec) {
-          // ALL由来のみの場合：finalIsTarget に応じて対象/対象外を判定
-          // 【v7.3.9改修】モーダル上で対象チェックをONにした場合、対象FLG=1で集計対象に含める
-          // finalIsTarget=true → 対象FLG=1（集計対象、ただしポイント計算なし）
-          // finalIsTarget=false → 対象FLG=0（対象外）
-          const isAllOnlyTarget = finalIsTarget === true;
-
-          // 【v7.3.9改修】ALL由来で対象FLG=1の場合も emp._hasEligible をセット
-          if (isAllOnlyTarget) {
-            emp._hasEligible = true;
-          }
-
+        // 対象外工番：ALL由来で対象外の場合のみ、表示用値のみ計算
+        if (!rec && !finalIsTarget) {
           emp.details.push({
             案件名: workInfo.工番名 || '',
             工番: workNo_str,
@@ -568,20 +557,31 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
             収益金額: null,
             規模範囲: '—',
             収益力pt: null,
-            対象FLG: isAllOnlyTarget ? 1 : 0,  // 【v7.3.9改修】対象チェックON/OFFで切り替え
-            対象外理由: isAllOnlyTarget ? '' : '開発作業外の工番',
-            isIncludedInScoring: isAllOnlyTarget,  // 【v7.3.9改修】対象FLGに連動
+            対象FLG: 0,  // 対象外
+            対象外理由: '開発作業外の工番',
+            isIncludedInScoring: false,
             isFromAllData: true,  // ALL由来のみ
           });
           continue;
         }
 
+        // 【v7.3.9】ALL由来で対象化（finalIsTarget === true）された工番もポイント計算に含める
+        if (!rec && finalIsTarget) {
+          emp._hasEligible = true;
+        } else if (rec) {
+          emp._hasEligible = true;
+        }
+
         emp._hasEligible = true;
 
-        const rawProgress = rec[COL.progress];
-        let progress = parsePercent(rawProgress);
-        if (!Number.isFinite(progress) && String(rawProgress == null ? '' : rawProgress).trim() === '') {
-          progress = 0;
+        // 【v7.3.9】ALL由来工番（rec === null）でも対工期を取得
+        let progress = 0;
+        if (rec) {
+          const rawProgress = rec[COL.progress];
+          progress = parsePercent(rawProgress);
+          if (!Number.isFinite(progress) && String(rawProgress == null ? '' : rawProgress).trim() === '') {
+            progress = 0;
+          }
         }
 
         // 【Phase 1】projectOverrides から対工期を取得（上書き、工番キーで統一参照）
@@ -649,7 +649,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
           収益力pt: sTier.pt,
           対象FLG: 1,
           isIncludedInScoring: true,
-          isFromAllData: false,  // CSV登録
+          // 【v7.3.9】CSV登録またはALL由来で対象化
+          isFromAllData: false
         });
       }
     }

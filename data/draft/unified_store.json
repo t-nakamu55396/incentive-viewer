@@ -43181,72 +43181,8 @@
     }
   },
   "overrides": {
-    "employees": {
-      "00055396": {
-        "isTarget": true,
-        "outOfScopeReason": "",
-        "johoKaten": 0,
-        "updatedAt": "2026-10-07T11:46:15.885Z"
-      }
-    },
-    "projects": {
-      "450292-00": {
-        "00055396": {
-          "isTarget": true,
-          "reason": "",
-          "progress": 0,
-          "updatedAt": "2026-10-07T11:46:15.936Z"
-        }
-      },
-      "429842-00": {
-        "00055396": {
-          "isTarget": false,
-          "reason": "20時間未満のため",
-          "progress": 0,
-          "updatedAt": "2026-10-07T11:46:15.965Z"
-        }
-      },
-      "008569-00": {
-        "00055396": {
-          "isTarget": true,
-          "reason": "",
-          "progress": null,
-          "updatedAt": "2026-10-07T11:46:15.995Z"
-        }
-      },
-      "009999-04": {
-        "00055396": {
-          "isTarget": false,
-          "reason": "開発作業外の工番",
-          "progress": null,
-          "updatedAt": "2026-10-07T11:46:16.025Z"
-        }
-      },
-      "226206-01": {
-        "00055396": {
-          "isTarget": false,
-          "reason": "開発作業外の工番",
-          "progress": null,
-          "updatedAt": "2026-10-07T11:46:16.057Z"
-        }
-      },
-      "326299-02": {
-        "00055396": {
-          "isTarget": false,
-          "reason": "開発作業外の工番",
-          "progress": null,
-          "updatedAt": "2026-10-07T11:46:16.094Z"
-        }
-      },
-      "326507-00": {
-        "00055396": {
-          "isTarget": false,
-          "reason": "開発作業外の工番",
-          "progress": null,
-          "updatedAt": "2026-10-07T11:46:16.128Z"
-        }
-      }
-    }
+    "employees": {},
+    "projects": {}
   },
   "metadata": {
     "source": "initializeUnifiedStore()",
