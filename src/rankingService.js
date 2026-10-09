@@ -227,17 +227,14 @@ function reload(mode = 'draft') {
   const dir = mode === 'public' ? PUBLIC_DATA_DIR : DRAFT_DATA_DIR;
   const csvPaths = getCsvPaths(mode);
   const masterCsvPath = csvPaths.master;
-  const shuukeiCsvPath = csvPaths.shuukei;
   const extractAllCsvPath = csvPaths.extractAll;
 
   // 本番公開モードで初回読み込みの場合、data/ 直下にファイルが存在しれば public/ へコピー
   if (mode === 'public' && !fs.existsSync(PUBLIC_DATA_DIR)) {
     fs.mkdirSync(PUBLIC_DATA_DIR, { recursive: true });
     const legacyMasterCsv = path.join(DATA_DIR, '基準pt.csv');
-    const legacyShuukeiCsv = path.join(DATA_DIR, '集計.csv');
     const legacyExtractAllCsv = path.join(DATA_DIR, '抽出データ(ALL).csv');
     if (fs.existsSync(legacyMasterCsv)) fs.copyFileSync(legacyMasterCsv, masterCsvPath);
-    if (fs.existsSync(legacyShuukeiCsv)) fs.copyFileSync(legacyShuukeiCsv, shuukeiCsvPath);
     if (fs.existsSync(legacyExtractAllCsv)) fs.copyFileSync(legacyExtractAllCsv, extractAllCsvPath);
   }
 
@@ -272,17 +269,15 @@ function reload(mode = 'draft') {
   // 【v6.0.0修正】extractAll.csv からフィルタリングしたレコード配列を使用
   const masterJsonPath = path.join(dir, 'employee_master.json');
   if (!fs.existsSync(masterJsonPath)) {
-    if (fs.existsSync(extractAllCsvPath) && fs.existsSync(shuukeiCsvPath)) {
+    if (fs.existsSync(extractAllCsvPath)) {
       try {
         // extractAll.csv からフィルタリング済みレコードを取得
         const { records: filteredRecords } = loadFilteredRecordsFromAll(extractAllCsvPath);
-        buildEmployeeMaster(filteredRecords, shuukeiCsvPath, masterCsvPath, masterJsonPath);
+        buildEmployeeMaster(filteredRecords, undefined, masterCsvPath, masterJsonPath);
       } catch (err) {
         console.warn(`[${mode}] employee_master.json の生成に失敗（スキップします）:`, err.message);
       }
     }
-  } else {
-    // employee_master.json が既に存在する場合は、再生成を行わない
   }
 
   // 【v6.0.0】抽出データ.csv 廃止：extractAll から動的抽出に統一
@@ -328,9 +323,6 @@ function reload(mode = 'draft') {
 
   // 対象外理由は employee_master.json の out_of_scope_reason から取得
   let outOfScopeReasons = new Map();  // 空Mapで初期化（後方互換性のため保持）
-  let aiEvaluations = new Map();
-  // 【v7.2.0】対象フラグは集計.csv から廃止 - employee_master.json のみから参照
-  let targetFlags = new Map();
   // employee_master.json を読み込む（マスタ駆動型計算用）
   // ファイルパスを正確に指定（ディレクトリではなくファイルパスを渡す）
   const employeeMasterPath = fs.existsSync(path.join(masterJsonPath, 'employee_master.json'))
@@ -392,8 +384,6 @@ function reload(mode = 'draft') {
           // buildRanking() では projectOverridesMap.get(workNo_str)[empId] で参照
           projectOverrides.set(workNo, empDict);
         }
-        if (projectOverrides.size > 0) {
-        }
       }
     }
   } catch (err) {
@@ -416,8 +406,6 @@ function reload(mode = 'draft') {
       reason: '対象外理由',
     };
 
-
-    let debugModifiedRecords = [];
     for (const rec of records) {
       const empId = String(rec[COL_DATA_CSV.empId] || '').trim();
       let workNo = String(rec[COL_DATA_CSV.workNo] || '').trim();
@@ -436,19 +424,8 @@ function reload(mode = 'draft') {
 
       // 時間が20未満の場合、対象FLGを0に設定（20時間はセーフ）
       if (hours < 20) {
-        const beforeFlg = String(rec[COL_DATA_CSV.targetFlg] || '').trim();
         rec[COL_DATA_CSV.targetFlg] = '0';
         rec[COL_DATA_CSV.reason] = '20時間未満のため';
-
-        // ログ用の詳細情報を記録
-        const modRecord = {
-          empId,
-          workNo,
-          hours,
-          before: beforeFlg || '未設定',
-          after: '0',
-          reasonSet: true,
-        };
 
         // outOfScopeReasons にも反映（ツールチップの対象外案件表示用）
         // 社員ごとに管理するため、社員番号のMapから取得または作成
@@ -456,12 +433,8 @@ function reload(mode = 'draft') {
           outOfScopeReasons.set(empId, new Map());
         }
         outOfScopeReasons.get(empId).set(workNo, '20時間未満のため');
-
-        debugModifiedRecords.push(modRecord);
       }
     }
-
-  } else {
   }
 
   // 【Phase 1 v6.0.0】buildRanking() の旧形式呼び出し（後方互換性維持）
@@ -471,10 +444,7 @@ function reload(mode = 'draft') {
   // 【重要】projectOverrides は workNo キーの Map（unified_store.overrides.projects 由来）
   // 【v3.0】departmentMaster（12番目）を追加：社員属性の部署名参照用
   // 【v5.x】workDetails（13番目）を追加：要件#12, #13 用（工番収支区分・売上額計算）
-  let ranking = buildRanking(records, masters, excluded, allWorks, aiEvaluations, validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster, workDetails);
-
-  // 【デバッグ】buildRanking() の出力を確認
-  const debugEmp = ranking.find(r => r.社員番号 === '00055396');
+  let ranking = buildRanking(records, masters, excluded, allWorks, new Map(), validEmployeeIds, outOfScopeReasons, employeeMaster, projectOverrides, allWorksWithHours, employeeOverrides, departmentMaster, workDetails);
 
   // 検索画面用：全社員情報（対象外も含む）を保存（applyUserOverrides 前）
   const rankingAllEmployees = ranking;
@@ -482,8 +452,8 @@ function reload(mode = 'draft') {
 
   // Phase 2: employee_master.json の対象フラグを適用（v2.18.1 以降）
   // ビューアー用ランキング：対象者のみ（対象外を除外）
-  // 優先度: employee_master > targetFlags（集計.csv）
-  ranking = applyUserOverrides(ranking, employeeMaster, targetFlags);
+  // 優先度: employee_master > employee_master.json
+  ranking = applyUserOverrides(ranking, employeeMaster, new Map());
 
   const departments = buildDepartmentSummary(ranking, masters);
 
@@ -734,7 +704,6 @@ function publishDraft() {
   const publicPaths = getCsvPaths('public');
 
   const csvFiles = [
-    { draft: draftPaths.data, public: publicPaths.data },
     { draft: draftPaths.master, public: publicPaths.master },
     // 【v7.2.0】集計.csv のコピー削除
     { draft: draftPaths.extractAll, public: publicPaths.extractAll },
