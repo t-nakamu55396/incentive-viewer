@@ -6,7 +6,7 @@ const { loadCsvObjects } = require('./data/csvLoader');
 const { loadMastersAuto, validateMastersJson } = require('./data/masters');
 // 【v5.0.4修復】loadDeficiencyReasons 削除（不備理由廃止）
 // 【v7.2.0】集計.csv 完全廃止に伴い、shuukei.js のインポート削除
-const { loadAllExtract, loadOutOfScopeReasons, loadAllExtractWithHours, loadAllExtractWorkDetails, loadFilteredRecordsFromAll } = require('./data/extractAll');
+const { loadAllExtract, loadAllExtractWithHours, loadAllExtractWorkDetails, loadFilteredRecordsFromAll } = require('./data/extractAll');
 const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
 const { getDisplayConfig } = require('./config');

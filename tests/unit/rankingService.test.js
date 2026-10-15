@@ -50,7 +50,6 @@ describe('rankingService.js ユニットテスト', () => {
     // その他の抽出データモック
     extractAllModule.loadFilteredRecordsFromAll.mockReturnValue({ records: [] });
     extractAllModule.loadAllExtract.mockReturnValue(new Map());
-    extractAllModule.loadOutOfScopeReasons.mockReturnValue(new Map());
     extractAllModule.loadAllExtractWorkDetails.mockReturnValue(new Map());
 
     // unifiedStoreLoader のモック設定
@@ -614,7 +613,6 @@ describe('rankingService.js ユニットテスト', () => {
       extractAllModule.loadFilteredRecordsFromAll.mockReturnValue({ records });
       extractAllModule.loadAllExtractWithHours.mockReturnValue(allWorksWithHours);
       extractAllModule.loadAllExtract.mockReturnValue(new Map());
-      extractAllModule.loadOutOfScopeReasons.mockReturnValue(new Map());
       extractAllModule.loadAllExtractWorkDetails.mockReturnValue(new Map());
       mastersModule.loadMastersAuto.mockReturnValue({
         quality: [], scale: [], awards: [], departments: new Map(),
