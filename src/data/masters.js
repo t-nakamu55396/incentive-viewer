@@ -151,6 +151,19 @@ function parseAwards(dataRows) {
   return list;
 }
 
+/**
+ * 区分リストを下限値の降順（上位区分が先頭）に並べ替える。-Infinity（「未満」の区分）は末尾に来る。
+ * 比較は差分ではなく大小で行う（-Infinity 同士の差は NaN になり、並べ替えが不定になるため）。
+ * @param {Array<{lowerBound:number}>} list
+ * @returns {Array<{lowerBound:number}>}
+ */
+function sortTiersDesc(list) {
+  return list.sort((a, b) => {
+    if (a.lowerBound === b.lowerBound) return 0;
+    return a.lowerBound < b.lowerBound ? 1 : -1;
+  });
+}
+
 /** 行の末尾から最初に空でないセルを返す（Pt列が末尾にあるため）。 */
 function lastNonEmpty(row) {
   for (let i = row.length - 1; i >= 0; i--) {
@@ -245,17 +258,18 @@ function loadMastersFromJson(masterDir) {
   }
 
   // CSV版の形式に正規化（集計ロジック互換性のため）
-  const qualityList = (quality.items || []).map(q => ({
+  // 区分判定（rules.js の lookupTier）は下限値の降順を前提とするため、読み込み時に必ず並べ替える。
+  const qualityList = sortTiersDesc((quality.items || []).map(q => ({
     lowerBound: q.lowerBound !== null ? q.lowerBound : -Infinity,
     pt: q.point,
     label: q.label,
-  }));
+  })));
 
-  const scaleList = (scale.items || []).map(s => ({
+  const scaleList = sortTiersDesc((scale.items || []).map(s => ({
     lowerBound: s.lowerBound !== null ? s.lowerBound : -Infinity,
     pt: s.point,
     label: s.label,
-  }));
+  })));
 
   const departmentMap = new Map(
     (department.items || []).map(d => [d.deptCd, d.deptName])
