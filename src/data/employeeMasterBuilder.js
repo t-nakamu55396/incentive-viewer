@@ -5,7 +5,6 @@ const path = require('path');
 const crypto = require('crypto');
 const { loadCsvObjects } = require('./csvLoader');
 const { loadMasters } = require('./masters');
-const { loadExcludedEmployees, loadDeficiencyReasons, loadValidEmployeeIds } = require('./shuukei');
 
 /**
  * 社員マスタビルダー
@@ -187,9 +186,9 @@ function buildEmployeeMaster(extractDataCsvPathOrRecords, shuukeiCsvPath, master
     };
   }
 
-  // 4. 集計.csv から対象外者と不備理由を読み込む
-  const excludedEmployees = fs.existsSync(shuukeiCsvPath) ? loadExcludedEmployees(shuukeiCsvPath) : new Set();
-  const deficiencyReasons = fs.existsSync(shuukeiCsvPath) ? loadDeficiencyReasons(shuukeiCsvPath) : new Map();
+  // 4. 集計.csv は v7.2.0 で廃止。対象外者・不備理由は employee_master.json 側で管理するため空として扱う
+  const excludedEmployees = new Set();
+  const deficiencyReasons = new Map();
 
   // 5. 各社員に対して target_type を決定
   const masterData = {};

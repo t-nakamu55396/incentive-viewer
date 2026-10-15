@@ -23,7 +23,6 @@ const path = require('path');
 // ローダー群をインポート
 const { loadEmployeeMaster } = require('../../src/data/employeeMasterBuilder');
 const { loadMastersAuto } = require('../../src/data/masters');
-const { loadDeficiencyReasons, loadValidEmployeeIds, loadAiEvaluations } = require('../../src/data/shuukei');
 const { loadAllExtract } = require('../../src/data/extractAll');
 const { saveUnifiedStore } = require('../../src/data/unifiedStoreLoader');
 
@@ -49,30 +48,6 @@ async function initializeUnifiedStore(mode = 'draft') {
     } catch (err) {
       console.warn('[init] ⚠ JSON マスタ読み込みエラー:', err.message);
       masters = { quality: { items: [] }, scale: { items: [] }, department: { items: [] }, award: { items: [] } };
-    }
-
-    // Step 2: 不備理由・有効社員・AI評価を読み込み
-    console.log('[init] Loading shuukei data...');
-    let deficiencyReasons = new Map();
-    let validEmployeeIds = new Set();
-    let aiEvaluations = new Map();
-
-    try {
-      deficiencyReasons = await loadDeficiencyReasons(dataPath('集計.csv'));
-    } catch (err) {
-      console.warn('[init] ⚠ 不備理由読み込みエラー:', err.message);
-    }
-
-    try {
-      validEmployeeIds = await loadValidEmployeeIds(dataPath('集計.csv'));
-    } catch (err) {
-      console.warn('[init] ⚠ 有効社員読み込みエラー:', err.message);
-    }
-
-    try {
-      aiEvaluations = await loadAiEvaluations(dataPath('集計.csv'));
-    } catch (err) {
-      console.warn('[init] ⚠ AI評価読み込みエラー:', err.message);
     }
 
     // Step 3: 全工番（ALL.csv）を読み込み

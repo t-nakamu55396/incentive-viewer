@@ -165,8 +165,7 @@ test/
 ├── test-unified-store.js               2026-09-15
 ├── phase1-validation.js                2026-09-09
 ├── phase3-validation.js                2026-09-09
-├── validate-masters.js                 2026-08-27
-└── investigate-test2-diff.js           2026-08-26
+└── validate-masters.js                 2026-08-27
 
 TEST_SETUP_GUIDE.md                     2026-09-15
 ```
