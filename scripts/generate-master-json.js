@@ -1,5 +1,13 @@
 'use strict';
 
+/**
+ * ============================================================
+ * 【手動実行専用】本番サーバー（server.js）からは読み込まれません
+ * 基準pt.csv から JSON マスタ（quality/scale/department/award/index.json）を再生成する開発・保守用ツール。
+ * マスタ CSV を取り込み直す必要がある場合のみ手動で実行してください。
+ * ============================================================
+ */
+
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
