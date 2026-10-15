@@ -16,11 +16,11 @@ function validateQualityMaster(items) {
   const warnings = [];
 
   if (!Array.isArray(items)) {
-    return { ok: false, errors: ['items がArray型ではありません'], warnings };
+    return { ok: false, errors: ['[品質] items がArray型ではありません'], warnings };
   }
 
   if (items.length === 0) {
-    errors.push('品質マスタは最低1件の設定が必要です');
+    errors.push('[品質] 品質マスタは最低1件の設定が必要です');
     return { ok: false, errors, warnings };
   }
 
@@ -78,11 +78,11 @@ function validateScaleMaster(items) {
   const warnings = [];
 
   if (!Array.isArray(items)) {
-    return { ok: false, errors: ['items がArray型ではありません'], warnings };
+    return { ok: false, errors: ['[規模] items がArray型ではありません'], warnings };
   }
 
   if (items.length === 0) {
-    errors.push('規模マスタは最低1件の設定が必要です');
+    errors.push('[規模] 規模マスタは最低1件の設定が必要です');
     return { ok: false, errors, warnings };
   }
 
@@ -147,13 +147,13 @@ function validateDepartmentMaster(items, opts = {}) {
   // items が配列でない場合のエラーハンドリング
   if (!Array.isArray(items)) {
     const itemsType = items === null ? 'null' : typeof items;
-    const errorMsg = `items がArray型ではありません（受け取った型: ${itemsType}, 値: ${JSON.stringify(items).substring(0, 100)}）`;
+    const errorMsg = `[部署] items がArray型ではありません（受け取った型: ${itemsType}, 値: ${JSON.stringify(items).substring(0, 100)}）`;
     console.error(`[validateDepartmentMaster] ${errorMsg}`);
     return { ok: false, errors: [errorMsg], warnings };
   }
 
   if (items.length === 0) {
-    errors.push('部署マスタは最低1件の設定が必要です');
+    errors.push('[部署] 部署マスタは最低1件の設定が必要です');
     return { ok: false, errors, warnings };
   }
 
@@ -254,11 +254,11 @@ function validateAwardMaster(items) {
   const warnings = [];
 
   if (!Array.isArray(items)) {
-    return { ok: false, errors: ['items がArray型ではありません'], warnings };
+    return { ok: false, errors: ['[賞判定] items がArray型ではありません'], warnings };
   }
 
   if (items.length === 0) {
-    errors.push('賞判定マスタは最低1件の設定が必要です');
+    errors.push('[賞判定] 賞判定マスタは最低1件の設定が必要です');
     return { ok: false, errors, warnings };
   }
 
@@ -329,20 +329,20 @@ function validateAllMasters(masters) {
 
   // 各マスタのバリデーション
   const qualityResult = validateQualityMaster(masters.quality?.items || []);
-  errors.push(...qualityResult.errors.map(e => `【品質】${e}`));
-  warnings.push(...qualityResult.warnings.map(w => `【品質】${w}`));
+  errors.push(...qualityResult.errors);
+  warnings.push(...qualityResult.warnings);
 
   const scaleResult = validateScaleMaster(masters.scale?.items || []);
-  errors.push(...scaleResult.errors.map(e => `【規模】${e}`));
-  warnings.push(...scaleResult.warnings.map(w => `【規模】${w}`));
+  errors.push(...scaleResult.errors);
+  warnings.push(...scaleResult.warnings);
 
   const departmentResult = validateDepartmentMaster(masters.department?.items || []);
-  errors.push(...departmentResult.errors.map(e => `【部署】${e}`));
-  warnings.push(...departmentResult.warnings.map(w => `【部署】${w}`));
+  errors.push(...departmentResult.errors);
+  warnings.push(...departmentResult.warnings);
 
   const awardResult = validateAwardMaster(masters.award?.items || []);
-  errors.push(...awardResult.errors.map(e => `【賞判定】${e}`));
-  warnings.push(...awardResult.warnings.map(w => `【賞判定】${w}`));
+  errors.push(...awardResult.errors);
+  warnings.push(...awardResult.warnings);
 
   return { ok: errors.length === 0, errors, warnings };
 }
