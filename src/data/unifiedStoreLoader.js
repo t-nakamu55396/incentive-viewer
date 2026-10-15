@@ -125,62 +125,6 @@ async function saveUnifiedStore(mode = 'draft', store) {
 }
 
 /**
- * セクション別アクセス（遅延ロード対応）
- * @param {string} mode - 'public' or 'draft'
- * @param {string} section - 'masters' | 'rankings' | 'overrides' | 'metadata'
- * @returns {Promise<Object>} 指定セクション
- */
-async function loadSection(mode = 'draft', section) {
-  const validSections = ['masters', 'rankings', 'overrides', 'metadata'];
-
-  if (!validSections.includes(section)) {
-    throw new UnifiedStoreError(
-      `Invalid section: ${section}`,
-      'loadSection',
-      { validSections }
-    );
-  }
-
-  const store = await loadUnifiedStore(mode);
-  return store[section] || {};
-}
-
-/**
- * 部分更新（指定セクションのみ更新）
- * @param {string} mode - 'public' or 'draft'
- * @param {string} section - セクション名
- * @param {Object} updates - マージするオブジェクト
- * @param {Object} options - { deep: true でディープマージ }
- * @returns {Promise<Object>} 更新後のセクション
- */
-async function updateSection(mode = 'draft', section, updates, options = {}) {
-  const store = await loadUnifiedStore(mode);
-
-  if (!store.hasOwnProperty(section)) {
-    throw new UnifiedStoreError(
-      `Section not found: ${section}`,
-      'updateSection',
-      { section }
-    );
-  }
-
-  // マージ処理
-  if (options.deep) {
-    store[section] = deepMerge(store[section], updates);
-  } else {
-    store[section] = { ...store[section], ...updates };
-  }
-
-  // タイムスタンプ更新
-  store.lastModifiedAt = new Date().toISOString();
-
-  // 保存
-  await saveUnifiedStore(mode, store);
-
-  return store[section];
-}
-
-/**
  * 統合ストア検証
  * @param {Object} store
  * @returns {boolean} 検証結果
@@ -211,52 +155,6 @@ function validateUnifiedStore(store) {
   }
 
   return true;
-}
-
-/**
- * ヘルパー: ディープマージ
- * @private
- */
-function deepMerge(target, source) {
-  const result = { ...target };
-
-  for (const key in source) {
-    if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key])) {
-      result[key] = deepMerge(result[key] || {}, source[key]);
-    } else {
-      result[key] = source[key];
-    }
-  }
-
-  return result;
-}
-
-/**
- * buildRanking() の入力に統合ストアからデータを供給する
- * レガシーインターフェースの互換性を保ちつつ、内部で unifiedStore を参照
- *
- * @param {Object} unifiedStore - 統合ストア
- * @returns {Object} buildRanking() 呼び出しに必要なパラメータセット
- */
-function extractBuildRankingParams(unifiedStore) {
-  const { masters, overrides } = unifiedStore;
-
-  return {
-    employeeMaster: {
-      employees: masters.employees || {}
-    },
-    projectOverrides: new Map(
-      Object.entries(overrides.projects || {}).map(([empId, projects]) => [
-        empId,
-        { projects }
-      ])
-    ),
-    targetFlags: masters.targetFlags || {},
-    qualities: masters.qualities || [],
-    scales: masters.scales || [],
-    departments: masters.departments || [],
-    awards: masters.awards || []
-  };
 }
 
 /**
@@ -344,32 +242,6 @@ async function updateProject(mode = 'draft', workNo, projectStatuses = []) {
 }
 
 /**
- * 【Phase 2】CSV データを unified_store.json へマージ
- * @param {string} mode - 'public' or 'draft'
- * @param {string} csvType - 'extract' | 'extract-all' | 'shuukei'
- * @param {Array} records - CSV から読み込んだレコード配列
- */
-async function mergeCSVData(mode = 'draft', csvType, records = []) {
-  const store = await loadUnifiedStore(mode);
-
-  if (!records || records.length === 0) {
-    console.warn('[unifiedStore] No records to merge for', csvType);
-    return store;
-  }
-
-  // マスタセクションにメタデータを記録
-  if (!store.metadata.csvInputs) {
-    store.metadata.csvInputs = {};
-  }
-  store.metadata.csvInputs[csvType] = new Date().toISOString();
-
-  store.lastModifiedAt = new Date().toISOString();
-  await saveUnifiedStore(mode, store);
-
-  return store;
-}
-
-/**
  * 【Phase 2】draft から public へ unified_store.json をコピー
  * @returns {Promise<Object>} コピー後の public ストア
  */
@@ -389,46 +261,14 @@ async function copyBetweenModes() {
   return draftStore;
 }
 
-/**
- * 【Phase 2】既存ファイルから unified_store.json へ自動マイグレーション
- * @param {string} mode - 'public' or 'draft'
- */
-async function autoMigrateIfNeeded(mode = 'draft') {
-  const filePath = path.join(__dirname, `../../data/${mode}/unified_store.json`);
-
-  // unified_store.json が既に存在する場合はスキップ
-  try {
-    await fs.access(filePath);
-    return;
-  } catch {
-    // ファイルが存在しない → マイグレーション必要
-  }
-
-
-  // initializeUnifiedStore スクリプトをインポート
-  const { initializeUnifiedStore } = require('../../scripts/v5-migration/initializeUnifiedStore');
-
-  try {
-    await initializeUnifiedStore(mode);
-  } catch (err) {
-    console.warn(`[unifiedStore] Migration failed: ${err.message}`);
-    // マイグレーション失敗でもシステムは継続
-  }
-}
-
 module.exports = {
   loadUnifiedStore,
   loadUnifiedStoreSync,
   saveUnifiedStore,
-  loadSection,
-  updateSection,
   validateUnifiedStore,
-  extractBuildRankingParams,
   updateEmployee,
   updateProject,
-  mergeCSVData,
   copyBetweenModes,
-  autoMigrateIfNeeded,
   normalizeEmployeeId,
   UnifiedStoreError
 };

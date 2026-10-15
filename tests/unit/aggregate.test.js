@@ -1704,3 +1704,206 @@ describe('aggregate.js - buildRanking() の単体網羅テスト', () => {
     });
   });
 });
+
+describe('aggregate.js - buildRanking() 旧形式（13引数）の互換性テスト', () => {
+  // 本番（src/rankingService.js）が使っている呼び出し形式。引数の並びは旧形式の定義どおり
+  const legacyMasters = () => ({
+    quality: [
+      { minProgress: 0, maxProgress: 50, pt: 5 },
+      { minProgress: 50, maxProgress: 75, pt: 10 },
+      { minProgress: 75, maxProgress: 100, pt: 15 }
+    ],
+    scale: [
+      { minAmount: 0, maxAmount: 100000, pt: 5 },
+      { minAmount: 100000, maxAmount: 200000, pt: 10 },
+      { minAmount: 200000, maxAmount: Infinity, pt: 15 }
+    ],
+    awards: [
+      { maxRank: 1, 賞: 'トップ賞', 賞キー: 'top' },
+      { maxRank: Infinity, 賞: '支給無し', 賞キー: 'none' }
+    ],
+    departments: new Map()
+  });
+
+  const legacyRecord = (empId, workNo, targetFlg, progress, totalHours) => ({
+    [COL.empId]: empId,
+    [COL.empName]: '社員',
+    [COL.dept]: 'D001',
+    [COL.workNo]: workNo,
+    [COL.project]: '案件',
+    [COL.targetFlg]: targetFlg,
+    [COL.progress]: progress,
+    [COL.totalHours]: totalHours,
+    [COL.calcHours]: totalHours
+  });
+
+  // E001: 対象工番 W001（100h）と対象外工番 W002（50h）。社員マスタの上長加点は 3
+  const legacyRecords = () => [
+    legacyRecord('E001', 'W001', '1', '80', '100'),
+    legacyRecord('E001', 'W002', '0', '60', '50')
+  ];
+  const legacyHours = () => new Map([
+    ['E001', new Map([['W001', { 工番名: '案件A', 時間: '100' }], ['W002', { 工番名: '案件B', 時間: '50' }]])]
+  ]);
+  const legacyEmployeeMaster = () => ({
+    employees: { E001: { emp_name: '太郎', dept_cd: 'D001', target_type: '対象', jocho_katen: 3 } }
+  });
+
+  /** 旧形式の 13 引数で呼び出す（既定値を指定して、必要な引数だけ差し替える） */
+  const callLegacy = (over = {}) => {
+    const a = {
+      records: legacyRecords(),
+      masters: legacyMasters(),
+      excluded: new Set(),
+      allWorks: new Map(),
+      aiRatings: new Map(),
+      validEmployeeIds: new Set(),
+      outOfScopeReasons: new Map(),
+      employeeMaster: legacyEmployeeMaster(),
+      projectOverrides: new Map(),
+      allWorksWithHours: legacyHours(),
+      employeeOverrides: {},
+      departmentMaster: null,
+      workDetails: new Map(),
+      ...over
+    };
+    return buildRanking(
+      a.records, a.masters, a.excluded, a.allWorks, a.aiRatings, a.validEmployeeIds,
+      a.outOfScopeReasons, a.employeeMaster, a.projectOverrides, a.allWorksWithHours,
+      a.employeeOverrides, a.departmentMaster, a.workDetails
+    );
+  };
+
+  test('UT-BR-21: 13 引数で呼び出すと配列を返し、社員の基本項目（社員番号・社員名・順位・不備・生産性）が出力される', () => {
+    const ranking = callLegacy();
+    expect(ranking.length).toBe(1);
+    expect(ranking[0].社員番号).toBe('E001');
+    expect(ranking[0].社員名).toBe('太郎');
+    expect(ranking[0].順位).toBe(1);
+    expect(ranking[0].不備).toBe(false);
+    expect(ranking[0].生産性).toBe(66.67);
+  });
+
+  test('UT-BR-22: projectOverrides（9 番目）で対象外工番を対象に上書きできる（生産性が 100 になる）', () => {
+    const projectOverrides = new Map([['W002', { E001: { isTarget: true } }]]);
+    const ranking = callLegacy({ projectOverrides });
+    expect(ranking[0].生産性).toBe(100);
+  });
+
+  test('UT-BR-23: allWorksWithHours（10 番目）の時間が生産性の分母に使われる（対象外工番の時間を 0 にすると 100%）', () => {
+    const allWorksWithHours = new Map([
+      ['E001', new Map([['W001', { 工番名: '案件A', 時間: '100' }], ['W002', { 工番名: '案件B', 時間: '0' }]])]
+    ]);
+    const ranking = callLegacy({ allWorksWithHours });
+    expect(ranking[0].生産性).toBe(100);
+  });
+
+  test('UT-BR-24: 社員マスタ（8 番目）の上長加点が合計に加算される', () => {
+    const ranking = callLegacy();
+    expect(ranking[0].上長加点).toBe(3);
+    // 合計 = 品質 + 生産性 + 収益力 + 上長加点（15 + 66.67 + 15 + 3）
+    expect(ranking[0].合計).toBeCloseTo(99.67, 2);
+  });
+
+  test('UT-BR-25: 上長加点は、社員の手修正（employeeOverrides の jocho_katen、11 番目）が社員マスタより優先される', () => {
+    const ranking = callLegacy({ employeeOverrides: { E001: { jocho_katen: 10 } } });
+    expect(ranking[0].上長加点).toBe(10);
+  });
+
+  test('UT-BR-26: 手修正の別名 johoKaten でも、上長加点が反映される', () => {
+    const ranking = callLegacy({ employeeOverrides: { E001: { johoKaten: 10 } } });
+    expect(ranking[0].上長加点).toBe(10);
+  });
+
+  test('UT-BR-27: outOfScopeReasons（7 番目）の理由が、対象外工番の理由として出力される', () => {
+    const outOfScopeReasons = new Map([['E001', new Map([['W002', '休職']])]]);
+    const ranking = callLegacy({ outOfScopeReasons });
+    expect(ranking[0].targetDetails.outOfScopeItems[0].reason).toBe('休職');
+  });
+
+  test('UT-BR-28: workDetails（13 番目）の工番別合計時間が、工番ごとの詳細に出力される', () => {
+    const workDetails = new Map([
+      ['W001', { profitSection: '00', totalHours: 300, revenue: 0, workName: '案件A' }]
+    ]);
+    const ranking = callLegacy({ workDetails });
+    const w001 = ranking[0].details.find(d => d.工番 === 'W001');
+    expect(w001.工番別合計時間).toBe(300);
+  });
+
+  test('UT-BR-29: aiRatings（5 番目）の値が aiEvaluation に出力される', () => {
+    const ranking = callLegacy({ aiRatings: new Map([['E001', 'A']]) });
+    expect(ranking[0].aiEvaluation).toBe('A');
+  });
+
+  test('UT-BR-30: validEmployeeIds（6 番目）が空でなければ、含まれない社員は除外される', () => {
+    const records = [...legacyRecords(), legacyRecord('E002', 'W003', '1', '70', '10')];
+    const employeeMaster = {
+      employees: {
+        E001: { emp_name: '太郎', dept_cd: 'D001', target_type: '対象', jocho_katen: 3 },
+        E002: { emp_name: '花子', dept_cd: 'D001', target_type: '対象', jocho_katen: 0 }
+      }
+    };
+    const ranking = callLegacy({ records, employeeMaster, validEmployeeIds: new Set(['E001']) });
+    expect(ranking.map(r => r.社員番号)).toEqual(['E001']);
+  });
+
+  test('UT-BR-31: validEmployeeIds（6 番目）が空なら絞り込みを行わず、両方の社員が出力される', () => {
+    const records = [...legacyRecords(), legacyRecord('E002', 'W003', '1', '70', '10')];
+    const employeeMaster = {
+      employees: {
+        E001: { emp_name: '太郎', dept_cd: 'D001', target_type: '対象', jocho_katen: 3 },
+        E002: { emp_name: '花子', dept_cd: 'D001', target_type: '対象', jocho_katen: 0 }
+      }
+    };
+    const allWorksWithHours = legacyHours();
+    allWorksWithHours.set('E002', new Map([['W003', { 工番名: '案件C', 時間: '10' }]]));
+    const ranking = callLegacy({ records, employeeMaster, allWorksWithHours, validEmployeeIds: new Set() });
+    expect(ranking.map(r => r.社員番号).sort()).toEqual(['E001', 'E002']);
+  });
+
+  test('UT-BR-32: excluded（3 番目）は使われておらず、結果に影響しないこと（仕様確認）', () => {
+    const base = callLegacy();
+    const withExcluded = callLegacy({ excluded: new Set(['E001']) });
+    expect(withExcluded).toEqual(base);
+  });
+
+  test('UT-BR-33: allWorks（4 番目）は使われておらず、結果に影響しないこと（仕様確認）', () => {
+    const base = callLegacy();
+    const withAllWorks = callLegacy({ allWorks: new Map([['E001', [{ 工番: 'X', 工番名: 'ダミー' }]]]) });
+    expect(withAllWorks).toEqual(base);
+  });
+
+  test('UT-BR-34: 部署名は masters.departments（部署マスタ）から引く（画面の部署名と同じ参照元）', () => {
+    const masters = legacyMasters();
+    masters.departments = new Map([['D001', '営業部']]);
+    const ranking = callLegacy({ masters });
+    expect(ranking[0].部署名).toBe('営業部');
+  });
+
+  test('UT-BR-38: 画面の部署名は masters.departments で決まり、12 番目の departmentMaster は影響しない（仕様確認）', () => {
+    const departmentMaster = { items: [{ deptCd: 'D001', deptName: '12番目の部署名' }] };
+    const ranking = callLegacy({ departmentMaster });
+    expect(ranking[0].部署名).toBe('');
+  });
+
+  test('UT-BR-35: 後ろの引数を省略（9 個まで）しても例外にならず、配列を返すこと', () => {
+    const args = [legacyRecords(), legacyMasters(), new Set(), new Map(), new Map(), new Set(), new Map(), legacyEmployeeMaster(), new Map()];
+    expect(() => buildRanking(...args)).not.toThrow();
+    expect(Array.isArray(buildRanking(...args))).toBe(true);
+  });
+
+  test('UT-BR-36: 3 番目の引数が統合ストア形式（overrides を持つ）の場合は新形式として扱い、旧形式の 9 番目以降は読まないこと', () => {
+    const unifiedStore = { masters: {}, overrides: { employees: {}, projects: {} } };
+    const projectOverrides = new Map([['W002', { E001: { isTarget: true } }]]);
+    const ranking = buildRanking(
+      legacyRecords(), legacyMasters(), unifiedStore, new Map(), new Map(), new Set(),
+      new Map(), legacyEmployeeMaster(), projectOverrides, legacyHours(), {}, null, new Map()
+    );
+    // 新形式では統合ストアの allWorksWithHours を読むため、旧形式で渡した時間は使われず、結果は空になる
+    expect(ranking).toEqual([]);
+  });
+
+  test('UT-BR-37: 旧形式でも、レコードと社員マスタが空なら空配列を返すこと', () => {
+    expect(callLegacy({ records: [], employeeMaster: { employees: {} }, allWorksWithHours: new Map() })).toEqual([]);
+  });
+});

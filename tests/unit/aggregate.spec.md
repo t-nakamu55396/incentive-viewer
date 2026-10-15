@@ -221,6 +221,24 @@
 | **UT-BR-18** | `buildRanking` | 正常系 | 部署マスタから部署名を参照 | departmentMaster: {items: [{deptCd: "D001", deptName: "営業部"}]}（部署マスタ）、records: [{dept_cd: "D001"}]、新形式で呼び出し | 部署名「営業部」がランキングに含まれること |
 | **UT-BR-19** | `buildRanking` | 正常系 | ツールチップ用の targetDetails 統計値計算 | records: [対象工番データ]、unifiedStore から allWorksWithHours を抽出、新形式で呼び出し | targetDetails.items、targetDetails.avgProgress（平均進捗率）、targetDetails.qualityPoints（品質pt）が計算される |
 | **UT-BR-20** | `buildRanking` | 正常系 | 小数2桁丸め（round2）の正確性（新形式） | records: [{E001, W001, progress: 66.667, totalHours: 83.334}]、unifiedStore.allWorksWithHours: Map([["E001", Map([["W001", {工番名: "案件A", 時間: "83.334"}]])]])、新形式で呼び出し | 平均対工期: 66.67、合計値も小数2桁に丸められること |
+| **UT-BR-21** | `buildRanking` | 正常系 | 旧形式（13引数）で呼び出し、基本項目を出力 | 本番と同じ 13 引数（E001: 対象W001 100h、対象外W002 50h） | 1件、社員番号E001、順位1、不備false、生産性66.67 |
+| **UT-BR-22** | `buildRanking` | 正常系 | 9番目 projectOverrides で対象外工番を対象に上書き | projectOverrides: W002 → {E001: isTarget true} | 生産性100 |
+| **UT-BR-23** | `buildRanking` | 正常系 | 10番目 allWorksWithHours の時間が生産性の分母に使われる | W002 の時間を 0 | 生産性100 |
+| **UT-BR-24** | `buildRanking` | 正常系 | 8番目 employeeMaster の上長加点が合計に加算 | jocho_katen 3 | 上長加点3、合計 約99.67 |
+| **UT-BR-25** | `buildRanking` | 正常系 | 11番目 employeeOverrides の jocho_katen は社員マスタより優先 | employeeOverrides: E001 jocho_katen 10 | 上長加点10 |
+| **UT-BR-26** | `buildRanking` | 正常系 | 手修正の別名 johoKaten でも上長加点に反映 | employeeOverrides: E001 johoKaten 10 | 上長加点10 |
+| **UT-BR-27** | `buildRanking` | 正常系 | 7番目 outOfScopeReasons の理由を対象外工番に出力 | W002 の理由「休職」 | outOfScopeItems[0].reason = 休職 |
+| **UT-BR-28** | `buildRanking` | 正常系 | 13番目 workDetails の工番別合計時間を詳細に出力 | W001 の工番別合計時間 300 | details の W001 工番別合計時間 300 |
+| **UT-BR-29** | `buildRanking` | 正常系 | 5番目 aiRatings の値を aiEvaluation に出力 | E001 → A | aiEvaluation = A |
+| **UT-BR-30** | `buildRanking` | 正常系 | 6番目 validEmployeeIds が空でなければ、含まれない社員は除外 | 社員 E001・E002、validEmployeeIds = {E001} | E001 のみ |
+| **UT-BR-31** | `buildRanking` | 正常系 | validEmployeeIds が空なら絞り込まない | 社員 E001・E002、validEmployeeIds = {} | E001・E002 の両方 |
+| **UT-BR-32** | `buildRanking` | 仕様確認 | 3番目 excluded は使われず、結果に影響しない | excluded = {E001} | 空の場合と同じ結果 |
+| **UT-BR-33** | `buildRanking` | 仕様確認 | 4番目 allWorks は使われず、結果に影響しない | allWorks に任意の値 | 空の場合と同じ結果 |
+| **UT-BR-34** | `buildRanking` | 正常系 | 部署名は masters.departments（部署マスタ）から引く | masters.departments: D001 → 営業部 | 部署名「営業部」 |
+| **UT-BR-35** | `buildRanking` | エッジケース | 後ろの引数を省略（9個まで）しても動く | 9 引数のみ | 例外なし、配列を返す |
+| **UT-BR-36** | `buildRanking` | 仕様確認 | 3番目が統合ストア形式（overrides を持つ）なら新形式として扱う | 3番目に overrides を持つ統合ストア、旧形式の 9 番目以降は指定 | 結果は空配列（旧形式の引数は読まれない） |
+| **UT-BR-37** | `buildRanking` | エッジケース | レコードと社員マスタ・時間が空なら空配列 | records: [], employeeMaster: 空、allWorksWithHours: 空 | [] |
+| **UT-BR-38** | `buildRanking` | 仕様確認 | 画面の部署名は masters.departments で決まり、12 番目の departmentMaster は影響しない | masters.departments: 空、departmentMaster: D001 → 12番目の部署名 | 部署名は空欄 |
 
 ---
 

@@ -4,7 +4,7 @@
  * - 正常系・準正常系・異常系・エッジケースをカバー
  */
 
-const { getEmployeeAttribute } = require('../src/scoring/aggregate');
+const { getEmployeeAttribute } = require('../../src/scoring/aggregate');
 
 describe('getEmployeeAttribute - 社員属性取得', () => {
   // モックデータ

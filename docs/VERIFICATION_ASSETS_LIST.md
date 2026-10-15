@@ -162,10 +162,8 @@ data/backup/                            2026-09-03 (ルール定義バックア�
 
 ```
 test/
-├── test-unified-store.js               2026-09-15
 ├── phase1-validation.js                2026-09-09
 ├── phase3-validation.js                2026-09-09
-└── validate-masters.js                 2026-08-27
 
 TEST_SETUP_GUIDE.md                     2026-09-15
 ```
@@ -258,7 +256,6 @@ cp data/draft/master/*.json                [検証環境]/data/draft/master/
 cp data/public/master/*.json               [検証環境]/data/public/master/
 
 # テスト・ドキュメント
-cp test/test-unified-store.js              [検証環境]/test/
 cp TEST_SETUP_GUIDE.md                     [検証環境]/
 ```
 

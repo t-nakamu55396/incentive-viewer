@@ -434,8 +434,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
         const deptCd = getEmployeeAttribute(empId, 'dept_cd', employeeMasterObj);
         const skillPosition = getEmployeeAttribute(empId, 'skill_position', employeeMasterObj);
 
-        // 部署マスタから部署名を参照
-        const deptName = getDepartmentName(deptCd, departmentMaster);
+        // 部署マスタから部署名を参照（旧形式では 12 番目の引数、新形式では departmentMaster 引数）
+        const deptName = getDepartmentName(deptCd, departmentMasterObj);
 
         byEmployee.set(empId, {
           部署CD: deptCd,

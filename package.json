@@ -9,8 +9,7 @@
     "dev": "node --watch server.js",
     "build:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/tailwind.css --minify",
     "watch:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/tailwind.css --watch",
-    "test": "set ADMIN_KEY=Incentive2026 && jest || jest",
-    "test:legacy": "node test/test-unified-store.js"
+    "test": "set ADMIN_KEY=Incentive2026 && jest || jest"
   },
   "keywords": [],
   "author": "",
@@ -26,5 +25,11 @@
     "jest": "^30.5.2",
     "supertest": "^7.3.0",
     "tailwindcss": "^3.4.19"
+  },
+  "jest": {
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/test/archived_tests/"
+    ]
   }
 }

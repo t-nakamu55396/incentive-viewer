@@ -3,7 +3,7 @@
 - **対象ファイル**: `src/data/masterValidation.js`
 - **テストコード**: `tests/unit/masterValidation.test.js`
 - **役割**: JSON マスタ（品質・規模・部署・賞判定）のスキーマチェック（必須項目・型・範囲）とビジネスルールチェック（重複・降順・ポイント逆転・コード変更・削除制限）
-- **利用元**: `routes/api.js`（マスタ編集時の検証）、`src/rankingService.js`（読み込み時の検証）、`test/validate-masters.js`
+- **利用元**: `routes/api.js`（マスタ編集時の検証）、`src/rankingService.js`（読み込み時の検証）、（`test/validate-masters.js` は archived_tests に移動済み）
 - **総ケース数**: 50（うち廃止 0）
 
 > 補足: 「lowerBound」は下限値（この値以上で該当するという判定しきい値）、「ポイント逆転」は下限値の大きい区分のポイントが小さくなっている状態、「maxRank」は賞判定の順位上限、「Infinity」は上限なし（最下位区分「支給無し」）を表します。`null` は未設定を意味し、賞判定の maxRank では Infinity として扱います。「deptCd」は部署コード、「deptName」は部署名です。

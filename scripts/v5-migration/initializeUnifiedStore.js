@@ -11,7 +11,6 @@
  *   例: node scripts/v5-migration/initializeUnifiedStore.js draft
  *
  * 【手動実行専用】v5.0.0 の初期移行用。通常運用の本番処理からは呼び出されません
- *   （unifiedStoreLoader.autoMigrateIfNeeded() は定義のみで未使用）。
  *   unified_store.json が無い場合に rankingService.js が手動実行を案内します。
  */
 

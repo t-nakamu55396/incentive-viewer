@@ -78,4 +78,4 @@
 ## 補足: 既存テストとの関係
 
 - `tests/unit/rankingService.test.js` は `masters.js` をモックしており、この関数群の挙動は検証していませんでした。今回の `masters.test.js` で直接検証します。
-- `test/phase1-validation.js`、`test/phase3-validation.js`、`test/validate-masters.js` は実データに対する手動確認スクリプトで、Jest の対象ではありません。
+- `test/phase1-validation.js`、`test/phase3-validation.js` は実データに対する手動確認スクリプトで、Jest の対象ではありません。（`test/validate-masters.js` は `test/archived_tests/` に移動済み）
