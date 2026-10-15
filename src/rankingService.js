@@ -10,7 +10,7 @@ const { loadAllExtract, loadAllExtractWithHours, loadAllExtractWorkDetails, load
 const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
 const { getDisplayConfig } = require('./config');
-const { buildEmployeeMaster, loadEmployeeMaster } = require('./data/employeeMasterBuilder');
+const { loadEmployeeMaster } = require('./data/employeeMasterBuilder');
 
 /**
  * ランキングサービス
@@ -261,23 +261,13 @@ function reload(mode = 'draft') {
     }
   }
 
-  // 【v2.19.0】employee_master.json の生成・更新ロジック
-  // 初回起動時のみ buildEmployeeMaster() を実行。一度ファイルが物理的に存在したら、
-  // その後は他のCSV（抽出データ.csv、集計.csv等）をアップロード・再集計しても
-  // employee_master.json を絶対に上書き・変更しない。
-  // 社員マスタの修正は「社員マスタ.csv」アップロード（routes/api.js の employee-master 処理）でのみ行う。
-  // 【v6.0.0修正】extractAll.csv からフィルタリングしたレコード配列を使用
+  // employee_master.json（社員マスタ）は「社員マスタ.csv」の取込（routes/api.js の employee-master 処理）
+  // またはスプレッドシート同期でのみ作成・更新する。ALL（抽出データ(ALL).csv）からは作らない。
+  // 理由: ALL から作ると、対象案件の社員が全員「対象」で登録され、名簿に無い社員が集計に入るため。
+  // マスタが無い場合は順位表・社員情報が空になるので、警告を出して社員マスタ.csv の取込を促す。
   const masterJsonPath = path.join(dir, 'employee_master.json');
   if (!fs.existsSync(masterJsonPath)) {
-    if (fs.existsSync(extractAllCsvPath)) {
-      try {
-        // extractAll.csv からフィルタリング済みレコードを取得
-        const { records: filteredRecords } = loadFilteredRecordsFromAll(extractAllCsvPath);
-        buildEmployeeMaster(filteredRecords, undefined, masterCsvPath, masterJsonPath);
-      } catch (err) {
-        console.warn(`[${mode}] employee_master.json の生成に失敗（スキップします）:`, err.message);
-      }
-    }
+    console.warn(`[${mode}] employee_master.json がありません。社員マスタ.csv を取り込んでください（取込まで順位表・社員情報は空になります）`);
   }
 
   // 【v6.0.0】抽出データ.csv 廃止：extractAll から動的抽出に統一

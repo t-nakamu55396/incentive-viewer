@@ -81,7 +81,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **UT-36** | `reload` | 正常系 | CSV ファイルを読み込み、ranking と allEmployees が生成される | mode='public', 抽出データ(ALL).csv が存在 | { ranking: Array, allEmployees: Array, departments: Object, ... } が返ること |
 | **UT-37** | `reload` | 正常系 | 初回起動時、draft ディレクトリがなければ public からファイルをコピー | mode='draft', draft/ ディレクトリなし、public/ に CSV あり | draft/ ディレクトリが作成され、public/ からファイルがコピーされること |
-| **UT-38** | `reload` | 正常系 | employee_master.json が存在しなければ生成される | mode='draft', employee_master.json なし | buildEmployeeMaster() が呼ばれ、employee_master.json が生成されること |
+| **UT-38** | `reload` | 正常系 | employee_master.json が無くても ALL からは作らず、社員マスタ.csv の取込を促す警告を出す（案A） | ファイル無し | `buildEmployeeMaster` 未呼び出し、警告出力 |
 | **UT-39** | `reload` | 正常系 | employee_master.json が既に存在したら上書きしない | mode='draft', employee_master.json が存在、新しい CSV アップロード | 既存の employee_master.json が保全されること |
 | **UT-40** | `reload` | 正常系 | unified_store.json の overrides が読み込まれ適用される | unified_store.json に overrides.employees が存在 | applyUserOverrides() に overrides が渡されること |
 | **UT-41** | `reload` | 正常系 | キャッシュが cachePublic または cacheDraft に保存される | mode='public' | cachePublic に新しいキャッシュが保存されること |

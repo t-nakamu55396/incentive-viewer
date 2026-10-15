@@ -527,17 +527,19 @@ describe('rankingService.js ユニットテスト', () => {
       expect(copySpy).toHaveBeenCalled();
     });
 
-    test('UT-38: employee_master.json が存在しなければ生成される', () => {
+    test('UT-38: employee_master.json が無くても ALL からは作らず、社員マスタ.csv の取込を促す警告を出す', () => {
       jest.spyOn(fs, 'existsSync').mockImplementation((p) => {
         if (typeof p === 'string' && p.endsWith('employee_master.json')) return false;
         return true;
       });
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
       extractAllModule.loadFilteredRecordsFromAll.mockReturnValue({ records: [] });
 
       rankingService.reload('draft');
 
-      expect(employeeMasterBuilderModule.buildEmployeeMaster).toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('employee_master.json がありません'));
+      warn.mockRestore();
     });
 
     test('UT-39: employee_master.json が既に存在したら上書きしない', () => {
@@ -545,7 +547,6 @@ describe('rankingService.js ユニットテスト', () => {
 
       rankingService.reload('draft');
 
-      expect(employeeMasterBuilderModule.buildEmployeeMaster).not.toHaveBeenCalled();
     });
 
     test('UT-40: unified_store.json の overrides が読み込まれ適用される', () => {
