@@ -1,10 +1,10 @@
 /**
  * 開発インセンティブデータ出力ユーティリティ
- * CSVヘッダー・データ出力（No.1～40の40項目）
+ * CSVヘッダー・データ出力（No.1～42の42項目）
  */
 
 /**
- * CSV ヘッダーを生成（40項目）
+ * CSV ヘッダーを生成（42項目）
  */
 function getCsvHeaders() {
   return [
@@ -39,13 +39,13 @@ function getCsvHeaders() {
     // No.27～31: unified_store.json overrides.employees
     '社員番号(画面入力)',
     '集計対象(画面入力)',
-    '対象外理由(画面入力)',
+    '社員対象外理由(画面入力)',
     '上長加減点(画面入力)',
     '更新日時(社員)',
     // No.32～36: unified_store.json overrides.projects
     '工番(画面入力)',
     '対象/対象外(画面入力)',
-    '対象外理由(画面入力)',
+    '工番対象外理由(画面入力)',
     '対工期(画面入力)',
     '更新日時(工番)',
     // No.37～42: unified_store.json rankings.byEmpNo[empId].details
