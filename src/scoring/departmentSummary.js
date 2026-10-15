@@ -37,7 +37,7 @@ function emptyAwards() {
  * ランキング配列とマスターから部署別サマリーを生成する。
  * @param {Array<Object>} ranking buildRanking の戻り値（部署CD/賞キー/合計 を含む）
  * @param {{departments: Map<string,string>}} masters
- * @returns {Array<{部署CD,部署名,対象人数,賞,総ポイント,対象比率,受賞者数,受賞者比率}>} 総ポイント降順
+ * @returns {Array<{部署CD,部署名,対象人数,賞,総ポイント,対象比率,受賞者数,受賞者比率,部署全体比率}>} 部署マスタの登録順（マスタに無い部署は末尾に部署CD昇順）
  */
 function buildDepartmentSummary(ranking, masters) {
   const byDept = new Map();
