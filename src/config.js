@@ -17,7 +17,6 @@ const path = require('path');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const PUBLIC_DATA_DIR = path.join(DATA_DIR, 'public');
 const DRAFT_DATA_DIR = path.join(DATA_DIR, 'draft');
-const CONFIG_FILE = path.join(DATA_DIR, 'display-config.json'); // レガシー（後方互換性）
 
 // 入力文字列の最大長（極端に長い値の保存を防ぐ）。
 const MAX_LEN = 200;
@@ -166,4 +165,4 @@ function saveDisplayConfig(input, mode = 'public') {
   return { ok: true, config: getDisplayConfig(mode) };
 }
 
-module.exports = { getDisplayConfig, saveDisplayConfig, isValidPeriod, CONFIG_FILE, formatFromTermQuarter, formatFromYearMonth, PUBLIC_DATA_DIR, DRAFT_DATA_DIR };
+module.exports = { getDisplayConfig, saveDisplayConfig, isValidPeriod, formatFromTermQuarter, formatFromYearMonth, PUBLIC_DATA_DIR, DRAFT_DATA_DIR };
