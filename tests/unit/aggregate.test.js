@@ -350,6 +350,23 @@ describe('aggregate.js - getManagerBonus() の単体網羅テスト', () => {
     });
   });
 
+  // ===== 2-2. 保存形式(johoKaten)と旧キー(jocho_katen)の読み取り順 =====
+  describe('overrides の上長加点キー', () => {
+    test('UT-G12: johoKaten と jocho_katen が両方ある場合、johoKaten を優先すること', () => {
+      const employeeOverrides = {
+        E010: { johoKaten: 7, jocho_katen: 3 }
+      };
+      expect(getManagerBonus('E010', employeeOverrides)).toBe(7);
+    });
+
+    test('UT-G13: 旧キー jocho_katen のみの overrides から値を取得すること', () => {
+      const employeeOverrides = {
+        E011: { jocho_katen: -4 }
+      };
+      expect(getManagerBonus('E011', employeeOverrides)).toBe(-4);
+    });
+  });
+
   // ===== 3. 上長加点の値が不正な場合 =====
   describe('上長加点の値が不正な場合', () => {
     test('UT-G10: overrides の johoKaten が NaN の場合、0を返すこと', () => {

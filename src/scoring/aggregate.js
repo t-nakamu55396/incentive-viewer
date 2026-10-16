@@ -3,6 +3,7 @@
 const { parseNumber, parsePercent } = require('../data/csvLoader');
 const { REVENUE_CAP, qualityTier, scaleTier } = require('./rules');
 const { loadSystemConfig } = require('../data/systemConfigLoader');
+const { getOverrideJochoKaten } = require('../utils/jochoKaten');
 
 /**
  * スコア集計エンジン (M3)
@@ -113,9 +114,9 @@ function getDepartmentName(deptCd, departmentMaster) {
 function getManagerBonus(empId, employeeOverrides = {}, employeeMaster = {}) {
   if (!empId) return 0;
 
-  // 優先度1: overrides（unified_store）から取得（jocho_katen または johoKaten の両方に対応）
+  // 優先度1: overrides（unified_store）から取得（johoKaten 優先、旧キーも許容）
   if (employeeOverrides && employeeOverrides[empId]) {
-    const bonus = employeeOverrides[empId].jocho_katen ?? employeeOverrides[empId].johoKaten ?? 0;
+    const bonus = getOverrideJochoKaten(employeeOverrides[empId]) ?? 0;
     if (Number.isFinite(bonus)) return bonus;
   }
 

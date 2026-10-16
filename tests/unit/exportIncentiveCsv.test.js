@@ -315,4 +315,30 @@ describe('exportIncentiveCsv.js ユニットテスト', () => {
       expect(lines[2].startsWith('"GB20","E002","佐藤花子"')).toBe(true);
     });
   });
+
+  // ===== 5. 上長加減点(画面入力)（第30項目）の読み取り =====
+  describe('上長加減点(画面入力)（No.30）', () => {
+    const OV_COL = getCsvHeaders().indexOf('上長加減点(画面入力)');
+    const rowWithOverride = (employeeOverride) => {
+      const store = makeStore();
+      store.overrides.employees.E001 = employeeOverride;
+      return generateCsvRows([makeRecord()], store)[0][OV_COL];
+    };
+
+    test('UT-32: 保存形式 johoKaten の値が出力されること', () => {
+      expect(rowWithOverride({ isTarget: true, johoKaten: 5 })).toBe('5');
+    });
+
+    test('UT-33: johoKaten が 0 の場合も "0" として出力されること', () => {
+      expect(rowWithOverride({ isTarget: true, johoKaten: 0 })).toBe('0');
+    });
+
+    test('UT-34: 旧キー jocho_katen のみの場合も値が出力されること', () => {
+      expect(rowWithOverride({ isTarget: true, jocho_katen: -10 })).toBe('-10');
+    });
+
+    test('UT-35: 手修正の上長加点が無い場合は空欄になること', () => {
+      expect(rowWithOverride({ isTarget: true })).toBe('');
+    });
+  });
 });

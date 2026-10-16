@@ -77,6 +77,8 @@
 | **UT-G09** | `getManagerBonus` | エッジケース | 社員番号（empId）が未定義（undefined）の場合、0 を返す | `empId: 未定義（undefined）` | `0` |
 | **UT-G10** | `getManagerBonus` | 異常系 | 画面入力の上長加点が NaN の場合、0 を返す | `johoKaten: NaN`（画面入力） | `0`（Number.isFinite チェック） |
 | **UT-G11** | `getManagerBonus` | 異常系 | 画面入力の上長加点が Infinity の場合、0 を返す | `johoKaten: Infinity`（画面入力） | `0` |
+| **UT-G12** | `getManagerBonus` | 正常系 | 画面入力に johoKaten と jocho_katen が両方ある場合、johoKaten を優先する | `{ johoKaten: 7, jocho_katen: 3 }` | `7` |
+| **UT-G13** | `getManagerBonus` | 正常系 | 画面入力が旧キー jocho_katen のみの場合、その値を返す | `{ jocho_katen: -4 }` | `-4` |
 | **UT-G12** | `getManagerBonus` | 異常系 | 画面入力の上長加点が -Infinity の場合、0 を返す | `johoKaten: -Infinity`（画面入力） | `0` |
 | **UT-G13** | `getManagerBonus` | 異常系 | 社員マスタの上長加点が NaN の場合、0 を返す | `jocho_katen: NaN` | `0` |
 | **UT-G14** | `getManagerBonus` | 異常系 | 画面入力の上長加点が未定義（undefined）の場合、デフォルト 0 を使用 | `johoKaten: 未定義（undefined）`（画面入力） | `0` |

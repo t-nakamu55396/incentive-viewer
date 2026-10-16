@@ -3,6 +3,8 @@
  * CSVヘッダー・データ出力（No.1～42の42項目）
  */
 
+const { getOverrideJochoKaten } = require('./jochoKaten');
+
 /**
  * CSV ヘッダーを生成（42項目）
  */
@@ -124,7 +126,7 @@ function generateCsvRows(csvRecords, unifiedStore) {
       empNo ? empNo : '', // No.27 社員番号(画面入力)
       overrideEmp.isTarget !== undefined ? (overrideEmp.isTarget ? '対象' : '対象外') : '', // No.28
       overrideEmp.outOfScopeReason || '', // No.29
-      String(overrideEmp.jocho_katen ?? ''), // No.30
+      String(getOverrideJochoKaten(overrideEmp) ?? ''), // No.30
       overrideEmp.updatedAt || '', // No.31
     );
 

@@ -68,6 +68,15 @@
 | **UT-30** | `exportIncentiveDataCsv` | エッジケース | レコードが null の場合はヘッダー行のみ | `null` | `generateCsvString(headers, [])` と同じ |
 | **UT-31** | `exportIncentiveDataCsv` | 正常系 | 複数レコードは入力順に 1 行ずつ出力する | 2 件 | ヘッダー + 2 行 |
 
+## 5. 上長加減点(画面入力)（No.30）の読み取り
+
+| ケースID | 対象関数 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **UT-32** | `generateCsvRows` | 正常系 | 保存形式 johoKaten の値が No.30 に出力される | `overrides.employees.E001 = { johoKaten: 5 }` | `"5"` |
+| **UT-33** | `generateCsvRows` | エッジケース | johoKaten が 0 の場合も `"0"` として出力される | `{ johoKaten: 0 }` | `"0"` |
+| **UT-34** | `generateCsvRows` | 正常系 | 旧キー jocho_katen のみでも値が出力される | `{ jocho_katen: -10 }` | `"-10"` |
+| **UT-35** | `generateCsvRows` | エッジケース | 手修正の上長加点が無い場合は空欄 | `{ isTarget: true }` | `""` |
+
 ---
 
 ## 補足: テスト実行結果

@@ -10,6 +10,7 @@ const { loadAllExtract, loadAllExtractWithHours, loadAllExtractWorkDetails, load
 const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggregate');
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
 const { getDisplayConfig } = require('./config');
+const { getOverrideJochoKaten } = require('./utils/jochoKaten');
 const { loadEmployeeMaster } = require('./data/employeeMasterBuilder');
 
 /**
@@ -521,8 +522,8 @@ function reload(mode = 'draft') {
 
       // 【修復】上長加点：優先度 = overrides > ranking > employee_master
       // overrides（unified_store）が最優先、管理画面編集が最終決定権を持つ
-      const hasKatenOverride = empOverride.hasOwnProperty('johoKaten') || empOverride.hasOwnProperty('jochoKaten');
-      const jochoKatenFromOverride = empOverride.johoKaten ?? empOverride.jochoKaten;
+      const jochoKatenFromOverride = getOverrideJochoKaten(empOverride);
+      const hasKatenOverride = jochoKatenFromOverride !== undefined;
       const jochoKaten = hasKatenOverride
         ? Number(jochoKatenFromOverride ?? 0)
         : Number(rankingRow ? (rankingRow['上長加点'] || 0) : (masterEmp.jocho_katen || 0));
