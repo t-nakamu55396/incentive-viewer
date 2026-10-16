@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "generatedAt": "2026-09-11T05:40:30.082Z",
-  "lastModifiedAt": "2026-10-09T02:12:45.059Z",
+  "lastModifiedAt": "2026-10-16T09:53:45.860Z",
   "masters": {
     "targetFlags": {},
     "qualities": [],
@@ -20652,7 +20652,15 @@
             "isFromAllData": true
           }
         ],
-        "対象外案件": []
+        "対象外案件": [],
+        "projectStatuses": [
+          {
+            "workNo": "008569-00",
+            "isTarget": false,
+            "reason": "",
+            "progress": null
+          }
+        ]
       },
       "00876741": {
         "社員番号": "00876741",
@@ -21467,7 +21475,15 @@
             "isFromAllData": true
           }
         ],
-        "対象外案件": []
+        "対象外案件": [],
+        "projectStatuses": [
+          {
+            "workNo": "008569-00",
+            "isTarget": false,
+            "reason": "",
+            "progress": null
+          }
+        ]
       },
       "00906496": {
         "社員番号": "00906496",
@@ -32355,12 +32371,12 @@
         "部署CD": "KB30",
         "部署名": "事業・シス・開発小",
         "スキルポジション": "アソシエイト",
-        "品質": 0,
-        "生産性": 11.41,
+        "品質": 20,
+        "生産性": 71.28,
         "収益力": 5,
-        "上長加点": 0,
-        "合計": 16.41,
-        "評価合計": 16.41,
+        "上長加点": 10,
+        "合計": 106.28,
+        "評価合計": 106.28,
         "対象区分": "対象",
         "不備": false,
         "out_of_scope_reason": "",
@@ -32368,21 +32384,20 @@
           {
             "案件名": "ＧＡ１０その他　　　扱共通固定",
             "工番": "008569-00",
-            "対工期": null,
-            "品質pt": null,
-            "品質範囲": "—",
-            "算出対象時間": 0,
+            "対工期": 100,
+            "品質pt": 40,
+            "品質範囲": "98.00%～103.99%",
+            "算出対象時間": 288.67,
             "総労働時間": 288.67,
             "工番別合計時間": 589.39,
-            "収益対応時間": null,
+            "収益対応時間": 288.67,
             "生産性": null,
-            "収益金額": null,
-            "規模範囲": "—",
-            "収益力pt": null,
-            "対象FLG": 0,
-            "対象外理由": "",
-            "isIncludedInScoring": false,
-            "isFromAllData": true
+            "収益金額": 0,
+            "規模範囲": "499,999円未満",
+            "収益力pt": 0,
+            "対象FLG": 1,
+            "isIncludedInScoring": true,
+            "isFromAllData": false
           },
           {
             "案件名": "短期教育　固定間接費",
@@ -32498,7 +32513,51 @@
             "isFromAllData": false
           }
         ],
-        "対象外案件": []
+        "対象外案件": [],
+        "projectStatuses": [
+          {
+            "workNo": "450292-00",
+            "isTarget": true,
+            "reason": "",
+            "progress": 0
+          },
+          {
+            "workNo": "429842-00",
+            "isTarget": false,
+            "reason": "20時間未満のため",
+            "progress": 0
+          },
+          {
+            "workNo": "008569-00",
+            "isTarget": true,
+            "reason": "",
+            "progress": 100
+          },
+          {
+            "workNo": "009999-04",
+            "isTarget": false,
+            "reason": "",
+            "progress": null
+          },
+          {
+            "workNo": "226206-01",
+            "isTarget": false,
+            "reason": "",
+            "progress": null
+          },
+          {
+            "workNo": "326299-02",
+            "isTarget": false,
+            "reason": "",
+            "progress": null
+          },
+          {
+            "workNo": "326507-00",
+            "isTarget": false,
+            "reason": "",
+            "progress": null
+          }
+        ]
       },
       "00055443": {
         "社員番号": "00055443",
@@ -43137,8 +43196,93 @@
     }
   },
   "overrides": {
-    "employees": {},
-    "projects": {}
+    "employees": {
+      "00055396": {
+        "isTarget": true,
+        "outOfScopeReason": "",
+        "johoKaten": 10,
+        "updatedAt": "2026-10-16T09:50:02.618Z"
+      }
+    },
+    "projects": {
+      "450292-00": {
+        "00055396": {
+          "isTarget": true,
+          "reason": "",
+          "progress": 0,
+          "isFromAllData": false,
+          "updatedAt": "2026-10-16T09:50:02.697Z"
+        }
+      },
+      "429842-00": {
+        "00055396": {
+          "isTarget": false,
+          "reason": "20時間未満のため",
+          "progress": 0,
+          "isFromAllData": false,
+          "updatedAt": "2026-10-16T09:50:02.731Z"
+        }
+      },
+      "008569-00": {
+        "00055396": {
+          "isTarget": true,
+          "reason": "",
+          "progress": 100,
+          "isFromAllData": false,
+          "updatedAt": "2026-10-16T09:50:02.665Z"
+        },
+        "00876729": {
+          "isTarget": false,
+          "reason": "",
+          "progress": null,
+          "isFromAllData": true,
+          "updatedAt": "2026-10-09T04:05:24.847Z"
+        },
+        "00876741": {
+          "isTarget": false,
+          "reason": "",
+          "progress": null,
+          "isFromAllData": true,
+          "updatedAt": "2026-10-09T04:05:24.847Z"
+        }
+      },
+      "009999-04": {
+        "00055396": {
+          "isTarget": false,
+          "reason": "",
+          "progress": null,
+          "isFromAllData": true,
+          "updatedAt": "2026-10-16T09:50:02.773Z"
+        }
+      },
+      "226206-01": {
+        "00055396": {
+          "isTarget": false,
+          "reason": "",
+          "progress": null,
+          "isFromAllData": true,
+          "updatedAt": "2026-10-16T09:50:02.804Z"
+        }
+      },
+      "326299-02": {
+        "00055396": {
+          "isTarget": false,
+          "reason": "",
+          "progress": null,
+          "isFromAllData": true,
+          "updatedAt": "2026-10-16T09:50:02.831Z"
+        }
+      },
+      "326507-00": {
+        "00055396": {
+          "isTarget": false,
+          "reason": "",
+          "progress": null,
+          "isFromAllData": true,
+          "updatedAt": "2026-10-16T09:50:02.861Z"
+        }
+      }
+    }
   },
   "metadata": {
     "source": "initializeUnifiedStore()",
