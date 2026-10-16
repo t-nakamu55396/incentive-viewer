@@ -75,7 +75,7 @@ async function handleCallback(code) {
       }
     }
 
-    // トークンを暗号化保存（本実装ではシンプルな JSON 保存で対応）
+    // トークンは平文の JSON で保存する（暗号化はしていない。保護はファイル権限に依存する）
     const tokenData = {
       access_token: tokens.access_token,
       refresh_token: tokens.refresh_token,
@@ -145,14 +145,50 @@ async function getAuthenticatedClient() {
 /**
  * Google 認証状態を確認する
  *
- * @returns {{connected: boolean, message: string}}
+ * トークンファイルの有無だけでなく、refresh を含めて実際に有効かを確認する。
+ * 失効している場合は connected: false を返し、画面に再認可を促せるようにする。
+ *
+ * @returns {Promise<{connected: boolean, message: string}>}
  */
-function getAuthStatus() {
-  const isConnected = fs.existsSync(TOKENS_FILE);
-  return {
-    connected: isConnected,
-    message: isConnected ? 'Google アカウントと連携済みです' : 'Google アカウントと未連携です',
-  };
+async function getAuthStatus() {
+  if (!fs.existsSync(TOKENS_FILE)) {
+    return { connected: false, message: 'Google アカウントと未連携です' };
+  }
+
+  try {
+    const oauth2 = await getAuthenticatedClient();
+    if (!oauth2) {
+      return { connected: false, message: 'トークンを読み込めませんでした' };
+    }
+
+    // 常に refresh_token で更新を試みる。getAccessToken() は期限内のキャッシュを返すだけで、
+    // refresh_token の失効（取り消し等）を検知できないため使わない。
+    // 成功時は tokens イベントでトークンファイルも更新される。
+    const { credentials } = await oauth2.refreshAccessToken();
+    if (!credentials.access_token) {
+      throw new Error('access_token を取得できませんでした');
+    }
+
+    return { connected: true, message: 'Google アカウントと連携済みです' };
+  } catch (err) {
+    return {
+      connected: false,
+      message: `Google 連携を確認できませんでした（${err.message}）`,
+    };
+  }
+}
+
+/**
+ * サーバー起動時に Google 連携の状態をログに出す。
+ * 起動時に refresh を一度行うため、長期間使われなかったトークンの失効を防ぐ効果もある。
+ */
+async function logGoogleAuthStatusOnStartup() {
+  const status = await getAuthStatus();
+  if (status.connected) {
+    console.log('[Google Auth] 起動時確認: 連携は有効です（再ログインは不要）');
+  } else {
+    console.warn(`[Google Auth] 起動時確認: ${status.message}。管理画面の「Google ログイン」から再認可してください`);
+  }
 }
 
 /**
@@ -214,6 +250,7 @@ module.exports = {
   handleCallback,
   getAuthenticatedClient,
   getAuthStatus,
+  logGoogleAuthStatusOnStartup,
   fetchSpreadsheetData,
   OAUTH_CONFIG,
   TOKENS_FILE,

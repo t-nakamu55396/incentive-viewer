@@ -1605,10 +1605,10 @@ router.get('/admin/google/callback', async (req, res) => {
  * GET /api/admin/google/status
  * 応答: { connected: boolean, message: string }
  */
-router.get('/admin/google/status', (req, res) => {
+router.get('/admin/google/status', async (req, res) => {
   setNoCacheHeaders(res);
   try {
-    const status = getAuthStatus();
+    const status = await getAuthStatus();
     res.json({ ok: true, ...status });
   } catch (err) {
     console.error('[Google Status] エラー:', err.message);

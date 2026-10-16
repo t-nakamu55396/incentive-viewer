@@ -2697,6 +2697,9 @@ async function checkGoogleAuthStatus() {
 
     if (!badge) return;
 
+    // 失効理由などの詳細はツールチップで確認できるようにする
+    badge.title = status.message || '';
+
     if (status.connected) {
       // 連携済み
       badge.textContent = '✅ 連携済み';

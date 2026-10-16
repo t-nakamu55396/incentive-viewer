@@ -3,6 +3,7 @@ const path = require('path');
 const os = require('os');
 const apiRouter = require('./routes/api');
 const { initializeCache } = require('./src/rankingService');
+const { logGoogleAuthStatusOnStartup } = require('./src/data/googleSheetsLoader');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -108,4 +109,9 @@ app.listen(PORT, HOST, () => {
   } catch (err) {
     console.error('キャッシュ初期化エラー:', err.message);
   }
+
+  // Google 連携の状態を起動時に確認（失効していれば警告を出す）
+  logGoogleAuthStatusOnStartup().catch((err) => {
+    console.error('[Google Auth] 起動時確認エラー:', err.message);
+  });
 });
