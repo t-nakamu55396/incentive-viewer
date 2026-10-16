@@ -89,15 +89,60 @@ async function loadUnifiedStore(mode = 'draft') {
   }
 }
 
+// ===== 書き込みの直列化（D-6: 同時更新で変更が消えるのを防ぐ） =====
+// モードごとに書き込み処理を 1 本の列に並べる。「読む → 変える → 書く」の途中で
+// 別の書き込みが割り込まないようにする。単一プロセス前提（複数プロセスでは効かない）。
+const storeQueues = new Map();
+
 /**
- * 統合ストア全体を保存（atomic write）
+ * 指定モードの書き込み列に task を追加し、その結果を返す
+ * @param {string} mode - 'public' or 'draft'
+ * @param {Function} task - 非同期処理
+ * @returns {Promise<*>} task の結果
+ */
+function withStoreLock(mode, task) {
+  const prev = storeQueues.get(mode) || Promise.resolve();
+  const run = prev.then(task);
+  // 失敗しても後続の書き込みを止めないよう、列には失敗を握りつぶした版を残す
+  storeQueues.set(mode, run.catch(() => {}));
+  return run;
+}
+
+/**
+ * 統合ストアを「読む → 変更 → 書く」を直列化して行う。
+ * mutator は store を直接変更する。戻り値は呼び出し元に返す。
+ * @param {string} mode - 'public' or 'draft'
+ * @param {Function} mutator - (store) => any
+ * @returns {Promise<*>} mutator の戻り値
+ */
+function mutateUnifiedStore(mode, mutator) {
+  return withStoreLock(mode, async () => {
+    const store = await loadUnifiedStore(mode);
+    const result = await mutator(store);
+    await writeUnifiedStoreFile(mode, store);
+    return result;
+  });
+}
+
+/**
+ * 統合ストア全体を保存（atomic write、直列化あり）
  * @param {string} mode - 'public' or 'draft'
  * @param {Object} store - unifiedStore オブジェクト
  */
-async function saveUnifiedStore(mode = 'draft', store) {
+function saveUnifiedStore(mode = 'draft', store) {
+  return withStoreLock(mode, () => writeUnifiedStoreFile(mode, store));
+}
+
+/**
+ * 統合ストアを一時ファイル経由で書く（直列化は呼び出し側で行うこと）
+ * @param {string} mode - 'public' or 'draft'
+ * @param {Object} store - unifiedStore オブジェクト
+ */
+async function writeUnifiedStoreFile(mode, store) {
   const dirPath = path.join(__dirname, `../../data/${mode}`);
   const filePath = path.join(dirPath, 'unified_store.json');
-  const tmpPath = `${filePath}.tmp`;
+  // 一時ファイル名は一意にする（同時に書いても同じ一時ファイルを壊さないため）
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
 
   try {
     // Step 1: 一時ファイルに書き込み
@@ -180,28 +225,25 @@ function normalizeEmployeeId(empId) {
  * @param {Object} updates - { isTarget, johoKaten, outOfScopeReason, ... }
  */
 async function updateEmployee(mode = 'draft', employeeId, updates) {
-  const store = await loadUnifiedStore(mode);
+  return mutateUnifiedStore(mode, (store) => {
+    // 【修復】社員番号を正規化
+    const normalizedEmpId = normalizeEmployeeId(employeeId);
 
-  // 【修復】社員番号を正規化
-  const normalizedEmpId = normalizeEmployeeId(employeeId);
+    // overrides.employees[normalizedEmpId] を更新
+    if (!store.overrides.employees) {
+      store.overrides.employees = {};
+    }
 
-  // overrides.employees[normalizedEmpId] を更新
-  if (!store.overrides.employees) {
-    store.overrides.employees = {};
-  }
+    // 【修復】新規要素の自動作成（キーが存在しない場合）
+    store.overrides.employees[normalizedEmpId] = {
+      ...store.overrides.employees[normalizedEmpId],
+      ...updates,
+      updatedAt: new Date().toISOString()
+    };
 
-  // 【修復】新規要素の自動作成（キーが存在しない場合）
-  store.overrides.employees[normalizedEmpId] = {
-    ...store.overrides.employees[normalizedEmpId],
-    ...updates,
-    updatedAt: new Date().toISOString()
-  };
-
-  store.lastModifiedAt = new Date().toISOString();
-  await saveUnifiedStore(mode, store);
-
-
-  return store.overrides.employees[normalizedEmpId];
+    store.lastModifiedAt = new Date().toISOString();
+    return store.overrides.employees[normalizedEmpId];
+  });
 }
 
 /**
@@ -211,34 +253,32 @@ async function updateEmployee(mode = 'draft', employeeId, updates) {
  * @param {Array} projectStatuses - [{empId, isTarget, reason}, ...]
  */
 async function updateProject(mode = 'draft', workNo, projectStatuses = []) {
-  const store = await loadUnifiedStore(mode);
+  return mutateUnifiedStore(mode, (store) => {
+    if (!store.overrides.projects) {
+      store.overrides.projects = {};
+    }
 
-  if (!store.overrides.projects) {
-    store.overrides.projects = {};
-  }
+    if (!store.overrides.projects[workNo]) {
+      store.overrides.projects[workNo] = {};
+    }
 
-  if (!store.overrides.projects[workNo]) {
-    store.overrides.projects[workNo] = {};
-  }
+    // 工番別の社員ごとのステータスを保存（【修復】empId も正規化、progress フィールド追加）
+    // 【v7.3.9】該当社員のみをピンポイント更新、他社員のデータには干渉しない
+    projectStatuses.forEach(proj => {
+      const normalizedEmpId = normalizeEmployeeId(proj.empId);
+      store.overrides.projects[workNo][normalizedEmpId] = {
+        isTarget: proj.isTarget,
+        reason: proj.reason || '',
+        progress: proj.progress !== undefined ? proj.progress : null,
+        // 【v7.3.9】isFromAllData: isTarget=true の場合は false（集計対象扱い）
+        isFromAllData: proj.isFromAllData !== undefined ? proj.isFromAllData : true,
+        updatedAt: new Date().toISOString()
+      };
+    });
 
-  // 工番別の社員ごとのステータスを保存（【修復】empId も正規化、progress フィールド追加）
-  // 【v7.3.9】該当社員のみをピンポイント更新、他社員のデータには干渉しない
-  projectStatuses.forEach(proj => {
-    const normalizedEmpId = normalizeEmployeeId(proj.empId);
-    store.overrides.projects[workNo][normalizedEmpId] = {
-      isTarget: proj.isTarget,
-      reason: proj.reason || '',
-      progress: proj.progress !== undefined ? proj.progress : null,
-      // 【v7.3.9】isFromAllData: isTarget=true の場合は false（集計対象扱い）
-      isFromAllData: proj.isFromAllData !== undefined ? proj.isFromAllData : true,
-      updatedAt: new Date().toISOString()
-    };
+    store.lastModifiedAt = new Date().toISOString();
+    return store.overrides.projects[workNo];
   });
-
-  store.lastModifiedAt = new Date().toISOString();
-  await saveUnifiedStore(mode, store);
-
-  return store.overrides.projects[workNo];
 }
 
 /**
@@ -246,7 +286,7 @@ async function updateProject(mode = 'draft', workNo, projectStatuses = []) {
  * @returns {Promise<Object>} コピー後の public ストア
  */
 async function copyBetweenModes() {
-  const draftStore = await loadUnifiedStore('draft');
+  const draftStore = await withStoreLock('draft', () => loadUnifiedStore('draft'));
 
   // public に保存
   await saveUnifiedStore('public', {
@@ -265,6 +305,7 @@ module.exports = {
   loadUnifiedStore,
   loadUnifiedStoreSync,
   saveUnifiedStore,
+  mutateUnifiedStore,
   validateUnifiedStore,
   updateEmployee,
   updateProject,

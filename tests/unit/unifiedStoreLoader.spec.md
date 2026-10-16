@@ -66,6 +66,9 @@
 | **UT-44** | `autoMigrateIfNeeded` | 廃止 | 【廃止】無い場合のマイグレーション呼び出し（関数削除） | - | - |
 | **UT-45** | `autoMigrateIfNeeded` | 廃止 | 【廃止】マイグレーション失敗時の続行（関数削除） | - | - |
 | **UT-46** | モジュール | 正常系 | 公開関数がすべて公開されている | `require` の結果 | 10 種類のキーが存在（削除後） |
+| **UT-47** | `updateEmployee` | 正常系 | 同じ社員の手修正を 2 件同時に保存しても、両方が残る（D-6：書き込みを直列化） | `updateEmployee` を 2 件、`Promise.all` で同時に実行（社員番号 1、2） | 両方の社員が overrides.employees に残る |
+| **UT-48** | `updateEmployee・updateProject` | 正常系 | 社員の手修正と工番の手修正を同時に保存しても、両方が残る（D-6） | `updateEmployee`（社員 1）と `updateProject`（工番 W001）を同時に実行 | overrides.employees と overrides.projects の両方に残る |
+| **UT-49** | `mutateUnifiedStore` | 異常系 | 変更処理が例外を投げた場合は保存せず、後続の保存は止まらない（D-6） | 例外を投げる変更処理、続けて `updateEmployee` | 例外が伝わり、後続の保存は成功する |
 
 ---
 

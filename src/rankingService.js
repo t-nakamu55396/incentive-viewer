@@ -622,28 +622,27 @@ function reload(mode = 'draft') {
     // 非同期処理：バックグラウンドで実行
     (async () => {
       try {
-        const { loadUnifiedStore, saveUnifiedStore } = require('./data/unifiedStoreLoader');
-        const unifiedStore = await loadUnifiedStore('draft');
+        const { mutateUnifiedStore } = require('./data/unifiedStoreLoader');
 
-        // allEmployees を rankings.byEmpNo 形式に変換
-        unifiedStore.rankings = {
-          byEmpNo: {}
-        };
+        // 読み込み → 変更 → 保存を直列化して行う（手修正の保存と競合して上書きしないため）
+        await mutateUnifiedStore('draft', (unifiedStore) => {
+          // allEmployees を rankings.byEmpNo 形式に変換
+          unifiedStore.rankings = {
+            byEmpNo: {}
+          };
 
-        for (const emp of allEmployees) {
-          const empNo = emp['社員番号'];
-          unifiedStore.rankings.byEmpNo[empNo] = emp;
-        }
+          for (const emp of allEmployees) {
+            const empNo = emp['社員番号'];
+            unifiedStore.rankings.byEmpNo[empNo] = emp;
+          }
 
-        // masters.employees にも employee_master のデータをセット（非空化）
-        if (employeeMaster && employeeMaster.employees) {
-          unifiedStore.masters.employees = employeeMaster.employees;
-        }
+          // masters.employees にも employee_master のデータをセット（非空化）
+          if (employeeMaster && employeeMaster.employees) {
+            unifiedStore.masters.employees = employeeMaster.employees;
+          }
 
-        unifiedStore.lastModifiedAt = new Date().toISOString();
-
-        // 保存
-        await saveUnifiedStore('draft', unifiedStore);
+          unifiedStore.lastModifiedAt = new Date().toISOString();
+        });
       } catch (err) {
         console.warn(`unified_store.json の更新に失敗（スキップ）: ${err.message}`);
       }

@@ -21,6 +21,7 @@ const {
   loadUnifiedStore,
   loadUnifiedStoreSync,
   saveUnifiedStore,
+  mutateUnifiedStore,
   updateEmployee,
   updateProject,
   copyBetweenModes,
@@ -2832,7 +2833,7 @@ router.delete('/admin/archive/:periodKey', (req, res) => {
  * 手修正データをリセット、表示設定をクリアして新期を開始。
  * Body: { termNo, quarter, periodLabel, periodKey? }
  */
-router.post('/admin/start-new-period', (req, res) => {
+router.post('/admin/start-new-period', async (req, res) => {
   try {
     initArchivesDir();
 
@@ -2904,31 +2905,26 @@ router.post('/admin/start-new-period', (req, res) => {
     const archivePath = path.join(ARCHIVES_DIR, `${periodKey}.json`);
     fs.writeFileSync(archivePath, JSON.stringify(archiveData, null, 2), 'utf8');
 
-    // 3. draft の overrides、config、受賞者情報、表示設定をリセット
-    const unifiedStore = loadUnifiedStoreSync('draft');
+    // 3. draft の overrides、config をリセット（読み込み → 変更 → 保存を直列化して行う）
+    await mutateUnifiedStore('draft', (unifiedStore) => {
+      // overrides をクリア
+      unifiedStore.overrides = {
+        employees: {},
+        projects: {}
+      };
 
-    // overrides をクリア
-    unifiedStore.overrides = {
-      employees: {},
-      projects: {}
-    };
-
-    // config をクリア
-    unifiedStore.config = {
-      termNo: '',
-      quarter: '',
-      periodLabel: '',
-      startDate: '',
-      endDate: '',
-      title: '',
-      periodKey: '',
-      generatedAt: getNowJst()
-    };
-
-    // 同期的に保存（atomic write: temp ファイル → rename）
-    const tempPath = path.join(DRAFT_DATA_DIR, 'unified_store.json.tmp');
-    fs.writeFileSync(tempPath, JSON.stringify(unifiedStore, null, 2), 'utf8');
-    fs.renameSync(tempPath, path.join(DRAFT_DATA_DIR, 'unified_store.json'));
+      // config をクリア
+      unifiedStore.config = {
+        termNo: '',
+        quarter: '',
+        periodLabel: '',
+        startDate: '',
+        endDate: '',
+        title: '',
+        periodKey: '',
+        generatedAt: getNowJst()
+      };
+    });
 
     // 3-1. draft の employee_master.json の上長加点をリセット
     const draftEmpMasterPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');

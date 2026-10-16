@@ -18,6 +18,7 @@ const {
   updateEmployee,
   updateProject,
   copyBetweenModes,
+  mutateUnifiedStore,
   normalizeEmployeeId,
   UnifiedStoreError,
 } = require('../../src/data/unifiedStoreLoader');
@@ -217,7 +218,10 @@ describe('unifiedStoreLoader.js ユニットテスト', () => {
         section: 'save',
         message: 'Failed to save unified_store.json: disk full',
       });
-      expect(fsp.unlink).toHaveBeenCalledWith(`${storePath('draft')}.tmp`);
+      // 一時ファイル名は一意（"<本体>.<pid>.<時刻>.<乱数>.tmp"）になっている
+      const unlinkedPath = fsp.unlink.mock.calls[0][0];
+      expect(unlinkedPath.startsWith(`${storePath('draft')}.`)).toBe(true);
+      expect(unlinkedPath.endsWith('.tmp')).toBe(true);
     });
   });
 
@@ -373,6 +377,7 @@ describe('unifiedStoreLoader.js ユニットテスト', () => {
           'copyBetweenModes',
           'loadUnifiedStore',
           'loadUnifiedStoreSync',
+          'mutateUnifiedStore',
           'normalizeEmployeeId',
           'saveUnifiedStore',
           'updateEmployee',
@@ -381,5 +386,41 @@ describe('unifiedStoreLoader.js ユニットテスト', () => {
         ].sort()
       );
     });
+  });
+});
+
+// ===== 5. 同時更新（D-6）: 書き込みを直列化し、変更が消えないことを確認 =====
+describe('統合ストアの同時更新（D-6）', () => {
+  const savedStore = () => JSON.parse(files.get(storePath('draft')));
+
+  test('UT-47: 同じ社員の手修正を 2 件同時に保存しても、両方が残ること', async () => {
+    files.set(storePath('draft'), JSON.stringify(validStore()));
+    await Promise.all([
+      updateEmployee('draft', '1', { isTarget: true }),
+      updateEmployee('draft', '2', { isTarget: false }),
+    ]);
+    expect(Object.keys(savedStore().overrides.employees).sort()).toEqual(['00000001', '00000002']);
+  });
+
+  test('UT-48: 社員の手修正と工番の手修正を同時に保存しても、両方が残ること', async () => {
+    files.set(storePath('draft'), JSON.stringify(validStore()));
+    await Promise.all([
+      updateEmployee('draft', '1', { isTarget: true }),
+      updateProject('draft', 'W001', [{ empId: '1', isTarget: true }]),
+    ]);
+    const saved = savedStore();
+    expect(saved.overrides.employees['00000001']).toBeDefined();
+    expect(saved.overrides.projects.W001['00000001']).toBeDefined();
+  });
+
+  test('UT-49: 変更処理が例外を投げた場合は保存せず、後続の保存は止まらないこと', async () => {
+    files.set(storePath('draft'), JSON.stringify(validStore()));
+    await expect(
+      mutateUnifiedStore('draft', () => {
+        throw new Error('boom');
+      })
+    ).rejects.toThrow('boom');
+    await updateEmployee('draft', '1', { isTarget: true });
+    expect(savedStore().overrides.employees['00000001']).toBeDefined();
   });
 });
