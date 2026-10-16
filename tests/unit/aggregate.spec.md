@@ -45,7 +45,7 @@
 | **UT-17** | `getDepartmentName` | 異常系 | マスター内の部署名が未定義（undefined）の場合、「部署マスタ未登録」を返す | `items: [{ deptCd: 'D001', deptName: 未定義（undefined） }]` | `'部署マスタ未登録'` |
 | **UT-18** | `getDepartmentName` | 異常系 | マスター内の部署名が未設定（null）の場合、「部署マスタ未登録」を返す | `items: [{ deptCd: 'D001', deptName: 未設定（null） }]` | `'部署マスタ未登録'` |
 | **UT-19** | `getDepartmentName` | 異常系 | マスター内の部署名が空文字列の場合、「部署マスタ未登録」を返す | `items: [{ deptCd: 'D001', deptName: ''`（空文字列）`}]` | `'部署マスタ未登録'` |
-| **UT-19** | `getDepartmentName` | 複合系 | 大量の項目を含むマスターでも正確に検索できる | `items: 100件の部署定義`、`deptCd: 'D050'`（部署コード） | `'部署50'` |
+| **UT-29** | `getDepartmentName` | 複合系 | 大量の項目を含むマスターでも正確に検索できる | `items: 100件の部署定義`、`deptCd: 'D050'`（部署コード） | `'部署50'` |
 | **UT-20** | `getDepartmentName` | 複合系 | 大量マスターで最初の項目を検索 | `deptCd: 'D001'`（部署コード） | `'部署1'` |
 | **UT-21** | `getDepartmentName` | 複合系 | 大量マスターで最後の項目を検索 | `deptCd: 'D100'`（部署コード） | `'部署100'` |
 | **UT-22** | `getDepartmentName` | 複合系 | 大量マスターで範囲外の項目を検索 | `deptCd: 'D101'`（部署コード、未登録） | `'部署マスタ未登録'` |
@@ -77,8 +77,8 @@
 | **UT-G09** | `getManagerBonus` | エッジケース | 社員番号（empId）が未定義（undefined）の場合、0 を返す | `empId: 未定義（undefined）` | `0` |
 | **UT-G10** | `getManagerBonus` | 異常系 | 画面入力の上長加点が NaN の場合、0 を返す | `johoKaten: NaN`（画面入力） | `0`（Number.isFinite チェック） |
 | **UT-G11** | `getManagerBonus` | 異常系 | 画面入力の上長加点が Infinity の場合、0 を返す | `johoKaten: Infinity`（画面入力） | `0` |
-| **UT-G12** | `getManagerBonus` | 正常系 | 画面入力に johoKaten と jocho_katen が両方ある場合、johoKaten を優先する | `{ johoKaten: 7, jocho_katen: 3 }` | `7` |
-| **UT-G13** | `getManagerBonus` | 正常系 | 画面入力が旧キー jocho_katen のみの場合、その値を返す | `{ jocho_katen: -4 }` | `-4` |
+| **UT-G28** | `getManagerBonus` | 正常系 | 画面入力に johoKaten と jocho_katen が両方ある場合、johoKaten を優先する | `{ johoKaten: 7, jocho_katen: 3 }` | `7` |
+| **UT-G29** | `getManagerBonus` | 正常系 | 画面入力が旧キー jocho_katen のみの場合、その値を返す | `{ jocho_katen: -4 }` | `-4` |
 | **UT-G12** | `getManagerBonus` | 異常系 | 画面入力の上長加点が -Infinity の場合、0 を返す | `johoKaten: -Infinity`（画面入力） | `0` |
 | **UT-G13** | `getManagerBonus` | 異常系 | 社員マスタの上長加点が NaN の場合、0 を返す | `jocho_katen: NaN` | `0` |
 | **UT-G14** | `getManagerBonus` | 異常系 | 画面入力の上長加点が未定義（undefined）の場合、デフォルト 0 を使用 | `johoKaten: 未定義（undefined）`（画面入力） | `0` |
@@ -149,14 +149,14 @@
 
 | ケースID | 対象メソッド | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **UT-E01** | `isEmployeeTarget` | 正常系 | ターゲットフラグに該当社員が存在し、対象フラグが true の場合、true を返す | `targetFlags: { E001: { isTarget: true } }`（ターゲットフラグ）、`empNo: "E001"`（社員番号） | `true` |
-| **UT-E02** | `isEmployeeTarget` | 正常系 | ターゲットフラグに該当社員が存在し、対象フラグが false の場合、false を返す | `targetFlags: { E002: { isTarget: false } }`（ターゲットフラグ）、`empNo: "E002"`（社員番号） | `false` |
-| **UT-E03** | `isEmployeeTarget` | 正常系 | ターゲットフラグに該当社員が存在しない場合、デフォルト true を返す | `targetFlags: { E001: {...} }`（ターゲットフラグ）、`empNo: "E999"`（社員番号、未登録） | `true` |
-| **UT-E04** | `isEmployeeTarget` | エッジケース | ターゲットフラグが空オブジェクト（{}）の場合、デフォルト true を返す | `targetFlags: {}`（ターゲットフラグ、空）、`empNo: "E001"`（社員番号） | `true` |
-| **UT-E05** | `isEmployeeTarget` | エッジケース | ターゲットフラグに社員がありますが、対象フラグが未定義（undefined）の場合、true を返す（!== false） | `isTarget: 未定義（undefined）` | `true` |
-| **UT-E06** | `isEmployeeTarget` | エッジケース | ターゲットフラグに社員がありますが、対象フラグが未設定（null）の場合、true を返す（!== false） | `isTarget: 未設定（null）` | `true` |
-| **UT-E07** | `isEmployeeTarget` | エッジケース | ターゲットフラグに社員がありますが、対象フラグが 0 の場合、true を返す（0 !== false） | `isTarget: 0` | `true` |
-| **UT-E08** | `isEmployeeTarget` | 複合系 | 複数の社員がターゲットフラグに登録されている場合、各々を正確に判定できる | `targetFlags: { E001: { isTarget: true }, E002: { isTarget: false }, E003: {...} }`（複数社員）| 各社員ごとに正確に true/false を返す |
+| **UT-C09** | `isEmployeeTarget` | 正常系 | ターゲットフラグに該当社員が存在し、対象フラグが true の場合、true を返す | `targetFlags: { E001: { isTarget: true } }`（ターゲットフラグ）、`empNo: "E001"`（社員番号） | `true` |
+| **UT-C10** | `isEmployeeTarget` | 正常系 | ターゲットフラグに該当社員が存在し、対象フラグが false の場合、false を返す | `targetFlags: { E002: { isTarget: false } }`（ターゲットフラグ）、`empNo: "E002"`（社員番号） | `false` |
+| **UT-C11** | `isEmployeeTarget` | 正常系 | ターゲットフラグに該当社員が存在しない場合、デフォルト true を返す | `targetFlags: { E001: {...} }`（ターゲットフラグ）、`empNo: "E999"`（社員番号、未登録） | `true` |
+| **UT-C12** | `isEmployeeTarget` | エッジケース | ターゲットフラグが空オブジェクト（{}）の場合、デフォルト true を返す | `targetFlags: {}`（ターゲットフラグ、空）、`empNo: "E001"`（社員番号） | `true` |
+| **UT-C13** | `isEmployeeTarget` | エッジケース | ターゲットフラグに社員がありますが、対象フラグが未定義（undefined）の場合、true を返す（!== false） | `isTarget: 未定義（undefined）` | `true` |
+| **UT-C14** | `isEmployeeTarget` | エッジケース | ターゲットフラグに社員がありますが、対象フラグが未設定（null）の場合、true を返す（!== false） | `isTarget: 未設定（null）` | `true` |
+| **UT-C15** | `isEmployeeTarget` | エッジケース | ターゲットフラグに社員がありますが、対象フラグが 0 の場合、true を返す（0 !== false） | `isTarget: 0` | `true` |
+| **UT-C16** | `isEmployeeTarget` | 複合系 | 複数の社員がターゲットフラグに登録されている場合、各々を正確に判定できる | `targetFlags: { E001: { isTarget: true }, E002: { isTarget: false }, E003: {...} }`（複数社員）| 各社員ごとに正確に true/false を返す |
 
 ### 5-2. isWorkTarget() メソッドのテストケース
 
@@ -210,13 +210,13 @@
 | **UT-BR-05** | `buildRanking` | 正常系 | 上長加点の加算（新形式、overrides経由） | records: [{E001, W001, ...}]、unifiedStore: {overrides: {employees: {E001: {jocho_katen: 10}}}}、allWorksWithHours: Map([["E001", Map([...])]])、新形式で呼び出し | E001の上長加点=10、合計 = 品質 + 生産性 + 収益力 + 10（上長加点）、旧形式の二重呼び出しは削除 |
 | **UT-BR-06** | `buildRanking` | 正常系 | 賞判定の付与（新形式） | records: [{E001, W001, ...}]、unifiedStore.allWorksWithHours: Map([["E001", Map([...])]])、新形式で呼び出し | 順位1位が「トップ賞」（賞キー: "top"）を持つ |
 | **UT-BR-07** | `buildRanking` | エッジケース | 空のレコード配列（新形式） | records: []（空）、unifiedStore.allWorksWithHours: Map([])（空Map）、新形式で呼び出し | [] が返ること |
-| **UT-BR-08** | `buildRanking` | エッジケース | 社員マスタに存在しない社員 | records: [{社員番号: "E999", ...}]、employeeMaster: {...}（社員番号E999なし） | E999が処理対象外となるか、空文字列で処理 |
+| **UT-BR-08** | `buildRanking` | エッジケース | 社員マスタに存在しない社員 | records: [{社員番号: "E999", ...}]、employeeMaster: {...}（社員番号E999なし） | E999 はランキングから除外される（社員マスタに無い社員は対象外） |
 | **UT-BR-09** | `buildRanking` | エッジケース | 対工期が空欄・非数値（新形式） | records: [{E001, W001, progress: "", ...}]、unifiedStore.allWorksWithHours: Map([["E001", Map([...])]])、新形式で呼び出し | 対工期を 0% として計算、平均対工期=0、不備=false |
 | **UT-BR-10** | `buildRanking` | 正常系 | 生産性計算（対象時間/全時間）（新形式）| records: [{E001, W001, targetFlg: "1", totalHours: 100}, {E001, W002, targetFlg: "0", totalHours: 50}]、unifiedStore.allWorksWithHours: Map([["E001", Map([["W001", {...}], ["W002", {...}]])]])、新形式で呼び出し | 生産性 = (100 / 150) * 100 = 66.67% |
-| **UT-BR-11** | `buildRanking` | 正常系 | 品質ポイント計算（平均進捗率からマスタ参照） | records: [{進捗率（対工期）: "60%"}, {進捗率: "80%"}]、masters: {quality: [...]} | 平均進捗率 = 70%、該当する品質ptを取得 |
-| **UT-BR-12** | `buildRanking` | 正常系 | 収益力計算（売上高の合計からマスタ参照） | records: [{売上高: 100000}, {売上高: 150000}]、masters: {scale: [...]}（マスタ） | 合計 250000円、該当する収益力ptを取得 |
+| **UT-BR-11** | `buildRanking` | 正常系 | 品質ポイント計算（平均進捗率からマスタ参照） | records: [{進捗率（対工期）: "60%"}, {進捗率: "80%"}]、masters: {quality: [...]} | 品質pt = 工番ごとの品質ptの平均（60%→10pt、80%→15pt、平均 12.5）。平均進捗率は 70% |
+| **UT-BR-12** | `buildRanking` | 正常系 | 収益力計算（売上高の合計からマスタ参照） | records: [{売上高: 100000}, {売上高: 150000}]、masters: {scale: [...]}（マスタ） | 合計 250000円に対応する収益力pt（15）。上限 maxPoints.revenue でクリップ |
 | **UT-BR-13** | `buildRanking` | 正常系 | 新形式引数での呼び出し（unifiedStore） | buildRanking(records, masters, unifiedStore, employeeMaster, departmentMaster)（新形式、5引数）、unifiedStore に overrides と allWorksWithHours を含む | ランキングが正確に計算されること（overrides 情報が反映）、旧形式との判別が正確（'overrides' プロパティで判別） |
-| **UT-BR-14** | `buildRanking` | 正常系 | 工番時間情報ベースの処理フロー | allWorksWithHours: Map<社員番号, Map<工番, {工番名, 時間}>>（unifiedStore から抽出）、新形式で呼び出し | 対象工番の計算が正確に行われること、overrides データと合わせて処理 |
+| **UT-BR-14** | `buildRanking` | 正常系 | 工番時間情報ベースの処理フロー | allWorksWithHours: Map<社員番号, Map<工番, {工番名, 時間}>>（unifiedStore から抽出）、新形式で呼び出し | 対象外工番を含む全工番時間が生産性の分母になる（対象 100 ÷ 全体 200 × 100 = 50） |
 | **UT-BR-15** | `buildRanking` | 正常系 | unifiedStore 内の overrides.projects で工番制御 | unifiedStore.overrides.projects: {工番: {社員番号: {isTarget: true/false}}}（overrides 形式）、新形式で呼び出し | 画面入力による対象/対象外の上書きが正確に反映される |
 | **UT-BR-16** | `buildRanking` | 正常系 | 工番オーバーライド（画面入力）による対象/対象外上書き | overrides.projects から抽出された projectOverridesMap: Map<工番, Object>（画面入力）、新形式で呼び出し | 画面入力が優先され、CSVの対象フラグを上書き |
 | **UT-BR-17** | `buildRanking` | 正常系 | 工番オーバーライド（画面入力）による進捗率上書き | overrides.projects: {工番: {社員番号: {progress: 75}}}（画面入力、進捗率）、新形式で呼び出し | 進捗率が75%に変更、品質ptが再計算 |
@@ -266,6 +266,8 @@ npm test -- --coverage
 
 | バージョン | 更新日 | 内容 |
 | :--- | :--- | :--- |
+| v7.3.20 | 2026-10-16 | buildRanking テストの品質・規模マスタの fixture を本番と同じ形式（lowerBound、降順）に修正。従来は minProgress/maxProgress 形式で、区分が一致せず最下位区分に固定されていた。UT-BR-24 の期待値を実際の内訳（収益金額なし＝最下位の規模区分 5pt）に合わせて修正 |
+| v7.3.19 | 2026-10-16 | 仕様書とテストの ID を 1:1 に整合（計 178 件）。UT-A01〜A15 を実テストに対応付け、getDepartmentName を UT-01〜28 に整理（重複していた UT-19 の大量マスター検索は UT-29 に振り直し）。UT-E01〜E08（createTargetJudge の isEmployeeTarget）は UT-C09〜C16 に振り直し（isEligible の UT-E01〜E08 と重複していたため）。getManagerBonus で重複していた UT-G12・G13（今回追加分）は UT-G28・G29 に振り直し。UT-BR-08・11〜19 を追加。UT-BR-11・14 の期待値の説明を実装に合わせて修正 |
 | v7.3.8 | 2026-10-07 | buildRanking() テストケース修復・仕様更新：UT-BR-01～UT-BR-20 を新形式（unifiedStore）に統一、allWorksWithHours データ構造を明確化、UT-BR-05 上長加点処理を overrides.employees 経由に統一、getManagerBonus() フィールド名互換性（jocho_katen ＆ johoKaten）を記載、旧形式二重呼び出し削除を反映 |
 | v3.0 | 2026-10-05 | createTargetJudge（47件：初期化8件 + isEmployeeTarget 8件 + isWorkTarget 13件 + getManagerBonus 9件 + クロス2件）のテストケースを追加（計 128件） |
 | v2.0 | 2026-10-05 | getManagerBonus（27件）+ isEligible（27件）のテストケースを追加（計 81件） |

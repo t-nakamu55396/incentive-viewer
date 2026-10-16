@@ -38,6 +38,23 @@
 
 | ケースID | 対象関数 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| **UT-01** | `computeFileHash` | 廃止 | 【廃止】ファイルのハッシュ計算 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-02** | `computeFileHash` | 廃止 | 【廃止】ハッシュ形式と内容一致 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-03** | `sourceHasChanged` | 廃止 | 【廃止】入力ファイルの変更判定 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-04** | `sourceHasChanged` | 廃止 | 【廃止】変更判定の一致・不一致 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-05** | `buildEmployeeMaster` | 廃止 | 【廃止】CSV からの生成 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-06** | `buildEmployeeMaster` | 廃止 | 【廃止】出力項目 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-07** | `buildEmployeeMaster` | 廃止 | 【廃止】重複・空の社員番号 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-08** | `buildEmployeeMaster` | 廃止 | 【廃止】sourceVersion (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-09** | `buildEmployeeMaster` | 廃止 | 【廃止】skipped 判定 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-10** | `buildEmployeeMaster` | 廃止 | 【廃止】再生成 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-11** | `buildEmployeeMaster` | 廃止 | 【廃止】既存ファイル破損時 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-12** | `buildEmployeeMaster` | 廃止 | 【廃止】出力フォルダ作成 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-13** | `buildEmployeeMaster` | 廃止 | 【廃止】部署CD 空 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-14** | `buildEmployeeMaster` | 廃止 | 【廃止】部署CD 読取 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-15** | `buildEmployeeMaster` | 廃止 | 【廃止】レコード配列からの生成 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-16** | `buildEmployeeMaster` | 廃止 | 【廃止】既存マスタがあれば skipped (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
+| **UT-17** | `buildEmployeeMaster` | 廃止 | 【廃止】レコード配列の社員番号の空白除去 (関数削除。ALL からの社員マスタ自動生成を廃止したため。commit 18fd043) | - | - |
 | **UT-18** | `loadEmployeeMaster` | エッジケース | ファイルが無ければ社員が空 | 存在しないパス | `{employees:{}}` |
 | **UT-19** | `loadEmployeeMaster` | 異常系 | JSON が壊れていればエラーを出力し、社員が空 | 壊れた JSON | `{employees:{}}`、エラー出力 |
 | **UT-20** | `loadEmployeeMaster` | 正常系 | 正しい JSON はそのまま返す | 社員 1 名 | 入力と同じ |
