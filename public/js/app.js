@@ -233,12 +233,15 @@ async function adminFetch(url, options = {}) {
     headers['Content-Type'] = 'application/json';
   }
 
-  // リトライロジック（最大3回、指数バックオフ）
-  const maxRetries = 3;
+  // リトライは冪等な GET/HEAD のみ（最大3回、指数バックオフ）
+  // POST/PUT（取込・公開・期の締め等）は、通信が切れても処理が完了している可能性があるため再送しない
+  const method = (options.method || 'GET').toUpperCase();
+  const isIdempotent = method === 'GET' || method === 'HEAD';
+  const maxRetries = isIdempotent ? 3 : 1;
   let lastError;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const response = await fetch(url, { ...options, headers, timeout: 30000 });
+      const response = await fetch(url, { ...options, headers });
       return response;
     } catch (error) {
       lastError = error;

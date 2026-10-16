@@ -15,3 +15,15 @@ verify-*.js
 
 # Documentation and data files
 # docs/ は git 管理対象（移行手順書などはプロジェクト資産）
+
+# 社員情報を含むデータ（Git で追跡しない。ファイルは運用環境で管理する）
+data/*/employee_master.json
+data/*/unified_store.json
+data/*/user_overrides.json
+data/*/抽出データ(ALL).csv
+data/*/master/awardee_info.json
+data/*/reports/
+data/archives/
+data/*/secret/
+docs/*社員マスタ*.csv
+docs/検証/
