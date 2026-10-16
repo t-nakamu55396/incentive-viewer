@@ -1,7 +1,8 @@
 const request = require('supertest');
 const app = require('../server');
 
-const ADMIN_KEY = process.env.ADMIN_KEY || 'Incentive2026';
+// 管理者キーは .env の ADMIN_KEY から読む（既定値は持たない）
+const ADMIN_KEY = process.env.ADMIN_KEY;
 
 describe('API テスト (単体検証)', () => {
   test('GET /api/admin/rules がルール設定JSONを正常に返すこと', async () => {

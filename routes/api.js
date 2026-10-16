@@ -243,24 +243,23 @@ const UPLOAD_TARGETS = {
   },
 };
 
-/** 表示設定（タイトル・集計期間）を返す。 */
-router.get('/config', (req, res) => {
-  // 【v5.5.0】一般ユーザーは public の設定を返す
-  res.json(getDisplayConfig('public'));
-});
-
 /**
  * GET /api/config/admin-key
- * フロントエンドが ADMIN_KEY を取得するためのエンドポイント
- * - 認証不要（フロント初期化時に呼び出される）
- * - JSON で返す: { adminKey: process.env.ADMIN_KEY }
- * - キャッシュ無効化ヘッダーを設定
+ * フロントエンドが管理者キーを取得するためのエンドポイント（従来の自動取得方式）
+ * - 認証不要。キーが公開されるため、既知のリスク（設計書 S-1）として扱う
+ * - ADMIN_KEY は server.js の起動時チェックで必ず設定されている
  */
 router.get('/config/admin-key', (req, res) => {
   setNoCacheHeaders(res);
   res.json({
-    adminKey: process.env.ADMIN_KEY || 'Incentive2026'
+    adminKey: process.env.ADMIN_KEY
   });
+});
+
+/** 表示設定（タイトル・集計期間）を返す。 */
+router.get('/config', (req, res) => {
+  // 【v5.5.0】一般ユーザーは public の設定を返す
+  res.json(getDisplayConfig('public'));
 });
 
 /**
@@ -1589,10 +1588,10 @@ router.get('/admin/google/callback', async (req, res) => {
     if (!result.ok) {
       console.error('[Google Auth] コールバック失敗:', result.message);
       // エラーでもリダイレクト（管理画面でエラーメッセージを表示）
-      return res.redirect(`/?mode=admin&key=${process.env.ADMIN_KEY || 'Incentive2026'}#import`);
+      return res.redirect('/?mode=admin#import');
     }
 
-    res.redirect(`/?mode=admin&key=${process.env.ADMIN_KEY || 'Incentive2026'}#import`);
+    res.redirect('/?mode=admin#import');
   } catch (err) {
     console.error('[Google Auth] 予期しないエラー:', err.message);
     res.status(500).json({ ok: false, error: err.message });
