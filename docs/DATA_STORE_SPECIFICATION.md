@@ -313,6 +313,8 @@ store.lastModifiedAt = new Date().toISOString();
 
 #### 4. rankings セクション
 
+> **注（2026-10-19）**: この項目は更新しない（空の状態で保持。書き戻しは廃止）。CSV 出力は下書きのキャッシュから作る（設計書 D-7）。以下は旧仕様の参考。
+
 ```json
 {
   "rankings": [
@@ -511,7 +513,7 @@ function getManagerBonus(empId, employeeOverrides = {}, employeeMaster = {}) {
       ↓
   buildRanking()
       ↓
-unified_store.rankings に格納
+unified_store.rankings に格納していた（2026-10-19 に書き戻しを廃止し、空にした）
       ↓
 ランキング計算結果
 ```

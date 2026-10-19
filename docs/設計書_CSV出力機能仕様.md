@@ -28,10 +28,10 @@
     ↓
 【データ抽出・結合】
   1. 抽出データ(ALL).csv（実績ベース） から19項目を取得
-  2. unified_store.json の masters.employees から7項目を取得
+  2. 社員マスタ（employee_master.json）から7項目を取得（2026-10-19 変更）
   3. unified_store.json の overrides.employees から5項目を取得
   4. unified_store.json の overrides.projects から5項目を取得
-  5. unified_store.json の rankings.byEmpNo[].details から6項目を取得
+  5. 下書きの集計結果（キャッシュ）の details から6項目を取得（2026-10-19 変更。統合ストアの rankings は使わない）
     ↓
 【CSV生成】
   - 全42項目をダブルクォートで囲んで統一
@@ -201,7 +201,7 @@ CSV 出力の42項目は、以下の優先順位でデータソースを決定�
         ↓ 工番別データは
 【優先度4】 unified_store.json / overrides.projects（工番別手修正）
         ↓ 工番別集計は
-【優先度5】 unified_store.json / rankings.byEmpNo[].details（計算結果）
+【優先度5】 下書きの集計結果（キャッシュ）の details（計算結果。2026-10-19 変更）
 ```
 
 **具体例:**
@@ -253,7 +253,7 @@ CSV 出力の42項目は、以下の優先順位でデータソースを決定�
 | 18 | 合計金額×作業時間比率 | 工番別合計金額 × 作業時間比率 | 数値文字列 | `""` | CSV カラム `合計金額×作業時間比率` |
 | 19 | 売上(進行基準収益含む) | 売上認識額（進行基準収益を含む） | 数値文字列 | `""` | CSV カラム `売上(進行基準収益含む)` |
 
-#### グループ B: 社員マスタ(unified_store.masters.employees)の7項目
+#### グループ B: 社員マスタ(employee_master.json)の7項目
 
 | No. | 項目名 | 説明 | データ型 | 空値時 | マッピング |
 |---|---|---|---|---|---|
