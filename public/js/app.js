@@ -2974,12 +2974,13 @@ async function handleExportIncentiveCsv() {
       return;
     }
 
-    const csvContent = await res.text();
+    // text() だと先頭の BOM が消えて Excel で文字化けするため、バイト列のまま受け取る
+    const csvBytes = await res.arrayBuffer();
     // ファイル名の日付は JST（ブラウザの地域設定に関係なく日本時間で作る）
     const timestamp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const filename = `インセンティブデータ_${timestamp}.csv`;
 
-    await saveCsvFile(csvContent, filename);
+    await saveCsvFile(csvBytes, filename);
 
     showAlert(alertBox, 'success', '<b>✨ CSVファイルを出力しました</b>', [
       filename,
@@ -2995,8 +2996,9 @@ async function handleExportIncentiveCsv() {
 /**
  * CSV ファイルを保存（showSaveFilePicker + フォールバック）
  */
-async function saveCsvFile(csvContent, defaultFilename) {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+async function saveCsvFile(csvBytes, defaultFilename) {
+  // サーバーが付けた BOM を含むバイト列をそのまま保存する
+  const blob = new Blob([csvBytes], { type: 'text/csv;charset=utf-8;' });
 
   if ('showSaveFilePicker' in window) {
     try {
