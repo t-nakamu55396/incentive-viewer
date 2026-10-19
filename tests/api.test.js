@@ -1,7 +1,8 @@
 const request = require('supertest');
-const app = require('../server');
 
-// 管理者キーは .env の ADMIN_KEY から読む（既定値は持たない）
+// テスト用の管理者キー（実運用のキーは使わない）。アプリを読み込む前に設定する
+process.env.ADMIN_KEY = process.env.ADMIN_KEY || 'test-admin-key';
+const app = require('../src/expressApp');
 const ADMIN_KEY = process.env.ADMIN_KEY;
 
 describe('API テスト (単体検証)', () => {
