@@ -37,18 +37,8 @@ const router = express.Router();
 // アーカイブ保存先ディレクトリ
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 
-/** 現在時刻を JST ISO フォーマットで取得 */
-function getNowJst() {
-  const now = new Date();
-  const jstTime = new Date(now.getTime() + 9 * 3600000);
-  return jstTime.toISOString();
-}
-
-/** Date オブジェクトを JST ISO フォーマットに変換 */
-function toJstIso(date) {
-  const jstTime = new Date(date.getTime() + 9 * 3600000);
-  return jstTime.toISOString();
-}
+// JST の日時（+09:00 付き）は共通関数を使う（src/utils/jst.js）
+const { getNowJst, toJstIso } = require('../src/utils/jst');
 
 /** キャッシュ無効化ヘッダーを設定する。 */
 function setNoCacheHeaders(res) {

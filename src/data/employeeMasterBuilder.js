@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { loadCsvObjects } = require('./csvLoader');
+const { toJstIso } = require('../utils/jst');
 
 /**
  * 社員マスタビルダー
@@ -334,7 +335,8 @@ function generateMasterDiffReport(draftDir) {
     }
 
     // CSV形式でレポートを生成
-    const timestamp = new Date().toISOString().replace(/[^\d]/g, '').substring(0, 14);
+    // 日時は JST（+09:00）の時刻から作る（YYYYMMDDHHmmss）
+    const timestamp = toJstIso(new Date()).slice(0, 19).replace(/[^\d]/g, '');
     const reportPath = path.join(reportsDir, `master_diff_${timestamp}.csv`);
 
     const headers = ['種別', '社員番号', '社員名', '部署CD', 'マスタ部署CD', '不一致内容'];

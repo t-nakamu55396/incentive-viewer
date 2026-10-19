@@ -16,11 +16,7 @@ const originalLog = console.log;
 const originalWarn = console.warn;
 const originalError = console.error;
 
-function getNowJst() {
-  const now = new Date();
-  const jstTime = new Date(now.getTime() + 9 * 3600000);
-  return jstTime.toISOString();
-}
+const { getNowJst } = require('./src/utils/jst');
 
 function formatLog(level, message) {
   const timestamp = `[${getNowJst()}]`;

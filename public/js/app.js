@@ -2975,7 +2975,8 @@ async function handleExportIncentiveCsv() {
     }
 
     const csvContent = await res.text();
-    const timestamp = new Date().toISOString().split('T')[0];
+    // ファイル名の日付は JST（ブラウザの地域設定に関係なく日本時間で作る）
+    const timestamp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const filename = `インセンティブデータ_${timestamp}.csv`;
 
     await saveCsvFile(csvContent, filename);
