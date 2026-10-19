@@ -76,6 +76,8 @@
 | **UT-33** | `generateCsvRows` | エッジケース | johoKaten が 0 の場合も `"0"` として出力される | `{ johoKaten: 0 }` | `"0"` |
 | **UT-34** | `generateCsvRows` | 正常系 | 旧キー jocho_katen のみでも値が出力される | `{ jocho_katen: -10 }` | `"-10"` |
 | **UT-35** | `generateCsvRows` | エッジケース | 手修正の上長加点が無い場合は空欄 | `{ isTarget: true }` | `""` |
+| **UT-36** | `buildExportView` | 正常系 | 社員マスタ（No.20〜26）は統合ストアの写しではなく社員マスタの値を使う | 写しと社員マスタの値が異なる | 社員マスタの値（社員名・上長加減点）が出力される |
+| **UT-37** | `buildExportView` | 正常系 | 集計結果（No.37〜42）は、与えられた集計結果（社員ごとの details）から作られる | 社員の details あり | 総労働時間・集計対象工番などが出力される |
 
 ---
 

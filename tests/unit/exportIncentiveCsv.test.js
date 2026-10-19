@@ -342,3 +342,31 @@ describe('exportIncentiveCsv.js ユニットテスト', () => {
     });
   });
 });
+
+// ===== 6. buildExportView（CSV 用の表示データ、D-7）=====
+describe('buildExportView()（CSV 用の表示データ）', () => {
+  const { buildExportView } = require('../../src/utils/exportIncentiveCsv');
+
+  test('UT-36: 社員マスタ（No.20〜26）は、統合ストアの写しではなく社員マスタの値を使うこと', () => {
+    const unifiedStore = makeStore(); // 写しの E001 は jocho_katen: 2、emp_name は「山田太郎（マスタ）」
+    const employeeMaster = { employees: { E001: { emp_no: 'E001', emp_name: '新しい名前', dept_cd: 'GB20', skill_position: 'SP1', target_type: '対象', out_of_scope_reason: '', jocho_katen: 9 } } };
+    const view = buildExportView({ unifiedStore, allEmployees: [], employeeMaster });
+    const rows = generateCsvRows([makeRecord()], view);
+    expect(cell(rows[0], 21)).toBe('新しい名前');
+    expect(cell(rows[0], 26)).toBe('9');
+  });
+
+  test('UT-37: 集計結果（No.37〜42）は、与えられた集計結果（社員ごとの details）から作られること', () => {
+    const unifiedStore = makeStore();
+    const allEmployees = [{
+      '社員番号': 'E001',
+      details: [{ 工番: 'K-001', 総労働時間: 77, 工番別合計時間: 30, 収益対応時間: 20, 収益金額: 1234, isIncludedInScoring: true, isFromAllData: false }],
+    }];
+    const employeeMaster = { employees: {} };
+    const view = buildExportView({ unifiedStore, allEmployees, employeeMaster });
+    const rows = generateCsvRows([makeRecord()], view);
+    const headers = getCsvHeaders();
+    expect(rows[0][headers.indexOf('総労働時間(集計)')]).toBe('77');
+    expect(rows[0][headers.indexOf('集計対象工番(集計)')]).toBe('対象');
+  });
+});

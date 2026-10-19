@@ -30,7 +30,7 @@ const {
 } = require('../src/data/unifiedStoreLoader');
 
 // CSV エクスポート ユーティリティ
-const { exportIncentiveDataCsv } = require('../src/utils/exportIncentiveCsv');
+const { exportIncentiveDataCsv, buildExportView } = require('../src/utils/exportIncentiveCsv');
 
 const router = express.Router();
 
@@ -1438,12 +1438,11 @@ router.post('/admin/employee-master/update', async (req, res) => {
     }
 
     // 【Phase 2】レスポンスは unified_store から取得（正規化済み empNo で検索）
+    // 社員名は社員マスタ（真の情報源）から取る。統合ストアの写しは書き戻しを止めたため使わない（D-7）
     let empName = '不明';
-    if (store && store.masters && store.masters.employees) {
-      // 正規化済みキーで検索
-      if (store.masters.employees[normalizedEmpNo]) {
-        empName = store.masters.employees[normalizedEmpNo].emp_name || '不明';
-      }
+    const masterEmployees = getDraftRanking().employeeMaster?.employees || {};
+    if (masterEmployees[normalizedEmpNo]) {
+      empName = masterEmployees[normalizedEmpNo].emp_name || '不明';
     }
 
     res.json({
@@ -3027,7 +3026,14 @@ router.get('/admin/export/incentive-csv', async (req, res) => {
     }
 
     // CSV を生成
-    const csvContent = exportIncentiveDataCsv(rawAllRecords, unifiedStore);
+    // 集計結果と社員マスタは、画面と同じ下書きのキャッシュから取る（統合ストアの写しは使わない・D-7）
+    const draft = getDraftRanking();
+    const exportView = buildExportView({
+      unifiedStore,
+      allEmployees: draft.allEmployees,
+      employeeMaster: draft.employeeMaster,
+    });
+    const csvContent = exportIncentiveDataCsv(rawAllRecords, exportView);
 
     // CSV として返却
     res.setHeader('Content-Type', 'text/csv;charset=utf-8');

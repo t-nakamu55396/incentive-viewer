@@ -594,37 +594,8 @@ function reload(mode = 'draft') {
     cacheDraft = newCache;
   }
 
-  // 【緊急修復】unified_store.json の rankings.byEmpNo を非同期で更新（バックグラウンド）
-  if (mode === 'draft') {
-    // 非同期処理：バックグラウンドで実行
-    (async () => {
-      try {
-        const { mutateUnifiedStore } = require('./data/unifiedStoreLoader');
-
-        // 読み込み → 変更 → 保存を直列化して行う（手修正の保存と競合して上書きしないため）
-        await mutateUnifiedStore('draft', (unifiedStore) => {
-          // allEmployees を rankings.byEmpNo 形式に変換
-          unifiedStore.rankings = {
-            byEmpNo: {}
-          };
-
-          for (const emp of allEmployees) {
-            const empNo = emp['社員番号'];
-            unifiedStore.rankings.byEmpNo[empNo] = emp;
-          }
-
-          // masters.employees にも employee_master のデータをセット（非空化）
-          if (employeeMaster && employeeMaster.employees) {
-            unifiedStore.masters.employees = employeeMaster.employees;
-          }
-
-          unifiedStore.lastModifiedAt = new Date().toISOString();
-        });
-      } catch (err) {
-        console.warn(`unified_store.json の更新に失敗（スキップ）: ${err.message}`);
-      }
-    })();
-  }
+  // 集計結果は統合ストアへ書き戻さない（D-7）。CSV 出力は下書きの集計結果（キャッシュ）から作る。
+  // 統合ストアに同じ内容を複製すると、2 か所の情報が食い違う恐れがあるため。
 
   // 【v7.1.0】集計.csv 自動生成処理の完全停止
   // 理由：サーバー起動時に集計.csv を上書きすると、手修正データ（unified_store.json や overrides）と矛盾が生じる

@@ -243,7 +243,7 @@ describe('rankingService.js ユニットテスト', () => {
         jest.spyOn(fs, 'existsSync').mockReturnValue(true);
       });
 
-      test('UT-17: 下書きの統合ストアが不正な場合、公開側に何も書かずに中止すること', () => {
+      test('UT-46: 下書きの統合ストアが不正な場合、公開側に何も書かずに中止すること', () => {
         configModule.getDisplayConfig.mockReturnValue({ title: '検証' });
         rankingService.getDraftRanking();
         // 1 回だけ失敗させる（自動モックの実装は restoreAllMocks で戻らないため、後続テストに残さない）
@@ -256,7 +256,7 @@ describe('rankingService.js ユニットテスト', () => {
         expect(fs.renameSync).not.toHaveBeenCalled();
       });
 
-      test('UT-18: 公開キャッシュの再読込に失敗したら、公開前の状態に戻して例外を投げること（下書きの内容は使わない）', () => {
+      test('UT-47: 公開キャッシュの再読込に失敗したら、公開前の状態に戻して例外を投げること（下書きの内容は使わない）', () => {
         configModule.getDisplayConfig.mockReturnValue({ title: '下書き' });
         rankingService.getDraftRanking();
         configModule.getDisplayConfig.mockImplementation((mode) => {
@@ -269,7 +269,7 @@ describe('rankingService.js ユニットテスト', () => {
         expect(fs.renameSync).toHaveBeenCalledWith(expect.stringMatching(/\.prev$/), expect.any(String));
       });
 
-      test('UT-19: 公開が成功したら、退避した旧ファイル（.prev）を削除すること', () => {
+      test('UT-48: 公開が成功したら、退避した旧ファイル（.prev）を削除すること', () => {
         configModule.getDisplayConfig.mockReturnValue({ title: '成功' });
         rankingService.getDraftRanking();
 
@@ -277,7 +277,7 @@ describe('rankingService.js ユニットテスト', () => {
         expect(fs.unlinkSync).toHaveBeenCalledWith(expect.stringMatching(/\.prev$/));
       });
 
-      test('UT-20: 統合ストアの公開時に、公開日時と公開元（draft）を記録すること', () => {
+      test('UT-49: 統合ストアの公開時に、公開日時と公開元（draft）を記録すること', () => {
         configModule.getDisplayConfig.mockReturnValue({ title: '記録' });
         rankingService.getDraftRanking();
 
@@ -707,5 +707,14 @@ describe('rankingService.js ユニットテスト', () => {
       );
       expect(consoleWarnSpy).toHaveBeenCalledWith('  マスタ不整合警告テスト');
     });
+  });
+});
+describe('下書きの再集計（D-7）', () => {
+  test('UT-50: 下書きの再集計では統合ストアへ書き戻さないこと（CSV 出力は下書きのキャッシュから作る）', () => {
+    configModule.getDisplayConfig.mockReturnValue({ title: '書き戻しなし' });
+    rankingService.getDraftRanking();
+    rankingService.recalculateDraft();
+    expect(unifiedStoreLoaderModule.mutateUnifiedStore).not.toHaveBeenCalled();
+    expect(unifiedStoreLoaderModule.saveUnifiedStore).not.toHaveBeenCalled();
   });
 });

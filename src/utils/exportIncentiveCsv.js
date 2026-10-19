@@ -205,9 +205,42 @@ function exportIncentiveDataCsv(csvRecords, unifiedStore) {
   return generateCsvString(headers, rows);
 }
 
+/**
+ * CSV 出力に使う表示データ（統合ストアの一部）を組み立てる。
+ *  - 社員マスタ（No.20〜26）: 社員マスタ（employee_master.json）の値を使う（真の情報源）
+ *  - 集計結果（No.37〜42）: 画面と同じ下書きの集計結果（allEmployees）を使う。統合ストアへの書き戻しは行わない（D-7）
+ *  - 手修正（No.27〜36）: 統合ストアの overrides をそのまま使う
+ * 集計結果と社員マスタは、統合ストアに保存されていた形（JSON）に揃えてから使う（出力内容を変えないため）。
+ * @param {Object} params
+ * @param {Object} params.unifiedStore - 統合ストア（overrides を使う）
+ * @param {Array<Object>} params.allEmployees - 下書きの集計結果（社員ごとの行、details を含む）
+ * @param {Object} params.employeeMaster - 社員マスタ（employees を持つ）
+ * @returns {Object} CSV 出力に渡す統合ストアの形
+ */
+function buildExportView({ unifiedStore, allEmployees, employeeMaster }) {
+  const toStoredForm = (value) => JSON.parse(JSON.stringify(value ?? {}));
+
+  const byEmpNo = {};
+  for (const emp of allEmployees || []) {
+    byEmpNo[emp['社員番号']] = emp;
+  }
+
+  return {
+    ...unifiedStore,
+    masters: {
+      ...(unifiedStore.masters || {}),
+      employees: toStoredForm(employeeMaster && employeeMaster.employees),
+    },
+    rankings: {
+      byEmpNo: toStoredForm(byEmpNo),
+    },
+  };
+}
+
 module.exports = {
   exportIncentiveDataCsv,
   getCsvHeaders,
   generateCsvRows,
   generateCsvString,
+  buildExportView,
 };
