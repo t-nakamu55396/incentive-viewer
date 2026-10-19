@@ -63,6 +63,7 @@
 | **UT-29** | `validateMastersJson` | エッジケース | 部署が未定義でも例外にならず、エラーになる | 部署 `undefined` | ok false、部署のエラー |
 | **UT-30** | `validateMastersJson` | 異常系 | 賞判定が空の場合はエラー | 賞判定 `[]` | 「賞判定マスタが空です。award_master.json を確認してください。」 |
 | **UT-31** | `validateMastersJson` | 異常系 | 4 種類すべてが空なら 4 件のエラーをすべて返す | 全マスタ空 | errors の件数 4 |
+| **UT-32** | `loadMastersFromJson` | 正常系 | 賞マスタが昇順でなくても、読み込み時に maxRank の昇順に並べる | 賞マスタの maxRank が 16・1・null の順 | 賞キーが top・gold・none の順 |
 
 ---
 

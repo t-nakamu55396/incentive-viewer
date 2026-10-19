@@ -155,3 +155,29 @@ describe('rules.js ユニットテスト', () => {
     });
   });
 });
+
+// ===== 区分に一致しない値の警告（UT-24〜25） =====
+describe('lookupTier() の警告（一致しない値）', () => {
+  // 最小の下限値が 0 より大きいマスタ（0 未満の値は一致する区分が無い）
+  const master = () => [
+    { lowerBound: 50, pt: 10, label: '50以上' },
+    { lowerBound: 20, pt: 5, label: '20以上' },
+  ];
+  let warnSpy;
+  beforeEach(() => { warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {}); });
+  afterEach(() => { warnSpy.mockRestore(); });
+
+  test('UT-24: どの区分にも一致しない値は最下位の区分を返し、警告を一度だけ出すこと', () => {
+    const m = master();
+    expect(lookupTier(m, 5).pt).toBe(5);
+    expect(lookupTier(m, 3).pt).toBe(5);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0][0]).toContain('区分に一致しない値があります');
+  });
+
+  test('UT-25: 区分に一致する値では警告を出さないこと', () => {
+    expect(lookupTier(master(), 60).pt).toBe(10);
+    expect(lookupTier(master(), 25).pt).toBe(5);
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+});

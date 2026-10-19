@@ -456,3 +456,19 @@ describe('masters.js ユニットテスト', () => {
     });
   });
 });
+
+// ===== 賞マスタの昇順化（UT-32）: 判定（awardForRank）は maxRank の昇順が前提 =====
+describe('loadMastersFromJson()（賞マスタの並び順）', () => {
+  test('UT-32: 賞マスタが昇順でなくても、読み込み時に maxRank の昇順に並べること', () => {
+    const dir = writeAllJson(freshDir());
+    writeJson(dir, 'award_master.json', {
+      items: [
+        { id: 'a2', awardName: '金賞', awardKey: 'gold', maxRank: 16 },
+        { id: 'a1', awardName: 'トップ賞', awardKey: 'top', maxRank: 1 },
+        { id: 'a3', awardName: '支給無し', awardKey: 'none', maxRank: null },
+      ],
+    });
+    const { awards } = loadMastersFromJson(dir);
+    expect(awards.map((a) => a.賞キー)).toEqual(['top', 'gold', 'none']);
+  });
+});

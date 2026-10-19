@@ -23,10 +23,19 @@ const REVENUE_CAP = 70;
  * @param {number} value
  * @returns {{pt:number, label:string}}
  */
+// 一致しない値の警告は、マスタ（配列）ごとに一度だけ出す（件数分の繰り返しを防ぐ）
+const warnedTierMasters = new WeakSet();
+
 function lookupTier(master, value) {
   if (Number.isFinite(value)) {
     for (const tier of master) {
       if (value >= tier.lowerBound) return { pt: tier.pt, label: tier.label || '' };
+    }
+    // どの区分にも当たらない（最小の下限値より小さい）場合は最下位の区分を返す（従来仕様）。
+    // 黙って処理すると誤りに気づけないため、警告を出す。
+    if (master.length > 0 && !warnedTierMasters.has(master)) {
+      warnedTierMasters.add(master);
+      console.warn(`[WARNING] 区分に一致しない値があります（値: ${value}）。最下位の区分を適用します。マスタの下限値を確認してください`);
     }
   }
   const last = master[master.length - 1];

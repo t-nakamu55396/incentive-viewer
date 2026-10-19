@@ -1,6 +1,7 @@
 'use strict';
 
 const { loadCsvRows, parseNumber, parsePercent, normalizeHeader } = require('./csvLoader');
+const { validateTierList, validateAwardMaster } = require('./masterValidation');
 
 /**
  * マスター読込 (M2)
@@ -275,11 +276,21 @@ function loadMastersFromJson(masterDir) {
     (department.items || []).map(d => [d.deptCd, d.deptName])
   );
 
-  const awardList = (award.items || []).map(a => ({
+  // 区分の形式を検証（実行時の判定が誤らないよう、問題があれば警告する。読み込みは継続）
+  for (const [label, list] of [['品質', qualityList], ['規模', scaleList]]) {
+    const v = validateTierList(list, label);
+    v.errors.forEach((e) => console.warn(`[マスタ検証] ${e}`));
+  }
+
+  // 賞判定は maxRank の昇順が前提（awardForRank は先頭から順に判定する）
+  const awardRaw = award.items || [];
+  const rawAwardCheck = validateAwardMaster(awardRaw);
+  [...rawAwardCheck.errors, ...rawAwardCheck.warnings].forEach((m) => console.warn(`[マスタ検証] ${m}`));
+  const awardList = awardRaw.map(a => ({
     maxRank: a.maxRank === null ? Infinity : a.maxRank,
     賞: a.awardName,
     賞キー: a.awardKey,
-  }));
+  })).sort((a, b) => (a.maxRank === b.maxRank ? 0 : (a.maxRank < b.maxRank ? -1 : 1)));
 
   return {
     quality: qualityList,

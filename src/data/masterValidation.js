@@ -347,10 +347,49 @@ function validateAllMasters(masters) {
   return { ok: errors.length === 0, errors, warnings };
 }
 
+/**
+ * 区分マスタ（実行時の形式: { lowerBound, pt }）の形式を検証する。
+ * 区分の判定（rules.js の lookupTier）は、下限値の降順・重複なし・点数が数値であることを前提とする。
+ * @param {Array<{lowerBound: number, pt: number}>} list - 読み込み後の区分一覧
+ * @param {string} label - 表示用の名称（例: 品質）
+ * @returns {{ok: boolean, errors: string[], warnings: string[]}}
+ */
+function validateTierList(list, label) {
+  const errors = [];
+  const warnings = [];
+
+  if (!Array.isArray(list) || list.length === 0) {
+    errors.push(`[${label}] 区分が 1 件もありません`);
+    return { ok: false, errors, warnings };
+  }
+
+  const seen = new Set();
+  list.forEach((tier, i) => {
+    if (typeof tier.pt !== 'number' || !Number.isFinite(tier.pt)) {
+      errors.push(`[${label}][${i}] 点数（pt）が数値ではありません（got ${tier.pt}）`);
+    }
+    const bound = tier.lowerBound;
+    if (!(typeof bound === 'number' && (Number.isFinite(bound) || bound === -Infinity))) {
+      errors.push(`[${label}][${i}] 下限値（lowerBound）が数値ではありません（got ${bound}）`);
+      return;
+    }
+    if (seen.has(bound)) {
+      errors.push(`[${label}][${i}] 下限値が重複しています: ${bound}`);
+    }
+    seen.add(bound);
+    if (i > 0 && typeof list[i - 1].lowerBound === 'number' && list[i - 1].lowerBound < bound) {
+      errors.push(`[${label}][${i}] 下限値が降順になっていません（${list[i - 1].lowerBound} の後に ${bound}）`);
+    }
+  });
+
+  return { ok: errors.length === 0, errors, warnings };
+}
+
 module.exports = {
   validateQualityMaster,
   validateScaleMaster,
   validateDepartmentMaster,
   validateAwardMaster,
   validateAllMasters,
+  validateTierList,
 };

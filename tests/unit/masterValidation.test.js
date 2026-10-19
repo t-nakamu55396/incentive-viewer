@@ -494,3 +494,38 @@ describe('masterValidation.js ユニットテスト', () => {
     });
   });
 });
+
+// ===== validateTierList（区分マスタの形式検証、UT-51〜55） =====
+describe('validateTierList()（区分マスタの形式検証）', () => {
+  const { validateTierList } = require('../../src/data/masterValidation');
+
+  test('UT-51: 正しい区分（降順・重複なし・点数は数値）は ok になること', () => {
+    const r = validateTierList([{ lowerBound: 75, pt: 15 }, { lowerBound: 50, pt: 10 }, { lowerBound: -Infinity, pt: 5 }], '品質');
+    expect(r.ok).toBe(true);
+    expect(r.errors).toEqual([]);
+  });
+
+  test('UT-52: 点数が数値でない区分はエラーになること', () => {
+    const r = validateTierList([{ lowerBound: 50, pt: 'abc' }], '品質');
+    expect(r.ok).toBe(false);
+    expect(r.errors[0]).toContain('点数（pt）が数値ではありません');
+  });
+
+  test('UT-53: 下限値が重複する区分はエラーになること', () => {
+    const r = validateTierList([{ lowerBound: 50, pt: 10 }, { lowerBound: 50, pt: 5 }], '規模');
+    expect(r.ok).toBe(false);
+    expect(r.errors.some((e) => e.includes('下限値が重複しています: 50'))).toBe(true);
+  });
+
+  test('UT-54: 下限値が降順になっていない区分はエラーになること', () => {
+    const r = validateTierList([{ lowerBound: 20, pt: 5 }, { lowerBound: 50, pt: 10 }], '品質');
+    expect(r.ok).toBe(false);
+    expect(r.errors.some((e) => e.includes('降順になっていません'))).toBe(true);
+  });
+
+  test('UT-55: 区分が 1 件も無い場合はエラーになること', () => {
+    const r = validateTierList([], '規模');
+    expect(r.ok).toBe(false);
+    expect(r.errors[0]).toContain('区分が 1 件もありません');
+  });
+});
