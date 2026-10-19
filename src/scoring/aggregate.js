@@ -4,6 +4,7 @@ const { parseNumber, parsePercent } = require('../data/csvLoader');
 const { REVENUE_CAP, qualityTier, scaleTier } = require('./rules');
 const { loadSystemConfig } = require('../data/systemConfigLoader');
 const { getOverrideJochoKaten } = require('../utils/jochoKaten');
+const { isEmployeeTargetEffective } = require('./employeeTarget');
 
 /**
  * スコア集計エンジン (M3)
@@ -413,18 +414,8 @@ function buildRanking(records, masters, unifiedStore = null, employeeMaster = nu
       if (!empId || !worksMap || !(worksMap instanceof Map)) continue;
 
       // 【Phase 1】社員対象判定の一元化：employee_master.json のみ参照
-      let isExcluded = false;
-
-      // employee_master.json が唯一の真実のソース
-      if (employeeMasterObj && employeeMasterObj.employees && employeeMasterObj.employees[empId]) {
-        const masterEmp = employeeMasterObj.employees[empId];
-        // target_type === "対象外" の場合のみ除外（その他は対象）
-        if (masterEmp.target_type === '対象外') {
-          isExcluded = true;
-        }
-      }
-
-      if (isExcluded) continue;
+      // 掲載判定：画面入力（overrides）を優先し、無ければ社員マスタ。社員マスタに無い社員は対象外
+      if (!isEmployeeTargetEffective(empId, employeeOverridesObj, employeeMasterObj)) continue;
 
       // 有効社員リスト確認（古い形式の互換性）
       if (validEmployeeIdsSet.size > 0 && !validEmployeeIdsSet.has(empId)) continue;

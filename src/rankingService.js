@@ -11,6 +11,7 @@ const { buildRanking, rankingToCsv, csvRowsToText } = require('./scoring/aggrega
 const { buildDepartmentSummary } = require('./scoring/departmentSummary');
 const { getDisplayConfig } = require('./config');
 const { getOverrideJochoKaten } = require('./utils/jochoKaten');
+const { isEmployeeTargetEffective } = require('./scoring/employeeTarget');
 const { loadEmployeeMaster } = require('./data/employeeMasterBuilder');
 
 /**
@@ -78,33 +79,11 @@ let cacheDraft = null;
  * @param {Map<string,string>} targetFlags - 集計.csv から読み込んだ 社員番号 → 対象フラグ（参考用、レガシー互換性）
  * @returns {Array} 対象外を除外したランキング
  */
-function applyUserOverrides(ranking, employeeMaster = null, targetFlags = new Map()) {
+function applyUserOverrides(ranking, employeeMaster = null, targetFlags = new Map(), employeeOverrides = {}) {
   if (!ranking || ranking.length === 0) return ranking;
 
-  // employee_master.json から対象/対象外を判定（優先度: employee_master > targetFlags）
-  const employeeMasterMap = new Map();
-  if (employeeMaster && employeeMaster.employees) {
-    for (const [empNo, emp] of Object.entries(employeeMaster.employees)) {
-      employeeMasterMap.set(empNo, emp);
-    }
-  }
-
-  let result = ranking.filter((emp) => {
-    const empNo = emp['社員番号'];
-
-    // 優先度: employee_master > targetFlags > 削除判定
-    if (employeeMasterMap.has(empNo)) {
-      const masterEmp = employeeMasterMap.get(empNo);
-      if (masterEmp.target_type === '対象外') {
-        return false;
-      }
-      return true; // employee_master で対象なら含める
-    }
-
-    // v2.18.2: employee_master.json に存在しない（削除された）社員を除外
-    // employee_master.json が真実のソースなので、ここに記載なし = 削除対象
-    return false;
-  });
+  // 掲載判定：画面入力（overrides）を優先し、無ければ社員マスタ。社員マスタに無い（削除された）社員は除外
+  let result = ranking.filter((emp) => isEmployeeTargetEffective(emp['社員番号'], employeeOverrides, employeeMaster));
 
   // 対象外除外後、順位を連番で再採番
   result = recalculateRanks(result);
@@ -337,16 +316,7 @@ function reload(mode = 'draft') {
     departmentMaster = { items: [] };
   }
 
-  // v2.18.1: employee_master.json の全対象者を validEmployeeIds に追加
-  // これにより、集計.csv に記載されていない対象者も集計対象に含める
-  if (employeeMaster && employeeMaster.employees) {
-    for (const [empNo, emp] of Object.entries(employeeMaster.employees)) {
-      if (emp.target_type === '対象') {
-        validEmployeeIds.add(empNo);
-      }
-    }
-    const targetCount = Array.from(validEmployeeIds).length;
-  }
+  // validEmployeeIds（対象者の一覧）は、画面入力の読み込み後に作成する（掲載判定と同じ判定を使うため）
 
   // Step 2: 【抜本修復】unified_store.json から overrides を読み込む（一本化）
   // unified_store は唯一の真実のソース（Single Source of Truth）
@@ -382,6 +352,15 @@ function reload(mode = 'draft') {
     console.error('    unified_store.json が存在しないか、形式が不正です。');
     console.error('    >> 対応: node scripts/v5-migration/initializeUnifiedStore.js ' + mode + ' を実行してください');
     // エラーで継続（overrides 無しで動作）
+  }
+
+  // 対象者の一覧（集計対象）: 画面入力を優先する共通判定で作成
+  if (employeeMaster && employeeMaster.employees) {
+    for (const empNo of Object.keys(employeeMaster.employees)) {
+      if (isEmployeeTargetEffective(empNo, employeeOverrides, employeeMaster)) {
+        validEmployeeIds.add(empNo);
+      }
+    }
   }
 
   // 【v6.0.0削減】v3.4.0: 抽出データ.csv の対象FLGをデフォルト値で設定（ALL ベース）
@@ -444,7 +423,7 @@ function reload(mode = 'draft') {
   // Phase 2: employee_master.json の対象フラグを適用（v2.18.1 以降）
   // ビューアー用ランキング：対象者のみ（対象外を除外）
   // 優先度: employee_master.json ベースで判定
-  ranking = applyUserOverrides(ranking, employeeMaster, new Map());
+  ranking = applyUserOverrides(ranking, employeeMaster, new Map(), employeeOverrides);
 
   const departments = buildDepartmentSummary(ranking, masters);
 
@@ -501,10 +480,7 @@ function reload(mode = 'draft') {
       // 【抜本修復】対象フラグ判定：優先度 = overrides > employee_master
       // overrides は unified_store.json の overrides.employees から直接読み込み（管理画面編集済み）
       // employee_master は旧形式（レガシー）、最終的に廃止予定
-      const hasTargetOverride = empOverride.hasOwnProperty('isTarget');
-      const isTarget = hasTargetOverride
-        ? Boolean(empOverride.isTarget)
-        : (masterEmp.target_type === '対象');
+      const isTarget = isEmployeeTargetEffective(empNo, employeeOverrides, employeeMaster);
 
       // 部署情報取得（優先順位: ranking > employee_master）
       let deptCd = '';

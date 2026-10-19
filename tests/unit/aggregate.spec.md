@@ -241,6 +241,8 @@
 | **UT-BR-36** | `buildRanking` | 仕様確認 | 3番目が統合ストア形式（overrides を持つ）なら新形式として扱う | 3番目に overrides を持つ統合ストア、旧形式の 9 番目以降は指定 | 結果は空配列（旧形式の引数は読まれない） |
 | **UT-BR-37** | `buildRanking` | エッジケース | レコードと社員マスタ・時間が空なら空配列 | records: [], employeeMaster: 空、allWorksWithHours: 空 | [] |
 | **UT-BR-38** | `buildRanking` | 仕様確認 | 画面の部署名は masters.departments で決まり、12 番目の departmentMaster は影響しない | masters.departments: 空、departmentMaster: D001 → 12番目の部署名 | 部署名は空欄 |
+| **UT-BR-39** | `buildRanking` | 正常系 | 画面入力で対象にした社員は、社員マスタが対象外でも掲載される（掲載判定は画面入力を優先） | 社員マスタ E001 = 対象外、画面入力 E001 isTarget = true | E001 が掲載される |
+| **UT-BR-40** | `buildRanking` | 異常系 | 社員マスタに無い社員（削除された社員）は、画面入力が対象でも掲載されない | 社員マスタに E001 のみ、画面入力に E999 isTarget = true | E999 は掲載されない（E001 のみ） |
 
 ---
 

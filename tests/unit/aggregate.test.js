@@ -2048,3 +2048,37 @@ describe('aggregate.js - buildRanking() 旧形式（13引数）の互換性テ�
     expect(callLegacy({ records: [], employeeMaster: { employees: {} }, allWorksWithHours: new Map() })).toEqual([]);
   });
 });
+
+// ===== 掲載判定（UT-BR-39〜40）: 画面入力を優先し、社員マスタに無い社員は載せない =====
+describe('buildRanking 掲載判定（UT-BR-39〜40）', () => {
+  const tiers = () => ({
+    quality: [{ lowerBound: 75, pt: 15 }, { lowerBound: 50, pt: 10 }, { lowerBound: 0, pt: 5 }],
+    scale: [{ lowerBound: 200000, pt: 15 }, { lowerBound: 100000, pt: 10 }, { lowerBound: 0, pt: 5 }],
+    awards: [{ maxRank: Infinity, 賞: '支給無し', 賞キー: 'none' }],
+    departments: new Map([['D001', '営業部']]),
+  });
+  const rec = (empId) => ({
+    [COL.empId]: empId, [COL.empName]: '社員', [COL.dept]: 'D001', [COL.workNo]: 'W001',
+    [COL.project]: '案件A', [COL.targetFlg]: '1', [COL.progress]: '60',
+    [COL.totalHours]: '100', [COL.calcHours]: '100',
+  });
+  const storeFor = (empIds, overridesEmployees) => ({
+    masters: {},
+    overrides: { employees: overridesEmployees, projects: {}, outOfScopeReasons: new Map() },
+    allWorksWithHours: new Map(empIds.map((id) => [id, new Map([['W001', { 工番名: '案件A', 時間: '100' }]])])),
+  });
+
+  test('UT-BR-39: 社員マスタが対象外でも、画面入力で対象にした社員は掲載されること', () => {
+    const employeeMaster = { employees: { E001: { emp_name: '太郎', dept_cd: 'D001', target_type: '対象外', jocho_katen: 0 } } };
+    const store = storeFor(['E001'], { E001: { isTarget: true } });
+    const ranking = buildRanking([rec('E001')], tiers(), store, employeeMaster, { items: [] });
+    expect(ranking.map((r) => r.社員番号)).toEqual(['E001']);
+  });
+
+  test('UT-BR-40: 社員マスタに無い社員は、画面入力が対象でも掲載されないこと', () => {
+    const employeeMaster = { employees: { E001: { emp_name: '太郎', dept_cd: 'D001', target_type: '対象', jocho_katen: 0 } } };
+    const store = storeFor(['E001', 'E999'], { E999: { isTarget: true } });
+    const ranking = buildRanking([rec('E001'), rec('E999')], tiers(), store, employeeMaster, { items: [] });
+    expect(ranking.map((r) => r.社員番号)).toEqual(['E001']);
+  });
+});
