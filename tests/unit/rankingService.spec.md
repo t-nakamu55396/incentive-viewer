@@ -28,6 +28,10 @@
 | **UT-12** | `publishDraft` | 正常系 | 本番公開直後に public キャッシュが再生成される | publishDraft() 実行 | reload('public') が呼ばれ、cachePublic が最新で更新されること |
 | **UT-13** | `publishDraft` | 異常系 | cacheDraft が未生成の場合、エラーが発生する | cacheDraft が null の状態 | 「下書きデータが生成されていません」エラーが throw されること |
 | **UT-14** | `publishDraft` | 正常系 | employee_master.json と unified_store.json もコピーされる | 下書きに両ファイルが存在 | 本番公開時に両ファイルが public/ にコピーされること |
+| **UT-17** | `publishDraft` | 異常系 | 下書きの統合ストアが不正なら、公開側に何も書かずに中止する | 統合ストアの検証が失敗する | 「公開を中止しました」の例外、書き込み・名前変更なし |
+| **UT-18** | `publishDraft` | 異常系 | 公開キャッシュの再読込に失敗したら、公開前の状態に戻して例外を投げる（下書きの内容は使わない） | 公開側の再読込が失敗する | 「公開前の状態に戻しました」の例外、退避した旧ファイルを元に戻す |
+| **UT-19** | `publishDraft` | 正常系 | 公開が成功したら、退避した旧ファイル（.prev）を削除する | 公開が成功する | .prev の削除 |
+| **UT-20** | `publishDraft` | 正常系 | 統合ストアの公開時に、公開日時と公開元（draft）を記録する | 下書きの統合ストアが有効 | 公開側の統合ストアに publishedFrom = draft を記録 |
 
 ## recalculateDraft() テストケース
 

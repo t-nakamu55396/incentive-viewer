@@ -183,6 +183,13 @@ describe('rankingService.js ユニットテスト', () => {
    * publishDraft() テストケース（UT-11 〜 UT-14）
    * ========================================================================== */
   describe('publishDraft()', () => {
+    // 公開は書き込み・名前変更を行うため、全テストで実データに触れないようモックする
+    beforeEach(() => {
+      jest.spyOn(fs, 'writeFileSync').mockImplementation(() => {});
+      jest.spyOn(fs, 'renameSync').mockImplementation(() => {});
+      jest.spyOn(fs, 'unlinkSync').mockImplementation(() => {});
+    });
+
     test('UT-11: 下書きをファイルシステムから本番にコピー', () => {
       configModule.getDisplayConfig.mockReturnValue({ title: '本番公開' });
       rankingService.getDraftRanking(); // キャッシュ作成
@@ -224,6 +231,63 @@ describe('rankingService.js ユニットテスト', () => {
       rankingService.publishDraft();
 
       expect(copySpy).toHaveBeenCalled();
+    });
+
+    // ----- 以下、公開の安全性（UT-17〜20）。書き込み・名前変更は全てモックし、実データに触れない -----
+    describe('公開の安全性（UT-17〜20）', () => {
+      beforeEach(() => {
+        jest.spyOn(fs, 'writeFileSync').mockImplementation(() => {});
+        jest.spyOn(fs, 'renameSync').mockImplementation(() => {});
+        jest.spyOn(fs, 'unlinkSync').mockImplementation(() => {});
+        jest.spyOn(fs, 'copyFileSync').mockImplementation(() => {});
+        jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+      });
+
+      test('UT-17: 下書きの統合ストアが不正な場合、公開側に何も書かずに中止すること', () => {
+        configModule.getDisplayConfig.mockReturnValue({ title: '検証' });
+        rankingService.getDraftRanking();
+        // 1 回だけ失敗させる（自動モックの実装は restoreAllMocks で戻らないため、後続テストに残さない）
+        unifiedStoreLoaderModule.validateUnifiedStore.mockImplementationOnce(() => {
+          throw new Error('Missing required section: overrides');
+        });
+
+        expect(() => rankingService.publishDraft()).toThrow('公開を中止しました');
+        expect(fs.writeFileSync).not.toHaveBeenCalled();
+        expect(fs.renameSync).not.toHaveBeenCalled();
+      });
+
+      test('UT-18: 公開キャッシュの再読込に失敗したら、公開前の状態に戻して例外を投げること（下書きの内容は使わない）', () => {
+        configModule.getDisplayConfig.mockReturnValue({ title: '下書き' });
+        rankingService.getDraftRanking();
+        configModule.getDisplayConfig.mockImplementation((mode) => {
+          if (mode === 'public') throw new Error('boom');
+          return { title: '下書き' };
+        });
+
+        expect(() => rankingService.publishDraft()).toThrow('公開キャッシュの更新に失敗しました（公開前の状態に戻しました）');
+        // 退避した旧ファイルを元の場所に戻している
+        expect(fs.renameSync).toHaveBeenCalledWith(expect.stringMatching(/\.prev$/), expect.any(String));
+      });
+
+      test('UT-19: 公開が成功したら、退避した旧ファイル（.prev）を削除すること', () => {
+        configModule.getDisplayConfig.mockReturnValue({ title: '成功' });
+        rankingService.getDraftRanking();
+
+        expect(() => rankingService.publishDraft()).not.toThrow();
+        expect(fs.unlinkSync).toHaveBeenCalledWith(expect.stringMatching(/\.prev$/));
+      });
+
+      test('UT-20: 統合ストアの公開時に、公開日時と公開元（draft）を記録すること', () => {
+        configModule.getDisplayConfig.mockReturnValue({ title: '記録' });
+        rankingService.getDraftRanking();
+
+        rankingService.publishDraft();
+        expect(fs.writeFileSync).toHaveBeenCalledWith(
+          expect.stringMatching(/unified_store\.json\.staged-/),
+          expect.stringContaining('"publishedFrom": "draft"'),
+          'utf8'
+        );
+      });
     });
   });
 

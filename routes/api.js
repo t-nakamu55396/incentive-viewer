@@ -1112,14 +1112,8 @@ router.get('/admin/detail-inspection-list', (req, res) => {
 router.post('/admin/publish', async (req, res) => {
   setNoCacheHeaders(res);
   try {
-    // 【Phase 2】draft/unified_store.json を public にコピー
-    try {
-      await copyBetweenModes();
-    } catch (err) {
-      console.warn('[Phase 2] unified_store コピーエラー（フォールバックで既存処理を実行）:', err.message);
-    }
-
-    // 既存の publishDraft() 処理も実行（後方互換性のため）
+    // 公開（検証 → 一時ファイル → 公開側へ置き換え → 公開キャッシュ更新）。
+    // 統合ストアの公開も publishDraft() が行う（事前コピーは行わない。失敗時に巻き戻せるようにするため）
     const data = publishDraft();
 
     // 本番公開成功ログ

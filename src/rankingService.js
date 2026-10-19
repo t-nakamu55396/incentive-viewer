@@ -3,7 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const { loadCsvObjects } = require('./data/csvLoader');
-const { loadMastersAuto, validateMastersJson } = require('./data/masters');
+const { loadMastersAuto, loadMastersFromJson, validateMastersJson } = require('./data/masters');
+const { validateUnifiedStore } = require('./data/unifiedStoreLoader');
 // 【v5.0.4修復】loadDeficiencyReasons 削除（不備理由廃止）
 // 【v7.2.0】集計.csv 完全廃止に伴い、shuukei.js のインポート削除
 const { loadAllExtract, loadAllExtractWithHours, loadAllExtractWorkDetails, loadFilteredRecordsFromAll } = require('./data/extractAll');
@@ -659,47 +660,128 @@ function getDraftRanking() {
  * 下書きデータ（ファイル＋キャッシュ）を本番公開データへ反映させ、一般ユーザーに見えるようにする。
  * employee_master.json も一緒にコピー（マスタの同期）。
  */
+/**
+ * 本番公開（下書き → 公開）。
+ *  1. 公開対象を検証する（下書きの統合ストア・マスタ・JSON の形式）。不正なら公開側は変更せず中止する。
+ *  2. 一時ファイルに書き出す（ここで失敗しても公開側は変わらない）。
+ *  3. 公開側に置き換える（既存ファイルは .prev に退避）。
+ *  4. 公開キャッシュを再読込する。失敗したら公開前の状態に戻す（下書きの内容は公開側に使わない）。
+ * 戻り値: 公開側のキャッシュ
+ */
 function publishDraft() {
   if (!cacheDraft) {
     throw new Error('下書きデータが生成されていません');
   }
 
-  // 1) ファイルシステム: draft/ → public/ へ全 CSV + JSON ファイルをコピー
-  ensureDirectoryExists(PUBLIC_DATA_DIR);
-  const draftPaths = getCsvPaths('draft');
-  const publicPaths = getCsvPaths('public');
+  const publishedAt = new Date().toISOString();
+  const plan = buildPublishPlan(publishedAt); // 検証込み。失敗時は例外（公開側は未変更）
 
-  const csvFiles = [
-    { draft: draftPaths.master, public: publicPaths.master },
-    // 【v7.2.0】集計.csv のコピー削除
-    { draft: draftPaths.extractAll, public: publicPaths.extractAll },
-  ];
+  // 1) 一時ファイルに書き出す
+  try {
+    for (const item of plan) {
+      ensureDirectoryExists(path.dirname(item.dst));
+      item.tmp = `${item.dst}.staged-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      if (item.content !== undefined) {
+        fs.writeFileSync(item.tmp, item.content, 'utf8');
+      } else {
+        fs.copyFileSync(item.src, item.tmp);
+      }
+    }
+  } catch (err) {
+    removePublishTempFiles(plan);
+    throw new Error(`公開を中止しました（公開側は変更していません）: ${err.message}`);
+  }
 
-  for (const files of csvFiles) {
-    if (fs.existsSync(files.draft)) {
-      fs.copyFileSync(files.draft, files.public);
+  // 2) 公開側に置き換える
+  try {
+    for (const item of plan) {
+      if (fs.existsSync(item.dst)) {
+        item.prev = `${item.dst}.prev`;
+        fs.renameSync(item.dst, item.prev);
+      }
+      fs.renameSync(item.tmp, item.dst);
+      item.committed = true;
+    }
+  } catch (err) {
+    rollbackPublish(plan);
+    throw new Error(`公開に失敗しました（公開前の状態に戻しました）: ${err.message}`);
+  }
+
+  // 3) 公開キャッシュを再読込する（失敗時は公開前の状態に戻す。下書きの内容は使わない）
+  try {
+    reload('public');
+  } catch (err) {
+    rollbackPublish(plan);
+    throw new Error(`公開キャッシュの更新に失敗しました（公開前の状態に戻しました）: ${err.message}`);
+  }
+
+  // 4) 退避した旧ファイルを削除する
+  for (const item of plan) {
+    if (item.prev && fs.existsSync(item.prev)) {
+      fs.unlinkSync(item.prev);
     }
   }
 
-  // employee_master.json もコピー
-  const draftMasterJson = path.join(DRAFT_DATA_DIR, 'employee_master.json');
-  const publicMasterJson = path.join(PUBLIC_DATA_DIR, 'employee_master.json');
-  if (fs.existsSync(draftMasterJson)) {
-    fs.copyFileSync(draftMasterJson, publicMasterJson);
+  return cachePublic;
+}
+
+/**
+ * 公開対象（コピー元・コピー先・内容）を組み立て、形式を検証する。
+ * 公開側には一切書き込まない。
+ * @param {string} publishedAt - 公開日時（ISO 文字列）
+ * @returns {Array<{src?: string, dst: string, content?: string}>}
+ */
+function buildPublishPlan(publishedAt) {
+  const plan = [];
+
+  const draftPaths = getCsvPaths('draft');
+  const publicPaths = getCsvPaths('public');
+  // CSV（抽出データ(ALL).csv）。集計.csv は v7.2.0 で廃止
+  for (const [src, dst] of [[draftPaths.master, publicPaths.master], [draftPaths.extractAll, publicPaths.extractAll]]) {
+    if (fs.existsSync(src)) plan.push({ src, dst });
   }
 
-  // unified_store.json もコピー（v5.0.0 - 対象外理由の統一化）
-  const draftStoreJson = path.join(DRAFT_DATA_DIR, 'unified_store.json');
-  const publicStoreJson = path.join(PUBLIC_DATA_DIR, 'unified_store.json');
-  if (fs.existsSync(draftStoreJson)) {
-    fs.copyFileSync(draftStoreJson, publicStoreJson);
+  // 統合ストア（必須）。公開日時と公開元を記録する（旧 copyBetweenModes と同じ内容）
+  const draftStorePath = path.join(DRAFT_DATA_DIR, 'unified_store.json');
+  if (!fs.existsSync(draftStorePath)) {
+    throw new Error('公開を中止しました: 下書きの unified_store.json がありません');
+  }
+  let draftStore;
+  try {
+    draftStore = JSON.parse(fs.readFileSync(draftStorePath, 'utf8'));
+    validateUnifiedStore(draftStore);
+  } catch (err) {
+    throw new Error(`公開を中止しました: 下書きの unified_store.json が不正です（${err.message}）`);
+  }
+  const publishedStore = {
+    ...draftStore,
+    metadata: { ...draftStore.metadata, publishedAt, publishedFrom: 'draft' },
+  };
+  plan.push({
+    dst: path.join(PUBLIC_DATA_DIR, 'unified_store.json'),
+    content: JSON.stringify(publishedStore, null, 2),
+  });
+
+  // 社員マスタ（JSON の形式を確認）
+  const draftEmpMaster = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+  if (fs.existsSync(draftEmpMaster)) {
+    try {
+      JSON.parse(fs.readFileSync(draftEmpMaster, 'utf8'));
+    } catch (err) {
+      throw new Error(`公開を中止しました: 下書きの employee_master.json が不正です（${err.message}）`);
+    }
+    plan.push({ src: draftEmpMaster, dst: path.join(PUBLIC_DATA_DIR, 'employee_master.json') });
   }
 
-  // マスタJSONファイル群（draft/master/ → public/master/）をコピー
+  // マスタ JSON（部署・品質・規模・賞・受賞者情報・ルール）。品質・規模・賞・部署は完全性も確認する
   const draftMasterDir = path.join(DRAFT_DATA_DIR, 'master');
   const publicMasterDir = path.join(PUBLIC_DATA_DIR, 'master');
   if (fs.existsSync(draftMasterDir)) {
-    ensureDirectoryExists(publicMasterDir);
+    const masters = loadMastersFromJson(draftMasterDir);
+    const check = validateMastersJson(masters);
+    if (!check.ok) {
+      throw new Error(`公開を中止しました: 下書きのマスタが不完全です（${check.errors.join(' ')}）`);
+    }
     const masterFiles = [
       'department_master.json',
       'quality_point_master.json',
@@ -709,45 +791,63 @@ function publishDraft() {
       'rules.json', // v7.2.10: ルール設定の draft/public 分離
     ];
     for (const masterFile of masterFiles) {
-      const draftMasterPath = path.join(draftMasterDir, masterFile);
-      const publicMasterPath = path.join(publicMasterDir, masterFile);
-      if (fs.existsSync(draftMasterPath)) {
-        fs.copyFileSync(draftMasterPath, publicMasterPath);
+      const src = path.join(draftMasterDir, masterFile);
+      if (!fs.existsSync(src)) continue;
+      try {
+        JSON.parse(fs.readFileSync(src, 'utf8'));
+      } catch (err) {
+        throw new Error(`公開を中止しました: 下書きの ${masterFile} が不正です（${err.message}）`);
       }
+      plan.push({ src, dst: path.join(publicMasterDir, masterFile) });
     }
   }
 
-  // 【v5.5.0】表示設定（display-config.json）をコピー
+  // 表示設定（公開日時を記録する）
   const draftConfigFile = path.join(DRAFT_DATA_DIR, 'display-config.json');
-  const publicConfigFile = path.join(PUBLIC_DATA_DIR, 'display-config.json');
   if (fs.existsSync(draftConfigFile)) {
-    fs.copyFileSync(draftConfigFile, publicConfigFile);
-  }
-
-  // 【v7.0.0】本番公開時にタイムスタンプを追加
-  const publishedAt = new Date().toISOString();
-  try {
-    if (fs.existsSync(publicConfigFile)) {
-      const config = JSON.parse(fs.readFileSync(publicConfigFile, 'utf8'));
-      config.updatedAt = publishedAt;
-      fs.writeFileSync(publicConfigFile, JSON.stringify(config, null, 2), 'utf8');
+    let config;
+    try {
+      config = JSON.parse(fs.readFileSync(draftConfigFile, 'utf8'));
+    } catch (err) {
+      throw new Error(`公開を中止しました: 下書きの display-config.json が不正です（${err.message}）`);
     }
-  } catch (e) {
-    console.warn('本番公開時のタイムスタンプ追加に失敗:', e.message);
+    config.updatedAt = publishedAt;
+    plan.push({
+      dst: path.join(PUBLIC_DATA_DIR, 'display-config.json'),
+      content: JSON.stringify(config, null, 2),
+    });
   }
 
-  // 【v7.2.8修復】本番公開直後に reload('public') を呼び出して cachePublic を更新
-  // これにより、本番ファイル（unified_store.json 含む）から overrides が正しく読み込まれ、
-  // サーバー再起動後も本番公開画面のポイント計算結果が正しく維持される
-  try {
-    reload('public');
-  } catch (err) {
-    console.error(`本番公開後の public キャッシュ更新に失敗（スキップしますが影響あり）: ${err.message}`);
-    // フォールバック：ディープコピーで対応（ただし overrides が反映されない可能性）
-    cachePublic = JSON.parse(JSON.stringify(cacheDraft));
-  }
+  return plan;
+}
 
-  return cachePublic;
+/** 一時ファイルを削除する（残っているものだけ） */
+function removePublishTempFiles(plan) {
+  for (const item of plan) {
+    if (item.tmp && fs.existsSync(item.tmp)) {
+      try { fs.unlinkSync(item.tmp); } catch (_) { /* 掃除の失敗は無視 */ }
+    }
+  }
+}
+
+/**
+ * 公開前の状態に戻す。
+ * 退避した旧ファイルは元に戻し、新しく置いたファイルは削除する。
+ */
+function rollbackPublish(plan) {
+  for (const item of plan) {
+    try {
+      if (item.committed && fs.existsSync(item.dst)) {
+        fs.unlinkSync(item.dst);
+      }
+      if (item.prev && fs.existsSync(item.prev)) {
+        fs.renameSync(item.prev, item.dst);
+      }
+    } catch (err) {
+      console.error(`公開の巻き戻しに失敗: ${item.dst}: ${err.message}`);
+    }
+  }
+  removePublishTempFiles(plan);
 }
 
 /**
