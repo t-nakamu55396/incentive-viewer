@@ -875,7 +875,7 @@ scripts/
    - URL の ?mode=admin&key=XXX があれば検証 → 一致で管理者モード、sessionStorage に adminToken 保存
    - なければ sessionStorage の adminToken を検証 → 一致で管理者モードを継続
    - URL の key は検証前に replaceState で消去
-   - 不一致 → 一般ユーザーモード。?mode=admin ならログイン画面を表示
+   - 不一致 → 一般ユーザーモード（管理者ログイン画面は v7.3.17 で削除。入口は URL のみ）
      ↓
 3. init() 実行（管理者モードの判定結果を使用）
      ↓
@@ -935,6 +935,9 @@ PORT=3001                            # リッスンポート番号
   - URL の `?mode=admin&key=...` と保存済みキーは、どちらも `/api/auth/verify` で検証する
   - URL の key は検証の前に消去する
   - 修正ファイル: public/js/app.js（`fetchAdminKey` 削除、`initAdminMode` 書き換え）
+- **【変更】管理者ログイン画面（ボタン・入力モーダル）を削除**
+  - 管理者モードへの入口は URL の `?mode=admin&key=...` のみ
+  - 修正ファイル: public/index.html（ボタン・モーダル削除）、public/js/app.js（`initAdminLogin` 等を削除）
 - **【テスト】** tests/api.test.js に管理者認証のテストを追加（廃止・検証・ヘッダーのみ受け付けること）
 - **残課題（S-3）**: URL の `?key=` はアクセスログに残る。後日 `#key=` 方式へ移行する
 

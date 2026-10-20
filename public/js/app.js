@@ -105,7 +105,7 @@ async function verifyAdminKey(key) {
  * 管理者キーはブラウザに配らず、判定はすべてサーバーの /api/auth/verify で行う。
  * 1) URL の ?mode=admin&key=<キー> があれば検証し、一致すれば管理者モードにする
  * 2) なければ、セッションに保存されたキーを検証し、一致すれば管理者モードを継続する
- * 3) どちらにも該当しなければ一般モードにする。?mode=admin ならログイン画面を表示する
+ * 3) どちらにも該当しなければ一般モードにする
  * URL の key は、検証の前に必ず URL から消す（履歴に残さない）。
  */
 async function initAdminMode() {
@@ -137,69 +137,6 @@ async function initAdminMode() {
     sessionStorage.removeItem('adminToken');
   }
 
-  if (!isAdminMode && mode === 'admin') {
-    openAdminLoginModal();
-  }
-}
-
-/** 管理者ログイン画面を開く */
-function openAdminLoginModal() {
-  const modal = document.getElementById('admin-login-modal');
-  if (!modal) return;
-  modal.classList.remove('hidden');
-  modal.classList.add('flex');
-  document.getElementById('admin-login-input')?.focus();
-}
-
-/** 管理者ログイン画面を閉じる */
-function closeAdminLoginModal() {
-  const modal = document.getElementById('admin-login-modal');
-  if (!modal) return;
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
-  document.getElementById('admin-login-input').value = '';
-  document.getElementById('admin-login-error').classList.add('hidden');
-}
-
-/**
- * 管理者ログイン画面のイベントを登録する（init から一度だけ呼ぶ）。
- * 検証に成功したら、キーをセッションに保存して ?mode を外した URL で再読込する。
- */
-function initAdminLogin() {
-  const form = document.getElementById('admin-login-form');
-  if (!form) return;
-
-  document.getElementById('admin-login-cancel')?.addEventListener('click', closeAdminLoginModal);
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const input = document.getElementById('admin-login-input');
-    const errorEl = document.getElementById('admin-login-error');
-    const submitBtn = document.getElementById('admin-login-submit');
-
-    const key = input.value;
-    if (!key) {
-      errorEl.textContent = '管理者キーを入力してください';
-      errorEl.classList.remove('hidden');
-      return;
-    }
-
-    submitBtn.disabled = true;
-    const ok = await verifyAdminKey(key);
-    submitBtn.disabled = false;
-
-    if (!ok) {
-      errorEl.textContent = '管理者キーが正しくありません';
-      errorEl.classList.remove('hidden');
-      input.select();
-      return;
-    }
-
-    sessionStorage.setItem('adminToken', key);
-    sessionStorage.setItem('adminMode', 'true');
-    // 管理者モードで再読込（URL の mode パラメータは外す）
-    window.location.assign(window.location.pathname);
-  });
 }
 
 /**
@@ -250,7 +187,6 @@ async function adminFetch(url, options = {}) {
 }
 
 async function init() {
-  initAdminLogin();
   initTooltip();
   initSidebar();
   initAdmin();
@@ -481,17 +417,6 @@ function initSidebar() {
   const adminTabBtn = document.querySelector('[data-view="admin"]');
   if (adminTabBtn && isAdminMode) {
     adminTabBtn.classList.remove('hidden');
-  }
-
-  // 管理者ログインボタン（管理者モードでない場合のみ表示）
-  const loginBtn = document.getElementById('btn-admin-login');
-  if (loginBtn) {
-    if (isAdminMode) {
-      loginBtn.classList.add('hidden');
-    } else {
-      loginBtn.classList.remove('hidden');
-      loginBtn.addEventListener('click', openAdminLoginModal);
-    }
   }
 
   document.querySelectorAll('.index-tab[data-view]').forEach((btn) => {
