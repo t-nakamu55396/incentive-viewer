@@ -863,23 +863,26 @@ scripts/
 
 ### 管理者モードアクセス
 
-#### フロント側の認証フロー（v7.3.8 以降）
+#### フロント側の認証フロー（管理者キーを配信しない方式）
+
+管理者キーはブラウザに配らない。判定はすべてサーバーの `POST /api/auth/verify` で行う。
+`GET /api/config/admin-key` は廃止済み（404）。
 
 ```
 1. ページ読み込み (DOMContentLoaded)
      ↓
-2. fetchAdminKey() 実行 → GET /api/config/admin-key
-     ↓ グローバル変数 ADMIN_KEY に取得値を設定
-3. init() 実行 → initAdminMode() で key 検証
+2. await initAdminMode()（起動時に 1 回のみ）
+   - URL の ?mode=admin&key=XXX があれば検証 → 一致で管理者モード、sessionStorage に adminToken 保存
+   - なければ sessionStorage の adminToken を検証 → 一致で管理者モードを継続
+   - URL の key は検証前に replaceState で消去
+   - 不一致 → 一般ユーザーモード。?mode=admin ならログイン画面を表示
      ↓
-4. URL: http://localhost:3001?mode=admin&key=XXX でアクセス
+3. init() 実行（管理者モードの判定結果を使用）
      ↓
-5. initAdminMode() で key と ADMIN_KEY を比較
-   - 一致 → sessionStorage に adminToken 保存
-   - 不一致 → 一般ユーザーモードのまま
-     ↓
-6. 以後、adminFetch() で x-admin-token ヘッダー付与
+4. 以後、adminFetch() で x-admin-token ヘッダー付与
 ```
+
+※ `?key=` の URL 方式は、アクセスログに残る既知のリスクがある（後日 `#key=` 方式へ移行予定）。
 
 #### バック側の認証フロー
 
@@ -893,20 +896,10 @@ HTTP ヘッダー x-admin-token と process.env.ADMIN_KEY を比較
 一致 → リクエスト処理 / 不一致 → 401/403 Unauthorized
 ```
 
-#### ADMIN_KEY の動的取得（v7.3.8 新機能）
+#### ADMIN_KEY の配信（v7.3.8〜v7.3.16）→ 廃止（v7.3.17）
 
-**エンドポイント:** `GET /api/config/admin-key`
-
-```javascript
-// レスポンス例
-{"adminKey":"CustomAdminKey2026"}
-```
-
-**特徴：**
-- 認証不要（フロント初期化フェーズで呼び出される）
-- 環境変数 `process.env.ADMIN_KEY` から動的に値を取得
-- デフォルト値：`'Incentive2026'`（環境変数未設定時）
-- キャッシュ無効化ヘッダー付与：`Cache-Control: no-store, no-cache`
+v7.3.17 で `GET /api/config/admin-key` を廃止した（404）。管理者キーはブラウザに配らない。
+管理者キーの検証は `POST /api/auth/verify` のみで行う（フロント側の認証フローは上記を参照）。
 
 ### 環境変数
 
@@ -915,7 +908,7 @@ HTTP ヘッダー x-admin-token と process.env.ADMIN_KEY を比較
 # サーバー設定
 # ==========================================
 # 【オプション】管理者モードの認証キー（v7.3.8 以降環境変数化）
-# - フロント側：URL パラメータ ?mode=admin&key=... で初期化時に検証
+# - フロント側：ログイン画面、または URL パラメータ ?mode=admin&key=... を /api/auth/verify で検証（キーは配信しない。v7.3.17）
 # - バック側：API ヘッダー x-admin-token で管理者エンドポイント保護
 # - 環境変数化により、本番環境での KEY 変更に対応
 # デフォルト値: Incentive2026
@@ -930,6 +923,20 @@ GOOGLE_REDIRECT_URI=http://...      # OAuth 2.0 リダイレクト URI
 HOST=localhost                       # バインドホストアドレス（localhost または 0.0.0.0）
 PORT=3001                            # リッスンポート番号
 ```
+
+### v7.3.17：管理者キーの配信を廃止（S-1 対応）
+
+- **【セキュリティ】`GET /api/config/admin-key` を廃止**
+  - 修正前: 認証なしで管理者キーを返していたため、誰でもキーを取得して管理者になれた
+  - 修正後: 404 を返す。管理者キーはブラウザに配らない
+  - 修正ファイル: routes/api.js（endpoint 削除）
+- **【修正】管理者モードの判定をサーバー検証に変更**
+  - `initAdminMode()` を非同期化し、起動時に 1 回 `await` する（`init()` からは外す）
+  - URL の `?mode=admin&key=...` と保存済みキーは、どちらも `/api/auth/verify` で検証する
+  - URL の key は検証の前に消去する
+  - 修正ファイル: public/js/app.js（`fetchAdminKey` 削除、`initAdminMode` 書き換え）
+- **【テスト】** tests/api.test.js に管理者認証のテストを追加（廃止・検証・ヘッダーのみ受け付けること）
+- **残課題（S-3）**: URL の `?key=` はアクセスログに残る。後日 `#key=` 方式へ移行する
 
 ### ADMIN_KEY 設定方法（v7.3.8）
 

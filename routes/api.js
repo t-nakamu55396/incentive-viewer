@@ -234,19 +234,6 @@ const UPLOAD_TARGETS = {
   },
 };
 
-/**
- * GET /api/config/admin-key
- * フロントエンドが管理者キーを取得するためのエンドポイント（従来の自動取得方式）
- * - 認証不要。キーが公開されるため、既知のリスク（設計書 S-1）として扱う
- * - ADMIN_KEY は server.js の起動時チェックで必ず設定されている
- */
-router.get('/config/admin-key', (req, res) => {
-  setNoCacheHeaders(res);
-  res.json({
-    adminKey: process.env.ADMIN_KEY
-  });
-});
-
 /** 表示設定（タイトル・集計期間）を返す。 */
 router.get('/config', (req, res) => {
   // 【v5.5.0】一般ユーザーは public の設定を返す

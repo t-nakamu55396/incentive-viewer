@@ -64,7 +64,7 @@ const fmtHours = (n) => {
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
-  await fetchAdminKey();
+  await initAdminMode();
   init();
 });
 
@@ -80,23 +80,6 @@ const tableSort = {
 
 // ===== アクセス制御・管理者モード =====
 let isAdminMode = false;
-let ADMIN_KEY = null; // サーバーから取得（fetchAdminKey）。取得できない場合は null のまま＝管理者モードに入れない
-
-/**
- * サーバーから管理者キーを取得する（起動時に一度だけ）。
- * 既定値へのフォールバックは行わない。失敗時は ADMIN_KEY が null のまま。
- */
-async function fetchAdminKey() {
-  try {
-    const res = await fetch('/api/config/admin-key', { cache: 'no-store' });
-    if (res.ok) {
-      const data = await res.json();
-      ADMIN_KEY = data.adminKey || null;
-    }
-  } catch (err) {
-    console.error('[Admin Auth] 管理者キーの取得に失敗しました:', err);
-  }
-}
 
 /**
  * 管理者キーをサーバーで検証する。
@@ -118,35 +101,40 @@ async function verifyAdminKey(key) {
 }
 
 /**
- * 管理者モードを初期化する（従来の自動取得方式）。
- * 1) URL の ?mode=admin&key=<ADMIN_KEY> が一致すれば管理者モードにする
- * 2) セッションに保存されたキーが ADMIN_KEY と一致すれば管理者モードを継続する
+ * 管理者モードを初期化する（起動時に一度だけ await する）。
+ * 管理者キーはブラウザに配らず、判定はすべてサーバーの /api/auth/verify で行う。
+ * 1) URL の ?mode=admin&key=<キー> があれば検証し、一致すれば管理者モードにする
+ * 2) なければ、セッションに保存されたキーを検証し、一致すれば管理者モードを継続する
  * 3) どちらにも該当しなければ一般モードにする。?mode=admin ならログイン画面を表示する
- * URL の key は、使用後に必ず URL から消す（履歴に残さない）。
+ * URL の key は、検証の前に必ず URL から消す（履歴に残さない）。
  */
-function initAdminMode() {
+async function initAdminMode() {
   const params = new URLSearchParams(window.location.search);
   const urlKey = params.get('key');
   const mode = params.get('mode');
-  const storedToken = sessionStorage.getItem('adminToken');
-
-  if (mode === 'admin' && ADMIN_KEY && urlKey === ADMIN_KEY) {
-    sessionStorage.setItem('adminMode', 'true');
-    sessionStorage.setItem('adminToken', urlKey);
-    isAdminMode = true;
-  } else if (sessionStorage.getItem('adminMode') === 'true' && ADMIN_KEY && storedToken === ADMIN_KEY) {
-    isAdminMode = true;
-  } else {
-    isAdminMode = false;
-    sessionStorage.removeItem('adminMode');
-    sessionStorage.removeItem('adminToken');
-  }
 
   // URL から key を消去する（セキュリティ・履歴対策）
   if (params.has('key')) {
     params.delete('key');
     const search = params.toString();
     window.history.replaceState({}, document.title, search ? `${window.location.pathname}?${search}` : window.location.pathname);
+  }
+
+  let verified = false;
+  if (mode === 'admin' && urlKey) {
+    verified = await verifyAdminKey(urlKey);
+    if (verified) sessionStorage.setItem('adminToken', urlKey);
+  } else if (sessionStorage.getItem('adminMode') === 'true') {
+    const storedToken = sessionStorage.getItem('adminToken');
+    verified = !!storedToken && await verifyAdminKey(storedToken);
+  }
+
+  isAdminMode = verified;
+  if (isAdminMode) {
+    sessionStorage.setItem('adminMode', 'true');
+  } else {
+    sessionStorage.removeItem('adminMode');
+    sessionStorage.removeItem('adminToken');
   }
 
   if (!isAdminMode && mode === 'admin') {
@@ -263,7 +251,6 @@ async function adminFetch(url, options = {}) {
 
 async function init() {
   initAdminLogin();
-  initAdminMode();
   initTooltip();
   initSidebar();
   initAdmin();
