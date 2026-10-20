@@ -19,7 +19,23 @@ if (!ADMIN_KEY) {
   throw new Error('ADMIN_KEY が設定されていません。.env に ADMIN_KEY を設定してから起動してください。');
 }
 
+// リバースプロキシの段数（例: 1）。未設定なら従来どおり（プロキシを信頼しない）
+// 設定すると req.ip を X-Forwarded-For から取るため、ログイン失敗の制限が利用者ごとに効く
+// 注意: プロキシを経由しない環境で設定すると、X-Forwarded-For を偽装されて制限を回避されうる
+const TRUST_PROXY_RAW = process.env.TRUST_PROXY;
+let trustProxyHops = null;
+if (TRUST_PROXY_RAW !== undefined && TRUST_PROXY_RAW.trim() !== '') {
+  trustProxyHops = Number(TRUST_PROXY_RAW.trim());
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) {
+    throw new Error('TRUST_PROXY は 0 以上の整数で指定してください（例: 1）。');
+  }
+}
+
 const app = express();
+
+if (trustProxyHops !== null) {
+  app.set('trust proxy', trustProxyHops);
+}
 
 // ===== 管理者認証 =====
 
