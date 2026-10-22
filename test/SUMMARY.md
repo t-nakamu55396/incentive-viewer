@@ -10,7 +10,7 @@
 
 ### 1. テストケース定義ドキュメント
 
-#### `/test/test_cases.md` (メインドキュメント)
+#### `/test/MANUAL_UI_TEST_CASES.md` (メインドキュメント)
 - **内容:** 全127テストケースの仕様書
 - **構成:**
   - TC-PUB-001～025: 一般公開画面（25項目）
@@ -143,7 +143,7 @@ npm start
 ```
 
 ### ステップ 2: テスト選択（1分）
-- `/test/test_cases.md` から実行するテストを選択
+- `/test/MANUAL_UI_TEST_CASES.md` から実行するテストを選択
 
 ### ステップ 3: テスト実行（30分～2時間）
 - テストケースに従ってブラウザ操作
@@ -182,7 +182,7 @@ npm start
 
 2. **テスト選択**
    ```
-   test_cases.md からテスト番号を選択
+   MANUAL_UI_TEST_CASES.md からテスト番号を選択
    例: TC-PUB-001 を実行する場合、該当セクションを開く
    ```
 
@@ -228,7 +228,7 @@ npm start
 
 | ファイル | 用途 | 対象者 |
 |--------|------|--------|
-| `test_cases.md` | テスト仕様書 | テスター、開発者 |
+| `MANUAL_UI_TEST_CASES.md` | テスト仕様書 | テスター、開発者 |
 | `TEST_EXECUTION_GUIDE.md` | 実行手順書 | テスター |
 | `TEST_EXECUTION_LOG.md` | 実行記録テンプレート | テスター |
 | `README.md` | 全体ガイド | 全員 |
@@ -240,7 +240,7 @@ npm start
 
 1. **最初に:** `README.md` を読む（全体像把握、5分）
 2. **次に:** `TEST_EXECUTION_GUIDE.md` を読む（実行前準備、10分）
-3. **実行前:** `test_cases.md` で対象テストを確認（5分）
+3. **実行前:** `MANUAL_UI_TEST_CASES.md` で対象テストを確認（5分）
 4. **実行時:** `TEST_EXECUTION_LOG.md` に結果を記入（テスト中）
 5. **参考:** トラブル時は `TEST_EXECUTION_GUIDE.md` のQ&Aを参照
 
@@ -252,7 +252,7 @@ npm start
 → `TEST_EXECUTION_GUIDE.md` のトラブルシューティングセクションを参照
 
 ### テストケースの追加・修正
-→ `test_cases.md` に新規セクションを追加
+→ `MANUAL_UI_TEST_CASES.md` に新規セクションを追加
 
 ### テストデータの拡充
 → `/test/data/` に新規ディレクトリ作成、CSVを配置

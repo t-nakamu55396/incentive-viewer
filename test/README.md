@@ -5,7 +5,7 @@
 ```
 /test/
 ├── README.md                    # このファイル
-├── test_cases.md                # 全テストケース一覧（114テスト）
+├── MANUAL_UI_TEST_CASES.md                # 手動UIテストケース一覧（124テスト）
 ├── TEST_EXECUTION_GUIDE.md      # テスト実行ガイド・詳細手順
 └── data/
     ├── TC-CSV-004/              # CSV取込テスト用データ
@@ -34,7 +34,7 @@ npm start
 - **管理者モード**: http://localhost:3000?mode=admin&key=Incentive2026
 
 ### 3. テストケースの選択と実行
-`/test/test_cases.md` から実行するテストを選択し、`TEST_EXECUTION_GUIDE.md` に従って手動実行
+`/test/MANUAL_UI_TEST_CASES.md` から実行するテストを選択し、`TEST_EXECUTION_GUIDE.md` に従って手動実行
 
 ---
 
@@ -43,7 +43,7 @@ npm start
 ### for テスト担当者
 
 #### ステップ 1: テストケースの把握
-1. `/test/test_cases.md` を開く
+1. `/test/MANUAL_UI_TEST_CASES.md` を開く
 2. テストカテゴリ（TC-PUB-xxx, TC-ADMIN-xxx等）ごとに内容を読む
 3. 必要なテストケースを選択
 
