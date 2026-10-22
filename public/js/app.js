@@ -3390,6 +3390,10 @@ async function saveEmployeeOverrides() {
     return;
   }
 
+  // 上長加減点コメント（任意）
+  const managerBonusCommentEl = document.getElementById('modal-manager-bonus-comment');
+  const jochoKatenComment = managerBonusCommentEl ? managerBonusCommentEl.value.trim() : '';
+
   if (!isTarget && !outOfScopeReason) {
     alert('対象外を選択した場合、対象外理由を入力してください');
     return;
@@ -3442,6 +3446,7 @@ async function saveEmployeeOverrides() {
         targetType: targetType,
         outOfScopeReason: outOfScopeReason,
         jochoKaten: jochoKaten,
+        jochoKatenComment: jochoKatenComment,
         projectStatuses: projectStatuses, // Step 2: 工番ステータスを追加
       }),
     });
@@ -3580,6 +3585,12 @@ async function openEditModal(employeeId) {
 
   if (managerBonus) {
     managerBonus.value = emp['上長加点'] || 0;
+  }
+
+  // 上長加減点コメントを設定（未入力時は空欄）
+  const managerBonusComment = document.getElementById('modal-manager-bonus-comment');
+  if (managerBonusComment) {
+    managerBonusComment.value = emp['上長加減点コメント'] || '';
   }
 
   // 対象外理由を設定（Phase 3 改修）【v5.0.4修復: employee_master.json から取得】

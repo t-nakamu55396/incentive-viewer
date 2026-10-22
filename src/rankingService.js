@@ -524,6 +524,8 @@ function reload(mode = 'draft') {
         '不備': !isTarget,
         // 【v5.0.4修復】out_of_scope_reason を allEmployees に含める（詳細編集モーダル表示用）
         'out_of_scope_reason': deficiencyReason,
+        // 上長加減点コメント（モーダル入力値。overrides から取得、未入力は空文字）
+        '上長加減点コメント': empOverride.jochoKatenComment || '',
       };
 
       // Step 2: 工番明細を含める（モーダル表示用）

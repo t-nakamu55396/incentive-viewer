@@ -1293,7 +1293,7 @@ router.get('/admin/employee-master', (req, res) => {
 router.post('/admin/employee-master/update', async (req, res) => {
   setNoCacheHeaders(res);
   try {
-    const { empNo, targetType, outOfScopeReason, jochoKaten, projectStatuses = [] } = req.body;
+    const { empNo, targetType, outOfScopeReason, jochoKaten, jochoKatenComment, projectStatuses = [] } = req.body;
 
     // empNo バリデーション
     const empNoResult = validateString(empNo, { required: true, maxLength: 32 });
@@ -1325,6 +1325,16 @@ router.post('/admin/employee-master/update', async (req, res) => {
       if (!jochoResult.ok) {
         return res.status(400).json({ ok: false, error: `上長加減点: ${jochoResult.error}` });
       }
+    }
+
+    // jochoKatenComment バリデーション（任意・空文字可）
+    let validatedJochoComment;
+    if (jochoKatenComment !== undefined && jochoKatenComment !== null) {
+      const jochoCommentResult = validateString(jochoKatenComment, { maxLength: 200 });
+      if (!jochoCommentResult.ok) {
+        return res.status(400).json({ ok: false, error: `上長加減点コメント: ${jochoCommentResult.error}` });
+      }
+      validatedJochoComment = jochoCommentResult.value;
     }
 
     // projectStatuses バリデーション
@@ -1392,6 +1402,9 @@ router.post('/admin/employee-master/update', async (req, res) => {
     };
     if (jochoKaten !== undefined) {
       updates.johoKaten = jochoKaten;
+    }
+    if (validatedJochoComment !== undefined) {
+      updates.jochoKatenComment = validatedJochoComment;
     }
 
     try {

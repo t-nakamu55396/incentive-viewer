@@ -1029,6 +1029,18 @@ PORT=3001                            # リッスンポート番号
 - **テスト**: `tests/unit/employeeMasterBuilder.test.js` の UT-22・UT-25・UT-40 の期待値を更新。UT-52（CSV の警告）、UT-53・UT-54（Sheets の警告）、UT-55（Sheets の上長加点範囲）を追加。仕様書 `employeeMasterBuilder.spec.md` を同期
 - **確認**: Express の一時アプリで API ルーターに不正値を送信し、各文言を確認
 
+### v7.3.24（未リリース）：社員情報詳細モーダルに上長加減点コメント欄を追加
+
+- **【UI追加】社員情報詳細モーダルに「上長加減点コメント」欄を追加**（public/index.html、public/js/app.js）
+  - 位置：基本情報カードの 3 行目（1 行・任意）。既存の 2 行とフッターの配置は変更なし
+  - 最大 200 文字、未入力可。モーダルを開くと保存済みの値を表示し、保存ボタンで保存する
+- **【変更】保存 API**（routes/api.js `POST /api/admin/employee-master/update`）
+  - リクエストに `jochoKatenComment`（任意・文字列・200 文字以内）を追加。超過は 400 を返す
+  - 値は `unified_store.json` の `overrides.employees[empNo].jochoKatenComment` に保存（上長加減点 `johoKaten` と同じ経路）
+  - employee_master.json・CSV 出力（設計書_CSV出力機能仕様.md の項目）には影響しない
+- **【変更】社員データ**（src/rankingService.js）：`allEmployees` の各社員に `上長加減点コメント`（未入力は空文字）を追加し、モーダルの再表示に使う
+- **テスト**: 手動テスト `test/MANUAL_UI_TEST_CASES.md` テスト 16-14 を追加
+
 ### ADMIN_KEY 設定方法（v7.3.8）
 
 | 環境 | 設定方法 | 例 |
