@@ -12,7 +12,7 @@
 - **起動方法**: `npm start` または `npm run dev`
 - **URL**: http://localhost:3001
 - **技術スタック**: Node.js + Express + バニラ JavaScript + Tailwind CSS
-- **最新バージョン**: v7.3.20
+- **最新バージョン**: v7.3.21
 
 ---
 
@@ -978,6 +978,21 @@ PORT=3001                            # リッスンポート番号
   - 0 件・検索失敗・クリア時の扱いは「機能説明」の仕様を参照
   - 不具合修正: 工番情報検索の件数が表示されない問題（要素 ID の不一致 `search-work-count` → `search-count-work`）を同バージョンで修正
 - **テスト**: test/MANUAL_UI_TEST_CASES.md の「5. 検索件数表示（v7.3.20）」（テスト 5-1〜5-6）
+
+### v7.3.21：抽出データ(ALL).csv 取込時にも差異レポートを出力
+
+- **【追加】差異レポートの出力タイミングを拡張**
+  - 従来: 社員マスタ.csv 取込時のみ `generateMasterDiffReport()` を実行
+  - 変更後: 抽出データ(ALL).csv 取込時にも同じ判定・同じ出力先で実行（routes/api.js の抽出データ取込処理、未登録社員チェックの直後）
+  - 出力先: `data/draft/reports/master_diff_YYYYMMDDHHmmss.csv`（JST）
+  - 出力条件（両取込で共通）: 抽出データ(ALL).csv の社員番号（重複行は初回のみ）のうち、
+    - employee_master.json に存在しない社員 → 種別「未登録」
+    - 存在するが マスタ.dept_cd と 抽出データの「部署CD」が不一致 → 種別「部署不一致」
+  - 差異が 1 件も無い場合はファイルを作らない
+  - 取込結果の警告に `📄 差異レポートを出力しました: master_diff_YYYYMMDDHHmmss.csv` を追加（差異時のみ）
+- **注意**: 未登録社員が残っている間は、抽出データ(ALL).csv を取り込むたびに差異ファイルが作られる
+- **ファイル**: routes/api.js（抽出データ取込処理）
+- **テスト**: tests/unit/employeeMasterBuilder.test.js（単体テスト全体 34 件合格。取込 API の動作は手動確認で確認済み）
 
 ### ADMIN_KEY 設定方法（v7.3.8）
 

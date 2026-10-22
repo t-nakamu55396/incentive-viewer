@@ -910,6 +910,12 @@ router.post('/admin/upload', (req, res) => {
             );
           }
         }
+
+        // 差異レポート生成（社員マスタ.csv 取込時と同じ判定・出力先）
+        const diffReport = generateMasterDiffReport(DRAFT_DATA_DIR);
+        if (diffReport.diffReportPath) {
+          warnings.push(`📄 差異レポートを出力しました: ${path.basename(diffReport.diffReportPath)}`);
+        }
       } catch (err) {
         // 未登録社員検出エラーは警告に追加（致命的ではない）
         warnings.push(`⚠️ 未登録社員の検出に失敗しました: ${err.message}`);
