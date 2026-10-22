@@ -844,6 +844,16 @@ router.post('/admin/upload', (req, res) => {
           );
         }
 
+        // 社員マスタの登録人数（スプレッドシート連携と同じ基準）
+        let masterEmployeeCount = 0;
+        try {
+          const { loadEmployeeMaster } = require('../src/data/employeeMasterBuilder');
+          const master = loadEmployeeMaster(path.join(DRAFT_DATA_DIR, 'employee_master.json'));
+          masterEmployeeCount = Object.keys(master.employees || {}).length;
+        } catch (countErr) {
+          console.warn('[Upload] 社員マスタ登録人数の集計に失敗:', countErr.message);
+        }
+
         return res.json({
           ok: true,
           kind,
@@ -851,7 +861,7 @@ router.post('/admin/upload', (req, res) => {
           filename: filename || null,
           warnings,
           message: `社員マスタを更新しました（更新: ${updateCount}件、削除: ${deleteCount}件）`,
-          totalEmployees: data.totalEmployees,
+          masterEmployeeCount,
           generatedAt: data.generatedAt,
         });
       } catch (err) {

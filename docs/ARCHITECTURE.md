@@ -12,7 +12,7 @@
 - **起動方法**: `npm start` または `npm run dev`
 - **URL**: http://localhost:3001
 - **技術スタック**: Node.js + Express + バニラ JavaScript + Tailwind CSS
-- **最新バージョン**: v7.3.16
+- **最新バージョン**: v7.3.19
 
 ---
 
@@ -848,7 +848,7 @@ scripts/
 | `POST /api/admin/save-work-overrides` | POST | 工番対象制御保存 |
 | `POST /api/admin/masters/*` | POST | マスタ保存（品質・規模・部署・賞） |
 | `POST /api/admin/awardee-info` | POST | 受賞者情報保存 |
-| `POST /api/admin/upload` | POST | CSV アップロード |
+| `POST /api/admin/upload` | POST | CSV アップロード（社員マスタ.csv の成功応答は `masterEmployeeCount`、v7.3.19〜） |
 | `POST /api/admin/publish` | POST | 本番公開処理 |
 | `POST /api/admin/archive` | POST | アーカイブ保存 |
 | `POST /api/admin/start-new-period` | POST | 新期開始（overrides リセット） |
@@ -950,6 +950,15 @@ PORT=3001                            # リッスンポート番号
   - 注意: プロキシを経由しない環境で設定すると、IP を偽装されて制限を回避されうる
   - 修正ファイル: src/expressApp.js、.env.example
   - テスト: tests/trustProxy.test.js（5 件）
+
+### v7.3.19：社員マスタ.csv 取込の表示を「社員総数」（登録人数）に統一
+
+- **【変更】社員マスタ.csv 取込の成功メッセージを `社員総数: N名` に変更**
+  - 数値は社員マスタ（employee_master.json）の登録人数。スプレッドシート連携の表示と同じ基準
+  - 理由: 抽出データ(ALL).csv 未取込の時点では、ランキング件数が 0 になり、取込した社員数と一致しなかったため
+  - 応答: 社員マスタ.csv の場合は `masterEmployeeCount` を返し、`totalEmployees`（ランキング件数）は返さない。ほかの CSV は従来どおり `totalEmployees`
+  - 修正ファイル: routes/api.js（`POST /api/admin/upload` の社員マスタ処理）、public/js/app.js（取込成功メッセージ）
+  - ランキング対象者数はこのメッセージには表示しない（ランキング画面の件数は変更なし）
 
 ### ADMIN_KEY 設定方法（v7.3.8）
 

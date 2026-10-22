@@ -3005,7 +3005,7 @@ async function handleUpload(kind, zone, file) {
     }
 
     // 成功: 警告があれば併記しつつ、成功メッセージを表示
-    const extra = [`対象社員数: ${data.totalEmployees} 名`];
+    const extra = [`社員総数: ${data.masterEmployeeCount}名`];
     if (data.warnings && data.warnings.length) extra.push(...data.warnings.map((w) => `⚠️ ${w}`));
     showAlert(alertBox, 'success', `<b>${escapeHtml(data.label)} を更新しました。</b>下書きランキングを再集計しました。`, extra);
 
