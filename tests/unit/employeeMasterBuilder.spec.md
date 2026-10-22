@@ -67,7 +67,7 @@
 | **UT-22** | `updateEmployeeMasterFromCsv` | 正常系 | 区分 1 は追加・更新。対象 1 は「対象」、0 は「対象外」 | 2 名（対象・対象外） | 件数 2、対象の設定が正しい |
 | **UT-23** | `updateEmployeeMasterFromCsv` | エッジケース | 対象外で理由が空なら「(理由未設定)」と警告 | 理由なし | `(理由未設定)`、警告 |
 | **UT-24** | `updateEmployeeMasterFromCsv` | 正常系 | 区分 2 は既存社員を削除。存在しない社員は件数に含めない | 削除 2 件（1 件は存在しない） | `deleteCount:1` |
-| **UT-25** | `updateEmployeeMasterFromCsv` | エッジケース | 区分が空欄・その他の行は処理しない | 区分 空・9 | 件数 0、エラー無し |
+| **UT-25** | `updateEmployeeMasterFromCsv` | エッジケース | 区分が空欄・その他の行は処理しない。空欄以外の不正値は警告 | 区分 空・9 | 件数 0、エラー無し、警告は 9 の 1 件 |
 | **UT-26** | `updateEmployeeMasterFromCsv` | 異常系 | 区分 1 で必須項目が空の行はスキップし、エラーを記録 | 社員名など空 | 件数 0、エラーメッセージ |
 | **UT-27** | `updateEmployeeMasterFromCsv` | 異常系 | 列数が 8 未満の CSV は行ごとにエラー | 7 列 | `カラム数が不足` のエラー |
 | **UT-28** | `updateEmployeeMasterFromCsv` | 異常系 | 上長加点が数値でない・範囲外（±30 超）はスキップしエラー | `abc`、`31`、`-31` | 3 件のエラー、件数 0 |
@@ -76,6 +76,7 @@
 | **UT-31** | `updateEmployeeMasterFromCsv` | 正常系 | 新規社員で上長加点が空なら 0 | 新規 | `jocho_katen:0` |
 | **UT-32** | `updateEmployeeMasterFromCsv` | 異常系 | 既存マスタが壊れていれば警告を出して新規作成 | 壊れた JSON | 件数 1、警告 |
 | **UT-33** | `updateEmployeeMasterFromCsv` | 正常系 | generatedAt・updatedAt を付与し、一時ファイルを残さない | 1 名 | 日付形式、`.tmp` 無し |
+| **UT-52** | `updateEmployeeMasterFromCsv` | 異常系 | 区分が 1・2 以外、または対象が 0・1 以外の行は警告を出す（区分の空欄は警告しない） | 区分 9、対象 2 | 警告 2 件（行番号付き）、対象 2 は「対象外」 |
 
 ## 6. updateEmployeeMasterFromSheetObjects（オブジェクト配列からの反映）
 
@@ -87,7 +88,10 @@
 | **UT-37** | `updateEmployeeMasterFromSheetObjects` | 正常系 | 対象 0 で理由が空なら「(理由未設定)」 | 理由なし | `(理由未設定)` |
 | **UT-38** | `updateEmployeeMasterFromSheetObjects` | 正常系 | 区分 2 は既存社員を削除 | 削除 1 件 | `deleteCount:1` |
 | **UT-39** | `updateEmployeeMasterFromSheetObjects` | 異常系 | 必須項目が空の区分 1 行はスキップし、エラーを記録 | 社員名なし | 件数 0、エラー |
-| **UT-40** | `updateEmployeeMasterFromSheetObjects` | 仕様確認 | 上長加点が数値でなくても 0 として取り込み、エラーにしない（CSV 版との違い） | `abc` | 0、エラー無し |
+| **UT-40** | `updateEmployeeMasterFromSheetObjects` | 異常系 | 上長加点が数値でない行はスキップし、エラーを記録（CSV 版と同じ） | `abc` | 件数 0、エラー 1 件 |
+| **UT-55** | `updateEmployeeMasterFromSheetObjects` | 境界値 | 上長加点が範囲外（±30 超）の行はスキップしエラー。±30 は有効 | `31`、`-31`、`30`、`-30` | 件数 2、エラー 2 件、±30 は取り込み |
+| **UT-53** | `updateEmployeeMasterFromSheetObjects` | 異常系 | 区分が 1・2 以外、または対象が 0・1 以外の行は警告を出す（CSV 版と同じ） | 区分 9、対象 2 | 警告 2 件（行番号付き） |
+| **UT-54** | `updateEmployeeMasterFromSheetObjects` | エッジケース | 区分が空欄の行と対象=0 の行は警告を出さない | 区分 空、対象 0 | 警告 0 件 |
 
 ## 7. updateEmployeeMasterFromSpreadsheetUrl（スプレッドシート取得）
 

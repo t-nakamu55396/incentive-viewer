@@ -2785,12 +2785,17 @@ async function handleSyncSpreadsheetOAuth() {
       return;
     }
 
-    // 成功
+    // 成功（警告があれば表示する）
+    const warningLines = (data.warnings || []).map((w) => `⚠️ ${w}`);
     showAlert(alertBox, 'success', `<b>✨ 社員マスタを更新しました</b>`, [
       `更新: ${data.updateCount}件`,
       `削除: ${data.deleteCount}件`,
       `社員総数: ${data.totalEmployees}名`,
+      ...warningLines,
     ]);
+
+    // 警告がある場合は表示を残すため自動リロードしない
+    if (warningLines.length > 0) return;
 
     // 画面を自動リロード（3秒後）
     setTimeout(() => {
@@ -2847,12 +2852,17 @@ async function handleSyncSpreadsheet() {
       return;
     }
 
-    // 成功
+    // 成功（警告があれば表示する）
+    const warningLines = (data.warnings || []).map((w) => `⚠️ ${w}`);
     showAlert(alertBox, 'success', `<b>✨ 社員マスタを更新しました</b>`, [
       `更新: ${data.updateCount}件`,
       `削除: ${data.deleteCount}件`,
       `社員総数: ${data.totalEmployees}名`,
+      ...warningLines,
     ]);
+
+    // 警告がある場合は表示を残すため自動リロードしない
+    if (warningLines.length > 0) return;
 
     // 画面を自動リロード（3秒後）
     setTimeout(() => {

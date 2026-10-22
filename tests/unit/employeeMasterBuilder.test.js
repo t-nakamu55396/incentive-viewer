@@ -142,7 +142,7 @@ describe('employeeMasterBuilder.js ユニットテスト', () => {
       ]);
       const out = path.join(dir, 'm.json');
       const result = updateEmployeeMasterFromCsv(csv, out);
-      expect(result).toEqual({ updateCount: 2, deleteCount: 0, errors: [] });
+      expect(result).toEqual({ updateCount: 2, deleteCount: 0, errors: [], warnings: [] });
       const { employees } = JSON.parse(fs.readFileSync(out, 'utf8'));
       expect(employees.E001).toEqual({
         emp_no: 'E001', emp_name: '山田', dept_cd: 'GB20', skill_position: 'PL',
@@ -177,7 +177,12 @@ describe('employeeMasterBuilder.js ユニットテスト', () => {
       const csv = writeCsv(dir, 'upd.csv', [HDR_UPDATE, ['', 'E001', '山田', 'GB20', 'PL', '1', '', ''], ['9', 'E002', '佐藤', 'HC10', 'PM', '1', '', '']]);
       const out = path.join(dir, 'm.json');
       const result = updateEmployeeMasterFromCsv(csv, out);
-      expect(result).toEqual({ updateCount: 0, deleteCount: 0, errors: [] });
+      expect(result).toEqual({
+        updateCount: 0,
+        deleteCount: 0,
+        errors: [],
+        warnings: ['行 2: 区分の値が不正です（9）- 処理しません'],
+      });
       expect(JSON.parse(fs.readFileSync(out, 'utf8')).employees).toEqual({});
     });
 
@@ -271,6 +276,22 @@ describe('employeeMasterBuilder.js ユニットテスト', () => {
       expect(saved.updatedAt).toBeDefined();
       expect(fs.existsSync(`${out}.tmp`)).toBe(false);
     });
+
+    test('UT-52: 区分が 1・2 以外、または対象が 0・1 以外の行は警告を出すこと（区分の空欄は警告しない）', () => {
+      const dir = freshDir();
+      const csv = writeCsv(dir, 'upd.csv', [
+        HDR_UPDATE,
+        ['9', 'E001', '山田', 'GB20', 'PL', '1', '', ''],
+        ['1', 'E002', '佐藤', 'GB20', 'PL', '2', '', ''],
+      ]);
+      const out = path.join(dir, 'm.json');
+      const result = updateEmployeeMasterFromCsv(csv, out);
+      expect(result.warnings).toEqual([
+        '行 1: 区分の値が不正です（9）- 処理しません',
+        '行 2: 対象の値が不正です（2）- 対象外として取り込みます',
+      ]);
+      expect(JSON.parse(fs.readFileSync(out, 'utf8')).employees.E002.target_type).toBe('対象外');
+    });
   });
 
   // ===== 5. updateEmployeeMasterFromSheetObjects（Sheets のオブジェクト配列） =====
@@ -335,15 +356,66 @@ describe('employeeMasterBuilder.js ユニットテスト', () => {
       expect(result.errors).toEqual(['行 1: 必須項目が空欄です（社員名）- スキップします']);
     });
 
-    test('UT-40: 上長加点が数値でない場合は 0 になり、エラーにはならないこと（CSV 版との違い・仕様確認）', async () => {
+    test('UT-40: 上長加点が数値でない行はスキップし、エラーを記録すること（CSV 版と同じ）', async () => {
       const dir = freshDir();
       const out = path.join(dir, 'm.json');
       const result = await updateEmployeeMasterFromSheetObjects(
         [{ 区分: '1', 社員番号: 'E001', 社員名: '山田', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '1', 上長加点: 'abc' }],
         out
       );
-      expect(result.errors).toEqual([]);
-      expect(JSON.parse(fs.readFileSync(out, 'utf8')).employees.E001.jocho_katen).toBe(0);
+      expect(result.updateCount).toBe(0);
+      expect(result.errors).toEqual(['行 1: 上長加点が数値ではありません（abc）- スキップします']);
+      expect(JSON.parse(fs.readFileSync(out, 'utf8')).employees.E001).toBeUndefined();
+    });
+
+    test('UT-55: 上長加点が範囲外（±30 超）の行はスキップし、エラーを記録すること（境界 ±30 は有効）', async () => {
+      const dir = freshDir();
+      const out = path.join(dir, 'm.json');
+      const base = { 区分: '1', 社員名: '山田', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '1' };
+      const result = await updateEmployeeMasterFromSheetObjects(
+        [
+          { ...base, 社員番号: 'E001', 上長加点: '31' },
+          { ...base, 社員番号: 'E002', 上長加点: '-31' },
+          { ...base, 社員番号: 'E003', 上長加点: '30' },
+          { ...base, 社員番号: 'E004', 上長加点: '-30' },
+        ],
+        out
+      );
+      expect(result.updateCount).toBe(2);
+      expect(result.errors).toEqual([
+        '行 1: 上長加点の値が範囲外です（31、-30～+30の範囲で指定）- スキップします',
+        '行 2: 上長加点の値が範囲外です（-31、-30～+30の範囲で指定）- スキップします',
+      ]);
+      const { employees } = JSON.parse(fs.readFileSync(out, 'utf8'));
+      expect(employees.E003.jocho_katen).toBe(30);
+      expect(employees.E004.jocho_katen).toBe(-30);
+    });
+
+    test('UT-53: 区分が 1・2 以外、または対象が 0・1 以外の行は警告を出すこと（CSV 版と同じ）', async () => {
+      const dir = freshDir();
+      const result = await updateEmployeeMasterFromSheetObjects(
+        [
+          { 区分: '9', 社員番号: 'E001', 社員名: '山田', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '1' },
+          { 区分: '1', 社員番号: 'E002', 社員名: '佐藤', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '2' },
+        ],
+        path.join(dir, 'm.json')
+      );
+      expect(result.warnings).toEqual([
+        '行 1: 区分の値が不正です（9）- 処理しません',
+        '行 2: 対象の値が不正です（2）- 対象外として取り込みます',
+      ]);
+    });
+
+    test('UT-54: 区分が空欄の行と対象=0 の行では警告を出さないこと', async () => {
+      const dir = freshDir();
+      const result = await updateEmployeeMasterFromSheetObjects(
+        [
+          { 区分: '', 社員番号: 'E001', 社員名: '山田', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '1' },
+          { 区分: '1', 社員番号: 'E002', 社員名: '佐藤', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '0', 対象外理由: '休職' },
+        ],
+        path.join(dir, 'm.json')
+      );
+      expect(result.warnings).toEqual([]);
     });
   });
 

@@ -88,7 +88,7 @@ function loadEmployeeMaster(filePath) {
  *
  * @param {string} csvPath - 社員マスタ.csv のパス
  * @param {string} masterJsonPath - employee_master.json のパス
- * @returns {{updateCount: number, deleteCount: number, errors: string[]}}
+ * @returns {{updateCount: number, deleteCount: number, errors: string[], warnings: string[]}}
  */
 function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
   if (!fs.existsSync(csvPath)) {
@@ -117,6 +117,7 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
   let updateCount = 0;
   let deleteCount = 0;
   const errors = [];
+  const warnings = [];
 
   for (let rowIndex = 0; rowIndex < records.length; rowIndex++) {
     const record = records[rowIndex];
@@ -141,8 +142,13 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
     const reason = String(columns[6] || '').trim();
     const jochoKatenStr = String(columns[7] || '').trim();
 
-    // 区分が空欄またはその他の値はスキップ
+    // 区分が空欄はスキップ（空白=スキップ）。空欄以外の 1・2 以外は不正値として警告し、スキップする
     if (kind !== '1' && kind !== '2') {
+      if (kind) {
+        const msg = `行 ${rowIndex + 1}: 区分の値が不正です（${kind}）- 処理しません`;
+        warnings.push(msg);
+        console.warn(msg);
+      }
       continue;
     }
 
@@ -203,6 +209,13 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
       }
 
       // マージ処理（既存値を維持する項目がある場合）
+      // 対象は 0（対象外）・1（対象）以外を不正値として警告する。対象外として取り込む
+      if (target !== '0' && target !== '1') {
+        const msg = `行 ${rowIndex + 1}: 対象の値が不正です（${target}）- 対象外として取り込みます`;
+        warnings.push(msg);
+        console.warn(msg);
+      }
+
       master.employees[empNo] = {
         emp_no: empNo,
         emp_name: empName || (existingEmployee?.emp_name || ''),
@@ -251,7 +264,7 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
     console.warn(`[社員マスタ更新] バリデーションエラー: ${errors.length}件`);
   }
 
-  return { updateCount, deleteCount, errors };
+  return { updateCount, deleteCount, errors, warnings };
 }
 
 /**
@@ -377,7 +390,7 @@ function generateMasterDiffReport(draftDir) {
  *
  * @param {string} spreadsheetUrl - スプレッドシート共有URL（例：https://docs.google.com/spreadsheets/d/1abc...xyz/edit）
  * @param {string} masterJsonPath - employee_master.json の出力パス
- * @returns {Promise<{ok: boolean, updateCount: number, deleteCount: number, errors: string[], message: string}>}
+ * @returns {Promise<{ok: boolean, updateCount: number, deleteCount: number, errors: string[], warnings: string[], message: string}>}
  */
 async function updateEmployeeMasterFromSpreadsheetUrl(spreadsheetUrl, masterJsonPath) {
   try {
@@ -433,6 +446,7 @@ async function updateEmployeeMasterFromSpreadsheetUrl(spreadsheetUrl, masterJson
         updateCount: result.updateCount,
         deleteCount: result.deleteCount,
         errors: result.errors,
+        warnings: result.warnings,
         message: `Googleスプレッドシートから社員マスタを更新しました（更新: ${result.updateCount}件、削除: ${result.deleteCount}件）`,
       };
     } finally {
@@ -467,7 +481,7 @@ async function updateEmployeeMasterFromSpreadsheetUrl(spreadsheetUrl, masterJson
  *
  * @param {Array<Object>} records - スプレッドシートから取得したレコード配列
  * @param {string} masterJsonPath - employee_master.json の出力パス
- * @returns {Promise<{ok: boolean, updateCount: number, deleteCount: number, errors: string[], message: string}>}
+ * @returns {Promise<{ok: boolean, updateCount: number, deleteCount: number, errors: string[], warnings: string[], message: string}>}
  */
 async function updateEmployeeMasterFromSheetObjects(records, masterJsonPath) {
   try {
@@ -505,6 +519,7 @@ async function updateEmployeeMasterFromSheetObjects(records, masterJsonPath) {
     let updateCount = 0;
     let deleteCount = 0;
     const errors = [];
+    const warnings = [];
 
     // Sheets レコードを CSV フォーマットと同じ方法で処理
     for (let rowIndex = 0; rowIndex < records.length; rowIndex++) {
@@ -519,8 +534,13 @@ async function updateEmployeeMasterFromSheetObjects(records, masterJsonPath) {
       const reason = String(record['対象外理由'] || '').trim();
       const jochoKatenStr = String(record['上長加点'] || '').trim();
 
-      // 区分が空欄またはその他の値はスキップ
+      // 区分が空欄はスキップ（空白=スキップ）。空欄以外の 1・2 以外は不正値として警告し、スキップする
       if (kind !== '1' && kind !== '2') {
+        if (kind) {
+          const msg = `行 ${rowIndex + 1}: 区分の値が不正です（${kind}）- 処理しません`;
+          warnings.push(msg);
+          console.warn(msg);
+        }
         continue;
       }
 
@@ -560,16 +580,34 @@ async function updateEmployeeMasterFromSheetObjects(records, masterJsonPath) {
           }
         }
 
-        // 上長加点を数値変換（空欄の場合は既存値または0）
+        // 上長加点を数値変換・範囲チェック（-30～+30）。空欄の場合は既存値または0
         let jochoKaten = 0;
         if (jochoKatenStr) {
           const parsed = parseInt(jochoKatenStr, 10);
-          jochoKaten = Number.isNaN(parsed) ? 0 : parsed;
+          if (Number.isNaN(parsed)) {
+            const msg = `行 ${rowIndex + 1}: 上長加点が数値ではありません（${jochoKatenStr}）- スキップします`;
+            errors.push(msg);
+            console.warn(msg);
+            continue;
+          } else if (parsed < -30 || parsed > 30) {
+            const msg = `行 ${rowIndex + 1}: 上長加点の値が範囲外です（${parsed}、-30～+30の範囲で指定）- スキップします`;
+            errors.push(msg);
+            console.warn(msg);
+            continue;
+          }
+          jochoKaten = parsed;
         } else if (isExisting && existingEmployee.jocho_katen !== undefined) {
           jochoKaten = existingEmployee.jocho_katen;
         }
 
         // マージ処理（既存値を維持する項目がある場合）
+        // 対象は 0（対象外）・1（対象）以外を不正値として警告する。対象外として取り込む
+        if (target !== '0' && target !== '1') {
+          const msg = `行 ${rowIndex + 1}: 対象の値が不正です（${target}）- 対象外として取り込みます`;
+          warnings.push(msg);
+          console.warn(msg);
+        }
+
         master.employees[empNo] = {
           emp_no: empNo,
           emp_name: empName || (existingEmployee?.emp_name || ''),
@@ -623,6 +661,7 @@ async function updateEmployeeMasterFromSheetObjects(records, masterJsonPath) {
       updateCount,
       deleteCount,
       errors,
+      warnings,
       message: `スプレッドシートから社員マスタを更新しました（更新: ${updateCount}件、削除: ${deleteCount}件）`,
     };
   } catch (err) {

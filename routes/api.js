@@ -855,7 +855,7 @@ router.post('/admin/upload', (req, res) => {
       // 社員マスタ.csv の特別処理: employee_master.json に統合
       try {
         const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
-        const { updateCount, deleteCount, errors: csvErrors } = updateEmployeeMasterFromCsv(tmpPath, masterJsonPath);
+        const { updateCount, deleteCount, errors: csvErrors, warnings: csvWarnings } = updateEmployeeMasterFromCsv(tmpPath, masterJsonPath);
 
         // 一時ファイルを削除（CSV ファイル自体は保存しない）
         fs.unlinkSync(tmpPath);
@@ -874,6 +874,9 @@ router.post('/admin/upload', (req, res) => {
         // CSVのエラーを warnings に追加
         if (csvErrors && csvErrors.length > 0) {
           warnings.push(...csvErrors);
+        }
+        if (csvWarnings && csvWarnings.length > 0) {
+          warnings.push(...csvWarnings);
         }
 
         if (diffReport) {
@@ -1546,6 +1549,7 @@ router.post('/admin/employee-master/sync-spreadsheet', async (req, res) => {
       ok: true,
       updateCount: result.updateCount,
       deleteCount: result.deleteCount,
+      warnings: [...(result.errors || []), ...(result.warnings || [])],
       totalEmployees,
       message: `${result.message}（社員総数: ${totalEmployees}名）`,
     });
@@ -1706,6 +1710,7 @@ router.post('/admin/employee-master/sync-spreadsheet-oauth', async (req, res) =>
       ok: true,
       updateCount: result.updateCount,
       deleteCount: result.deleteCount,
+      warnings: [...(result.errors || []), ...(result.warnings || [])],
       totalEmployees,
       message: `${result.message}（社員総数: ${totalEmployees}名）`,
     });
