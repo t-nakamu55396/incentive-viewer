@@ -3119,6 +3119,12 @@ function initDataSearch() {
   });
 }
 
+/** 検索件数を表示（null 指定で非表示） */
+function setSearchCount(elementId, count) {
+  const el = document.getElementById(elementId);
+  if (el) el.textContent = count === null ? '' : `検索結果件数：${count}件`;
+}
+
 /** 検索を実行 */
 async function performSearch() {
   const deptCd = document.getElementById('search-dept-cd')?.value.trim() || '';
@@ -3143,6 +3149,7 @@ async function performSearch() {
     console.error('下書きデータの取得に失敗:', err);
     resultsBody.innerHTML = '<tr><td colspan="6" class="px-4 py-4 text-center text-red-600">データ取得に失敗しました</td></tr>';
     resultsContainer.classList.remove('hidden');
+    setSearchCount('search-count-employee', null);
     return;
   }
 
@@ -3180,6 +3187,9 @@ async function performSearch() {
 
   // ソート処理（ユーザーがヘッダーをクリックした場合）
   filtered = sortTableData(filtered, 'employee');
+
+  // 検索件数を表示
+  setSearchCount('search-count-employee', filtered.length);
 
   // 結果を表示
   if (filtered.length === 0) {
@@ -4976,6 +4986,7 @@ async function searchInspectionDetails() {
     const data = await res.json();
     if (!res.ok || !data.ok) {
       alert('❌ 検索に失敗しました: ' + (data.error || '不明なエラー'));
+      setSearchCount('search-count-inspection', null);
       return;
     }
 
@@ -4989,9 +5000,11 @@ async function searchInspectionDetails() {
     // ソート処理（v5.2.0）
     const sortedDetails = sortTableData(normalizedDetails, 'inspection');
     renderInspectionTable(sortedDetails);
+    setSearchCount('search-count-inspection', sortedDetails.length);
     document.getElementById('search-inspection-results-container').classList.remove('hidden');
   } catch (err) {
     alert('検索中にエラーが発生しました: ' + err.message);
+    setSearchCount('search-count-inspection', null);
   }
 }
 
@@ -7093,6 +7106,7 @@ async function searchWorkNo() {
 
     if (!res.ok || !data.ok) {
       alert('❌ 工番検索に失敗しました: ' + (data.error || '不明なエラー'));
+      setSearchCount('search-count-work', null);
       return;
     }
 
@@ -7109,6 +7123,7 @@ async function searchWorkNo() {
   } catch (err) {
     console.error('工番検索エラー:', err);
     alert('❌ エラーが発生しました: ' + err.message);
+    setSearchCount('search-count-work', null);
   }
 }
 
@@ -7118,6 +7133,8 @@ async function searchWorkNo() {
 function renderWorkSearchResults(results) {
   const container = document.getElementById('search-work-results-container');
   const tbody = document.getElementById('search-work-results-body');
+
+  setSearchCount('search-count-work', results ? results.length : 0);
 
   if (!results || results.length === 0) {
     container.classList.add('hidden');
