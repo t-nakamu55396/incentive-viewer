@@ -984,13 +984,14 @@ PORT=3001                            # リッスンポート番号
 - **【追加】差異レポートの出力タイミングを拡張**
   - 従来: 社員マスタ.csv 取込時のみ `generateMasterDiffReport()` を実行
   - 変更後: 抽出データ(ALL).csv 取込時にも同じ判定・同じ出力先で実行（routes/api.js の抽出データ取込処理、未登録社員チェックの直後）
-  - 出力先: `data/draft/reports/master_diff_YYYYMMDDHHmmss.csv`（JST）
+  - 出力: サーバにファイルは残さない。CSV（UTF-8 BOM 付き）を取込レスポンスの `diffReport.csvBase64` で返し、`public/js/app.js` の `handleUpload()` が `saveCsvFile()` で PC 側に保存させる（ファイル名 `master_diff_YYYYMMDDHHmmss.csv`、JST）
+  - 【変更】`generateMasterDiffReport()` はファイルを書かず、`{ ok, csvText, filename, unregisteredCount, deptMismatchCount }` を返す。`data/draft/reports/` は作成しない
   - 出力条件（両取込で共通）: 抽出データ(ALL).csv の社員番号（重複行は初回のみ）のうち、
     - employee_master.json に存在しない社員 → 種別「未登録」
     - 存在するが マスタ.dept_cd と 抽出データの「部署CD」が不一致 → 種別「部署不一致」
   - 差異が 1 件も無い場合はファイルを作らない
-  - 取込結果の警告に `📄 差異レポートを出力しました: master_diff_YYYYMMDDHHmmss.csv` を追加（差異時のみ）
-- **注意**: 未登録社員が残っている間は、抽出データ(ALL).csv を取り込むたびに差異ファイルが作られる
+  - 取込結果の警告に `📄 差異レポートをダウンロードします: master_diff_YYYYMMDDHHmmss.csv` を追加（差異時のみ）
+- **注意**: 未登録社員が残っている間は、抽出データ(ALL).csv を取り込むたびに差異レポートがダウンロードされる
 - **ファイル**: routes/api.js（抽出データ取込処理）
 - **テスト**: tests/unit/employeeMasterBuilder.test.js（単体テスト全体 34 件合格。取込 API の動作は手動確認で確認済み）
 

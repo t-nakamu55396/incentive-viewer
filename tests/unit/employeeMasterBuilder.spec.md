@@ -104,10 +104,10 @@
 
 | ケースID | 対象関数 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **UT-47** | `generateMasterDiffReport` | 仕様確認 | 抽出データ(ALL).csv が無ければ ok=false。reports フォルダは作成 | ファイル無し | `ok:false`、`reports` フォルダあり |
-| **UT-48** | `generateMasterDiffReport` | 正常系 | 抽出データ(ALL).csv の未登録・部署不一致（列「部署CD」）を検出し、CSV レポートを出力 | 未登録 1 名、部署不一致 1 名 | 件数、CSV の行内容 |
+| **UT-47** | `generateMasterDiffReport` | 仕様確認 | 抽出データ(ALL).csv が無ければ ok=false。reports フォルダも作らない（v7.3.21 以降） | ファイル無し | `ok:false`、`csvText:null`、`reports` フォルダなし |
+| **UT-48** | `generateMasterDiffReport` | 正常系 | 抽出データ(ALL).csv の未登録・部署不一致（列「部署CD」）を検出し、BOM 付き CSV の内容を返す（ファイルは作らない） | 未登録 1 名、部署不一致 1 名 | 件数、`filename`、`csvText` の先頭 BOM・行内容、`reports` フォルダなし |
 | **UT-49** | `generateMasterDiffReport` | エッジケース | 同じ社員番号が複数行あっても 1 回だけ判定 | 重複行 | 未登録 1 件 |
-| **UT-50** | `generateMasterDiffReport` | 正常系 | 差異が無ければ ok=true で、レポートを作らない | 一致 | `diffReportPath:null` |
+| **UT-50** | `generateMasterDiffReport` | 正常系 | 差異が無ければ ok=true で、`csvText:null`、ファイルも作らない | 一致 | `csvText:null`、`filename:null`、`reports` フォルダなし |
 
 ## 9. エクスポート
 

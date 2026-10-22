@@ -406,14 +406,14 @@ describe('employeeMasterBuilder.js ユニットテスト', () => {
 
   // ===== 7. generateMasterDiffReport（差異レポート） =====
   describe('generateMasterDiffReport()', () => {
-    test('UT-47: 抽出データ(ALL).csv が無い場合は ok=false を返し、reports フォルダは作成すること（仕様確認）', () => {
+    test('UT-47: 抽出データ(ALL).csv が無い場合は ok=false を返し、reports フォルダも作らないこと', () => {
       const dir = freshDir();
       const result = generateMasterDiffReport(dir);
-      expect(result).toEqual({ ok: false, diffReportPath: null, unregisteredCount: 0, deptMismatchCount: 0 });
-      expect(fs.existsSync(path.join(dir, 'reports'))).toBe(true);
+      expect(result).toEqual({ ok: false, csvText: null, filename: null, unregisteredCount: 0, deptMismatchCount: 0 });
+      expect(fs.existsSync(path.join(dir, 'reports'))).toBe(false);
     });
 
-    test('UT-48: マスタに未登録の社員と、部署が不一致の社員を検出し、CSV レポートを出力すること', () => {
+    test('UT-48: マスタに未登録の社員と、部署が不一致の社員を検出し、BOM 付き CSV の内容を返すこと（ファイルは作らない）', () => {
       const dir = freshDir();
       writeCsv(dir, '抽出データ(ALL).csv', [
         ['社員番号', '社員名', '部署CD'],
@@ -429,12 +429,14 @@ describe('employeeMasterBuilder.js ユニットテスト', () => {
       });
       const result = generateMasterDiffReport(dir);
       expect(result).toMatchObject({ ok: true, unregisteredCount: 1, deptMismatchCount: 1 });
-      expect(result.diffReportPath).toMatch(/master_diff_\d{14}\.csv$/);
-      const lines = fs.readFileSync(result.diffReportPath, 'utf8').split('\n');
+      expect(result.filename).toMatch(/^master_diff_\d{14}\.csv$/);
+      expect(result.csvText.charCodeAt(0)).toBe(0xfeff); // UTF-8 BOM
+      const lines = result.csvText.slice(1).split('\n');
       expect(lines[0]).toBe('"種別","社員番号","社員名","部署CD","マスタ部署CD","不一致内容"');
       expect(lines[1]).toBe('"未登録","E002","佐藤","HC10","","マスタに未登録"');
       expect(lines[2]).toBe('"部署不一致","E003","鈴木","GB20","GB99","抽出データ: GB20 vs マスタ: GB99"');
       expect(lines).toHaveLength(3);
+      expect(fs.existsSync(path.join(dir, 'reports'))).toBe(false);
     });
 
     test('UT-49: 同じ社員番号が複数行ある場合は 1 回だけ判定すること', () => {
@@ -444,13 +446,13 @@ describe('employeeMasterBuilder.js ユニットテスト', () => {
       expect(generateMasterDiffReport(dir).unregisteredCount).toBe(1);
     });
 
-    test('UT-50: 差異がない場合は ok=true で、レポートファイルを作らないこと', () => {
+    test('UT-50: 差異がない場合は ok=true で、CSV 内容を返さず、ファイルも作らないこと', () => {
       const dir = freshDir();
       writeCsv(dir, '抽出データ(ALL).csv', [['社員番号', '社員名', '部署CD'], ['E001', '山田', 'GB20']]);
       writeJson(dir, 'employee_master.json', { employees: { E001: existingEmp({ dept_cd: 'GB20' }) } });
       const result = generateMasterDiffReport(dir);
-      expect(result).toEqual({ ok: true, diffReportPath: null, unregisteredCount: 0, deptMismatchCount: 0 });
-      expect(fs.readdirSync(path.join(dir, 'reports'))).toEqual([]);
+      expect(result).toEqual({ ok: true, csvText: null, filename: null, unregisteredCount: 0, deptMismatchCount: 0 });
+      expect(fs.existsSync(path.join(dir, 'reports'))).toBe(false);
     });
   });
 

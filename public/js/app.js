@@ -3012,6 +3012,17 @@ async function handleUpload(kind, zone, file) {
     if (data.warnings && data.warnings.length) extra.push(...data.warnings.map((w) => `⚠️ ${w}`));
     showAlert(alertBox, 'success', `<b>${escapeHtml(data.label)} を更新しました。</b>下書きランキングを再集計しました。`, extra);
 
+    // 差異レポートはサーバに残さず、PC 側へ保存させる（v7.3.21）
+    if (data.diffReport) {
+      try {
+        const binary = atob(data.diffReport.csvBase64);
+        const csvBytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+        await saveCsvFile(csvBytes, data.diffReport.filename);
+      } catch (err) {
+        console.warn('[差異レポート] ダウンロードに失敗:', err);
+      }
+    }
+
     // 【v7.2.8】CSV アップロード後は動的に警告バナーを更新（リロードなし）
     // ページをリロードせず、refreshDraftData() で新データを取得・表示
     // 遅延時間を1秒に設定してファイル保存を待つ

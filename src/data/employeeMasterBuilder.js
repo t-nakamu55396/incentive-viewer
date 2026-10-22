@@ -261,25 +261,20 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
  * 1. 抽出データ(ALL).csv に存在するが、社員マスタに未登録のため計算除外された社員（未登録社員）
  * 2. 抽出データ(ALL).csv と 社員マスタで 部署CD が不一致の社員
  *
- * 出力先: data/draft/reports/master_diff_YYYYMMDD_HHMMSS.csv
+ * ファイルは作成しない（サーバに残さず、CSV 内容を返して PC 側でダウンロードさせる）。
+ * CSV は UTF-8 BOM 付き（Excel で開いても文字化けしないため）。
  *
  * @param {string} draftDir - data/draft のパス
- * @returns {{ok: boolean, diffReportPath: string|null, unregisteredCount: number, deptMismatchCount: number}}
+ * @returns {{ok: boolean, csvText: string|null, filename: string|null, unregisteredCount: number, deptMismatchCount: number}}
  */
 function generateMasterDiffReport(draftDir) {
   const extractDataCsvPath = path.join(draftDir, '抽出データ(ALL).csv');
   const masterJsonPath = path.join(draftDir, 'employee_master.json');
-  const reportsDir = path.join(draftDir, 'reports');
-
-  // ディレクトリが無ければ作成
-  if (!fs.existsSync(reportsDir)) {
-    fs.mkdirSync(reportsDir, { recursive: true });
-  }
 
   try {
     // 抽出データ(ALL).csv から社員情報を抽出
     if (!fs.existsSync(extractDataCsvPath)) {
-      return { ok: false, diffReportPath: null, unregisteredCount: 0, deptMismatchCount: 0 };
+      return { ok: false, csvText: null, filename: null, unregisteredCount: 0, deptMismatchCount: 0 };
     }
 
     const { records: extractRecords } = loadCsvObjects(extractDataCsvPath);
@@ -331,13 +326,13 @@ function generateMasterDiffReport(draftDir) {
 
     // 差異がない場合は空のレポートを生成（ファイルは作成しない）
     if (diffItems.length === 0) {
-      return { ok: true, diffReportPath: null, unregisteredCount: 0, deptMismatchCount: 0 };
+      return { ok: true, csvText: null, filename: null, unregisteredCount: 0, deptMismatchCount: 0 };
     }
 
-    // CSV形式でレポートを生成
+    // CSV形式でレポートを生成（ファイルは作らず内容を返す）
     // 日時は JST（+09:00）の時刻から作る（YYYYMMDDHHmmss）
     const timestamp = toJstIso(new Date()).slice(0, 19).replace(/[^\d]/g, '');
-    const reportPath = path.join(reportsDir, `master_diff_${timestamp}.csv`);
+    const filename = `master_diff_${timestamp}.csv`;
 
     const headers = ['種別', '社員番号', '社員名', '部署CD', 'マスタ部署CD', '不一致内容'];
     const csvLines = [
@@ -354,17 +349,19 @@ function generateMasterDiffReport(draftDir) {
       ),
     ];
 
-    fs.writeFileSync(reportPath, csvLines.join('\n'), 'utf-8');
+    // Excel で文字化けしないよう UTF-8 BOM を付ける
+    const csvText = '﻿' + csvLines.join('\n');
 
     return {
       ok: true,
-      diffReportPath: reportPath,
+      csvText,
+      filename,
       unregisteredCount,
       deptMismatchCount,
     };
   } catch (err) {
     console.warn(`[差異レポート] 生成に失敗: ${err.message}`);
-    return { ok: false, diffReportPath: null, unregisteredCount: 0, deptMismatchCount: 0 };
+    return { ok: false, csvText: null, filename: null, unregisteredCount: 0, deptMismatchCount: 0 };
   }
 }
 

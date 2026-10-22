@@ -16,6 +16,21 @@ const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder'
 const { loadMastersAuto } = require('../src/data/masters');
 const { getAuthUrl, handleCallback, getAuthStatus, fetchSpreadsheetData } = require('../src/data/googleSheetsLoader');
 
+/**
+ * 差異レポートを取込レスポンス用に変換する（サーバにはファイルを残さず、PC 側でダウンロードさせる）
+ * @param {{ok: boolean, csvText: string|null, filename: string|null, unregisteredCount: number, deptMismatchCount: number}} diffReport
+ * @returns {{filename: string, csvBase64: string, unregisteredCount: number, deptMismatchCount: number}|null} 差異が無ければ null
+ */
+function toDiffReportPayload(diffReport) {
+  if (!diffReport || !diffReport.ok || !diffReport.csvText) return null;
+  return {
+    filename: diffReport.filename,
+    csvBase64: Buffer.from(diffReport.csvText, 'utf-8').toString('base64'),
+    unregisteredCount: diffReport.unregisteredCount,
+    deptMismatchCount: diffReport.deptMismatchCount,
+  };
+}
+
 // 【Phase 2】統合ストア API をインポート
 const {
   loadUnifiedStore,
@@ -828,8 +843,8 @@ router.post('/admin/upload', (req, res) => {
         // アップロード成功ログ
         console.log(`[Upload] 社員マスタ.csv アップロード完了: 更新 ${updateCount} 件, 削除 ${deleteCount} 件`);
 
-        // 差異レポートを生成
-        const diffReport = generateMasterDiffReport(DRAFT_DATA_DIR);
+        // 差異レポートを生成（ファイルは残さず、レスポンスで PC 側へ渡す）
+        const diffReport = toDiffReportPayload(generateMasterDiffReport(DRAFT_DATA_DIR));
         let warnings = result.warnings || [];
 
         // CSVのエラーを warnings に追加
@@ -837,9 +852,9 @@ router.post('/admin/upload', (req, res) => {
           warnings.push(...csvErrors);
         }
 
-        if (diffReport.ok && diffReport.diffReportPath) {
+        if (diffReport) {
           warnings.push(
-            `差異レポート: ${path.basename(diffReport.diffReportPath)} を生成しました ` +
+            `差異レポートをダウンロードします: ${diffReport.filename} ` +
             `(未登録: ${diffReport.unregisteredCount}件, 部署不一致: ${diffReport.deptMismatchCount}件)`
           );
         }
@@ -863,6 +878,7 @@ router.post('/admin/upload', (req, res) => {
           message: `社員マスタを更新しました（更新: ${updateCount}件、削除: ${deleteCount}件）`,
           masterEmployeeCount,
           generatedAt: data.generatedAt,
+          diffReport,
         });
       } catch (err) {
         // 失敗時は一時ファイルを掃除
@@ -876,6 +892,7 @@ router.post('/admin/upload', (req, res) => {
 
     // 【未登録社員検出】抽出データ(ALL).csv の場合のみ警告を追加（v7.2.0以降）
     let warnings = result.warnings || [];
+    let diffReport = null;
     if (kind === 'extract-all') {
       try {
         const { records } = loadCsvObjects(target.path);
@@ -911,10 +928,10 @@ router.post('/admin/upload', (req, res) => {
           }
         }
 
-        // 差異レポート生成（社員マスタ.csv 取込時と同じ判定・出力先）
-        const diffReport = generateMasterDiffReport(DRAFT_DATA_DIR);
-        if (diffReport.diffReportPath) {
-          warnings.push(`📄 差異レポートを出力しました: ${path.basename(diffReport.diffReportPath)}`);
+        // 差異レポート生成（社員マスタ.csv 取込時と同じ判定。ファイルは残さずレスポンスで返す）
+        diffReport = toDiffReportPayload(generateMasterDiffReport(DRAFT_DATA_DIR));
+        if (diffReport) {
+          warnings.push(`📄 差異レポートをダウンロードします: ${diffReport.filename}`);
         }
       } catch (err) {
         // 未登録社員検出エラーは警告に追加（致命的ではない）
@@ -938,6 +955,8 @@ router.post('/admin/upload', (req, res) => {
       generatedAt: data.generatedAt,
       // 【v7.2.8】CSV アップロード成功を明示（フロントで警告バナー削除用）
       warning: false,
+      // 差異レポート（抽出データ取込時のみ。差異が無ければ null）
+      diffReport,
     });
   } catch (err) {
     // 失敗時は一時ファイルを掃除（既存CSVは無傷）
