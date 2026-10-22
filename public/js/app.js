@@ -3089,7 +3089,7 @@ function escapeHtml(str) {
  */
 let allEmployeesData = [];
 
-/** グローバル状態: user_overrides.json の内容
+/** グローバル状態: unified_store.json の overrides.employees の内容
  * 形式: { employeeId: { isTarget: boolean, johoKaten: number } }
  * 検索結果表示時に各社員の「対象」「対象外」ステータスを判定するのに使用
  */
@@ -3130,7 +3130,7 @@ async function performSearch() {
 
   if (!resultsContainer || !resultsBody) return;
 
-  // 下書きデータと user_overrides.json を取得
+  // 下書きデータ（overrides 適用済み）を取得
   let data = null; // 後のスコープで参照するため、ここで宣言
   try {
     const res = await adminFetch('/api/admin/draft-data');
@@ -3623,7 +3623,7 @@ async function openEditModal(employeeId) {
     projectsBody.innerHTML = '';
 
     // 対象工番（details）を表示
-    // 【修復v3.0.5】user_overrides の工番別フラグを反映
+    // 【修復v3.0.5】unified_store の工番別フラグ（overrides.projects）を反映
     if (emp.details && emp.details.length > 0) {
       // 【v7.3.x新規】工番明細をソート（第1: 対象FLG、第2: isFromAllData、第3以降: CSV元の順序保持）
       // 第1ソート: 対象FLG=1（集計対象工番）を上に
@@ -3667,7 +3667,7 @@ async function openEditModal(employeeId) {
         const checkboxId = `project-target-${idx}`;
         const reasonId = `project-reason-${idx}`;
 
-        // 【修復v3.0.5】user_overrides から工番の isTarget フラグを取得
+        // 【修復v3.0.5】unified_store の overrides.projects から工番の isTarget フラグを取得
         // 【v4.1.0】対象FLG=0 の工番はデフォルト対象外に初期化
         let isTargetFromOverrides = true;
         if (detail.対象FLG === 0) {

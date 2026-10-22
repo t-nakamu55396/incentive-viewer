@@ -936,7 +936,7 @@ router.post('/admin/upload', (req, res) => {
  *
  * レスポンス仕様:
  * {
- *   ranking: [{               // 【対象者のみのランキング】user_overrides.json が適用済み
+ *   ranking: [{               // 【対象者のみのランキング】unified_store.json の overrides が適用済み
  *     順位,                   // 対象外除外後に 1 から連番で採番
  *     社員番号,
  *     社員名,
@@ -944,7 +944,7 @@ router.post('/admin/upload', (req, res) => {
  *     部署名,
  *     品質, 生産性, 収益力, 上長加点, 合計,
  *     賞,                     // 順位に応じた賞名（基準pt.csv の賞判定マスター参照）
- *     上長加点,               // user_overrides.json で手修正済みの値
+ *     上長加点,               // unified_store.json の overrides で手修正済みの値
  *     不備,                   // false（対象外は除外済みなので false のみ）
  *     ...
  *   }],
@@ -953,8 +953,8 @@ router.post('/admin/upload', (req, res) => {
  *     社員名,
  *     部署CD,
  *     部署名,
- *     上長加点,               // user_overrides.json で手修正済みの値
- *     不備,                   // user_overrides.json の isTarget に基づいて判定
+ *     上長加点,               // unified_store.json の overrides で手修正済みの値
+ *     不備,                   // unified_store.json の overrides.employees の isTarget に基づいて判定
  *     不備理由,               // 対象外者の場合、この理由を表示
  *     ...
  *   }],
@@ -970,10 +970,10 @@ router.post('/admin/upload', (req, res) => {
  * - ranking と allEmployees は異なるデータセット
  *   - ranking: 対象外社員を除外、順位付き、1 から連番
  *   - allEmployees: 対象・対象外両方を含む（検索・一覧用）
- * - user_overrides.json の設定がここで完全に反映される
+ * - unified_store.json の overrides の設定がここで完全に反映される
  *   - isTarget が false → allEmployees に 不備=true で表示
  *   - johoKaten → 両データセットの上長加点に反映
- * - public キャッシュ（/api/ranking）には user_overrides は適用されない（本番データ保全）
+ * - public キャッシュ（/api/ranking）には overrides は適用されない（本番データ保全）
  */
 router.get('/admin/draft-data', (req, res) => {
   setNoCacheHeaders(res);
@@ -1108,42 +1108,18 @@ router.post('/admin/publish', async (req, res) => {
 });
 
 /**
- * user_overrides.json を取得
- * GET /api/admin/user-overrides
- * 応答: { employees: {...} } または {}
- */
-router.get('/admin/user-overrides', (req, res) => {
-  setNoCacheHeaders(res);
-  try {
-    const overridesPath = path.join(DRAFT_DATA_DIR, 'user_overrides.json');
-
-    if (!fs.existsSync(overridesPath)) {
-      return res.json({ employees: {} });
-    }
-
-    const overrides = JSON.parse(fs.readFileSync(overridesPath, 'utf-8'));
-    res.json(overrides || { employees: {} });
-  } catch (err) {
-    console.warn('user_overrides.json の読み込みに失敗:', err);
-    res.json({ employees: {} });
-  }
-});
-
-/**
  * 社員情報の手修正データを保存（マスター分離方式）。
  *
  * 処理フロー（Phase 1 & Phase 2）:
- * Phase 1: user_overrides.json の読み込みと更新
+ * Phase 1: unified_store.overrides.employees の更新
  *   1. リクエストから employeeId, isTarget, johoKaten を取得
- *   2. user_overrides.json を読み込む（なければ作成）
- *   3. overrides.employees[employeeId] = { isTarget, johoKaten } で更新
- *   4. fs.writeFileSync() で user_overrides.json に保存
+ *   2. updateEmployee() で unified_store.json の overrides.employees[employeeId] を更新
  *   ※ CSV ファイルは一切変更しない
  *
  * Phase 2: 下書きランキングの再集計
  *   1. recalculateDraft() を実行
  *   2. 内部で reload('draft') が実行される
- *   3. CSV + user_overrides.json が再読み込みされる
+ *   3. CSV + unified_store.json が再読み込みされる
  *   4. applyUserOverrides() で新しいオーバーライドが適用
  *   5. 対象外除外 + 順位採番が自動実行
  *   6. cacheDraft が更新される
@@ -1154,8 +1130,8 @@ router.get('/admin/user-overrides', (req, res) => {
  *
  * 重要な安全性:
  * - CSV は保全（変更されない）
- * - user_overrides.json のみが更新される
- * - 再集計失敗時は、user_overrides は保存済み（500 エラーを返すが、
+ * - unified_store.json の overrides のみが更新される
+ * - 再集計失敗時は、unified_store.json は保存済み（500 エラーを返すが、
  *   データ不整合回避のため、管理者に再度の /api/admin/draft-data 確認を促す）
  */
 router.post('/admin/save-employee-overrides', async (req, res) => {

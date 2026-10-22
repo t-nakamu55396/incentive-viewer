@@ -54,15 +54,16 @@ let cachePublic = null;
 let cacheDraft = null;
 
 /**
- * ユーザーオーバーライド（手修正データ）を適用する重要な処理。
+/**
+ * 社員の掲載判定（手修正 overrides → employee_master の順）を適用してランキングをフィルタリングする。
  *
  * 処理フロー:
  * 1. CSV データから buildRanking() で初期ランキング生成（全社員）
- * 2. user_overrides.json を読み込む
- * 3. 各社員に対して上長加点（johoKaten）を適用・上書き
- * 4. isTarget が false の社員をランキングから除外（filter）
- * 5. recalculateRanks() で対象外除外後に1から連番で順位を採番
- * 6. 対象者のみのランキングが確定
+ * 2. unified_store.json の overrides.employees（employeeOverrides）を参照して掲載判定
+ *    （無ければ employee_master.json の target_type を参照）
+ * 3. 対象外の社員をランキングから除外（filter）
+ * 4. recalculateRanks() で対象外除外後に1から連番で順位を採番
+ * 5. 対象者のみのランキングが確定
  *
  * 注意：
  * - この関数は draft キャッシュ生成時のみ実行（public には適用されない）
@@ -70,15 +71,10 @@ let cacheDraft = null;
  * - isTarget の変更は社員の対象/対象外判定を完全に置き換える
  *
  * @param {Array} ranking - CSV 由来の初期ランキング配列（全社員）
- * @returns {Array} オーバーライド適用済みランキング（対象外は除外済み、1～連番採番）
- */
-/**
- * employee_master.json の対象フラグを適用してランキングをフィルタリング（v2.18.1 以降の新仕様）
- * ランキングから対象外に設定された社員を除外する。対象と判定された社員は0ptでも掲載される。
- * @param {Array} ranking - ランキング配列
  * @param {Object} employeeMaster - employee_master.json のデータ
  * @param {Map<string,string>} targetFlags - 集計.csv から読み込んだ 社員番号 → 対象フラグ（参考用、レガシー互換性）
- * @returns {Array} 対象外を除外したランキング
+ * @param {Object} employeeOverrides - unified_store.overrides.employees
+ * @returns {Array} 対象外を除外し、1～連番採番したランキング
  */
 function applyUserOverrides(ranking, employeeMaster = null, targetFlags = new Map(), employeeOverrides = {}) {
   if (!ranking || ranking.length === 0) return ranking;
@@ -158,7 +154,7 @@ function recalculateRanks(ranking) {
  * 注意:
  * - rebuild() は非同期ではなく同期処理（即座に完了）
  * - エラー発生時は throw される（呼び出し元で キャッチ必須）
- * - CSV ファイル操作はなし（user_overrides.json のみ更新済み）
+ * - CSV ファイル操作はなし（unified_store.json の overrides は更新済み）
  */
 function recalculateDraft() {
   try {
@@ -188,15 +184,14 @@ function recalculateDraft() {
  *    - 対象判定優先度: employee_master.json > unified_store.overrides > CSV値
  *    - 対象外者は別途リスト化（unified_store.json の overrides で管理）
  *
- * 3. user_overrides.json の適用（draft モードのみ）
- *    - mode === 'draft' のみ applyUserOverrides() を実行
- *    - mode === 'public' には適用しない（本番データ保全）
+ * 3. unified_store.json の overrides の適用
+ *    - applyUserOverrides() で掲載判定（isTarget）を適用
  *    - isTarget = false の社員をランキングから除外
  *    - 上長加点を上書き
  *    - recalculateRanks() で対象外除外後に 1 から連番で採番
  *
  * 4. 検索画面用に全社員（対象・対象外両方）を allEmployees に構築
- *    - user_overrides.json の isTarget 状態を反映
+ *    - unified_store.json の overrides.employees の isTarget 状態を反映
  *    - 社員の「対象」「対象外」判定を確定
  *
  * 5. キャッシュ更新（cachePublic or cacheDraft）
@@ -321,7 +316,7 @@ function reload(mode = 'draft') {
 
   // Step 2: 【抜本修復】unified_store.json から overrides を読み込む（一本化）
   // unified_store は唯一の真実のソース（Single Source of Truth）
-  // employee_master.json や user_overrides.json への個別依存を完全廃止
+  // employee_master.json の手修正参照や旧 user_overrides.json への依存は廃止済み
   let projectOverrides = new Map();
   let employeeOverrides = {};
 
@@ -429,16 +424,6 @@ function reload(mode = 'draft') {
   const departments = buildDepartmentSummary(ranking, masters);
 
   // 検索画面用：全社員情報を構築（対象・対象外問わず）
-  // Step 2: 既に projectOverrides で user_overrides.json を読み込んでいるため、
-  // ここでは別途読み込みを行わず、projectOverrides をそのまま使用
-  let userOverrides = {};
-  if (projectOverrides && projectOverrides.size > 0) {
-    // projectOverrides を userOverrides 互換形式に変換（後続コード互換性のため）
-    for (const [empNo, empData] of projectOverrides.entries()) {
-      userOverrides[empNo] = empData;
-    }
-  }
-
   // employee_master.json から全社員の部署情報を取得（対象外社員対応）
   // v2.19.1: 削除済み社員の完全非表示化
   // allEmployees は employee_master.json に登録されている社員のみをベースに構築
