@@ -966,6 +966,7 @@ PORT=3001                            # リッスンポート番号
   - 応答: 社員マスタ.csv の場合は `masterEmployeeCount` を返し、`totalEmployees`（ランキング件数）は返さない。ほかの CSV は従来どおり `totalEmployees`
   - 修正ファイル: routes/api.js（`POST /api/admin/upload` の社員マスタ処理）、public/js/app.js（取込成功メッセージ）
   - ランキング対象者数はこのメッセージには表示しない（ランキング画面の件数は変更なし）
+  - 抽出データ(ALL).csv などほかの CSV の成功メッセージは従来どおり `対象社員数: N 名`（`totalEmployees` を表示）
 
 ### v7.3.20：管理画面の検索3画面に検索件数を表示
 
