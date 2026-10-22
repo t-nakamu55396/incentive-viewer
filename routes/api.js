@@ -904,7 +904,7 @@ router.post('/admin/upload', (req, res) => {
             const displayList = unregistered.slice(0, 10).join(', ');
             const moreCount = unregistered.length > 10 ? ` ... 他${unregistered.length - 10}件` : '';
             warnings.push(
-              `⚠️ 以下の社員は employee_master.json に登録されていません（ランキングに表示されません）:\n` +
+              `⚠️ 以下の社員は 社員マスタ に登録されていません:\n` +
               `  ${displayList}${moreCount}\n` +
               `→ 社員マスタ.csv から新規社員を追加してください。`
             );
