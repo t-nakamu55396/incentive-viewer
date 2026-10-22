@@ -2256,7 +2256,8 @@ function initConfigForm() {
         });
         const archiveData = await archiveRes.json();
         if (!archiveRes.ok || !archiveData.ok) {
-          showAlert(alertBox, 'error', '<b>アーカイブ保存に失敗しました。</b>', [archiveData.error || archiveData.message]);
+          // 検証エラーは errors（配列）、その他のエラーは error で返るため両方を見る
+          showAlert(alertBox, 'error', '<b>アーカイブ保存に失敗しました。</b>', archiveData.errors || [archiveData.error || archiveData.message]);
           return;
         }
         showAlert(alertBox, 'success', `<b>${periodLabel}</b> をアーカイブ保存しました。`);

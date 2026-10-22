@@ -16,11 +16,11 @@ function validateQualityMaster(items) {
   const warnings = [];
 
   if (!Array.isArray(items)) {
-    return { ok: false, errors: ['[品質] items がArray型ではありません'], warnings };
+    return { ok: false, errors: ['品質マスタ: データの形式が正しくありません'], warnings };
   }
 
   if (items.length === 0) {
-    errors.push('[品質] 品質マスタは最低1件の設定が必要です');
+    errors.push('品質マスタ: 区分を1件以上登録してください');
     return { ok: false, errors, warnings };
   }
 
@@ -28,20 +28,20 @@ function validateQualityMaster(items) {
   const boundSet = new Set();
   for (const [i, item] of items.entries()) {
     if (!item.id) {
-      errors.push(`[品質][${i}] id が指定されていません`);
+      errors.push(`品質マスタ（${i + 1}行目）: 内部IDがありません。画面を再読み込みしてください`);
     }
     if (typeof item.point !== 'number' || !Number.isInteger(item.point)) {
-      errors.push(`[品質][${i}] point は整数である必要があります（got ${item.point}）`);
+      errors.push(`品質マスタ（${i + 1}行目）: ポイントは整数で入力してください（入力値: ${item.point}）`);
     }
     if (typeof item.point === 'number' && (item.point < 0 || item.point > 100)) {
-      errors.push(`[品質][${i}] point は 0～100 の範囲内である必要があります（got ${item.point}）`);
+      errors.push(`品質マスタ（${i + 1}行目）: ポイントは0～100の範囲で入力してください（入力値: ${item.point}）`);
     }
     // 注: label は server 側で自動生成されるため、チェックスキップ
 
     // 重複チェック: 同一下限値
     if (item.lowerBound !== null && item.lowerBound !== undefined) {
       if (boundSet.has(item.lowerBound)) {
-        errors.push(`[品質][${i}] lowerBound が重複しています: ${item.lowerBound}`);
+        errors.push(`品質マスタ（${i + 1}行目）: 下限値 (%) ${item.lowerBound} が重複しています`);
       }
       boundSet.add(item.lowerBound);
     }
@@ -51,7 +51,7 @@ function validateQualityMaster(items) {
   const bounds = items.map(x => x.lowerBound).filter(x => x !== null && Number.isFinite(x));
   for (let i = 1; i < bounds.length; i++) {
     if (bounds[i] >= bounds[i - 1]) {
-      errors.push(`[品質] lowerBound が降順でありません: ${bounds[i - 1]} → ${bounds[i]}`);
+      errors.push(`品質マスタ: 下限値 (%) は大きい順に並べてください（${bounds[i - 1]}% の次に ${bounds[i]}%）`);
       break;
     }
   }
@@ -60,8 +60,8 @@ function validateQualityMaster(items) {
   for (let i = 0; i < items.length - 1; i++) {
     if (items[i].lowerBound !== null && items[i + 1].lowerBound !== null &&
         items[i].point < items[i + 1].point) {
-      errors.push(`[品質] ポイント逆転: lowerBound ${items[i].lowerBound}% のポイント(${items[i].point}pt) は ` +
-        `lowerBound ${items[i + 1].lowerBound}% のポイント(${items[i + 1].point}pt) より大きい必要があります`);
+      errors.push(`品質マスタ: 下限値 ${items[i].lowerBound}% のポイント(${items[i].point}pt) は、` +
+        `下限値 ${items[i + 1].lowerBound}% のポイント(${items[i + 1].point}pt) より大きく設定してください`);
     }
   }
 
@@ -78,11 +78,11 @@ function validateScaleMaster(items) {
   const warnings = [];
 
   if (!Array.isArray(items)) {
-    return { ok: false, errors: ['[規模] items がArray型ではありません'], warnings };
+    return { ok: false, errors: ['規模マスタ: データの形式が正しくありません'], warnings };
   }
 
   if (items.length === 0) {
-    errors.push('[規模] 規模マスタは最低1件の設定が必要です');
+    errors.push('規模マスタ: 区分を1件以上登録してください');
     return { ok: false, errors, warnings };
   }
 
@@ -90,20 +90,20 @@ function validateScaleMaster(items) {
   const boundSet = new Set();
   for (const [i, item] of items.entries()) {
     if (!item.id) {
-      errors.push(`[規模][${i}] id が指定されていません`);
+      errors.push(`規模マスタ（${i + 1}行目）: 内部IDがありません。画面を再読み込みしてください`);
     }
     if (typeof item.point !== 'number' || !Number.isInteger(item.point)) {
-      errors.push(`[規模][${i}] point は整数である必要があります（got ${item.point}）`);
+      errors.push(`規模マスタ（${i + 1}行目）: ポイントは整数で入力してください（入力値: ${item.point}）`);
     }
     if (typeof item.point === 'number' && (item.point < 0 || item.point > 100)) {
-      errors.push(`[規模][${i}] point は 0～100 の範囲内である必要があります（got ${item.point}）`);
+      errors.push(`規模マスタ（${i + 1}行目）: ポイントは0～100の範囲で入力してください（入力値: ${item.point}）`);
     }
     // 注: label は server 側で自動生成されるため、チェックスキップ
 
     // 重複チェック: 同一下限値
     if (item.lowerBound !== null && item.lowerBound !== undefined) {
       if (boundSet.has(item.lowerBound)) {
-        errors.push(`[規模][${i}] lowerBound が重複しています: ${item.lowerBound}`);
+        errors.push(`規模マスタ（${i + 1}行目）: 下限値 (円) ${item.lowerBound} が重複しています`);
       }
       boundSet.add(item.lowerBound);
     }
@@ -113,7 +113,7 @@ function validateScaleMaster(items) {
   const bounds = items.map(x => x.lowerBound).filter(x => x !== null && Number.isFinite(x));
   for (let i = 1; i < bounds.length; i++) {
     if (bounds[i] >= bounds[i - 1]) {
-      errors.push(`[規模] lowerBound が降順でありません: ${bounds[i - 1]} → ${bounds[i]}`);
+      errors.push(`規模マスタ: 下限値 (円) は大きい順に並べてください（${bounds[i - 1]}円 の次に ${bounds[i]}円）`);
       break;
     }
   }
@@ -122,8 +122,8 @@ function validateScaleMaster(items) {
   for (let i = 0; i < items.length - 1; i++) {
     if (items[i].lowerBound !== null && items[i + 1].lowerBound !== null &&
         items[i].point < items[i + 1].point) {
-      errors.push(`[規模] ポイント逆転: lowerBound ${items[i].lowerBound}円 のポイント(${items[i].point}pt) は ` +
-        `lowerBound ${items[i + 1].lowerBound}円 のポイント(${items[i + 1].point}pt) より大きい必要があります`);
+      errors.push(`規模マスタ: 下限値 ${items[i].lowerBound}円 のポイント(${items[i].point}pt) は、` +
+        `下限値 ${items[i + 1].lowerBound}円 のポイント(${items[i + 1].point}pt) より大きく設定してください`);
     }
   }
 
@@ -147,13 +147,13 @@ function validateDepartmentMaster(items, opts = {}) {
   // items が配列でない場合のエラーハンドリング
   if (!Array.isArray(items)) {
     const itemsType = items === null ? 'null' : typeof items;
-    const errorMsg = `[部署] items がArray型ではありません（受け取った型: ${itemsType}, 値: ${JSON.stringify(items).substring(0, 100)}）`;
-    console.error(`[validateDepartmentMaster] ${errorMsg}`);
-    return { ok: false, errors: [errorMsg], warnings };
+    // 詳細は開発者向けにログへ出し、利用者には項目名だけを返す
+    console.error(`[validateDepartmentMaster] 部署マスタの形式不正（受け取った型: ${itemsType}, 値: ${JSON.stringify(items).substring(0, 100)}）`);
+    return { ok: false, errors: ['部署マスタ: データの形式が正しくありません'], warnings };
   }
 
   if (items.length === 0) {
-    errors.push('[部署] 部署マスタは最低1件の設定が必要です');
+    errors.push('部署マスタ: 部署を1件以上登録してください');
     return { ok: false, errors, warnings };
   }
 
@@ -168,30 +168,30 @@ function validateDepartmentMaster(items, opts = {}) {
   for (const [i, item] of items.entries()) {
     // スキーマ
     if (!item.id) {
-      errors.push(`[部署][${i}] id が指定されていません`);
+      errors.push(`部署マスタ（${i + 1}行目）: 内部IDがありません。画面を再読み込みしてください`);
     }
     if (!item.deptCd || typeof item.deptCd !== 'string' || item.deptCd.trim().length === 0) {
-      errors.push(`[部署][${i}] deptCd は空でない文字列である必要があります`);
+      errors.push(`部署マスタ（${i + 1}行目）: 部署CDは空欄にできません`);
       continue;
     }
     if (!item.deptName || typeof item.deptName !== 'string' || item.deptName.trim().length === 0) {
-      errors.push(`[部署][${i}] deptName は空でない文字列である必要があります`);
+      errors.push(`部署マスタ（${i + 1}行目）: 部署名は空欄にできません`);
     }
 
     // 重複チェック
     if (deptCds.has(item.deptCd)) {
-      errors.push(`[部署][${i}] deptCd が重複しています: ${item.deptCd}`);
+      errors.push(`部署マスタ（${i + 1}行目）: 部署CD "${item.deptCd}" が重複しています`);
     }
     deptCds.add(item.deptCd);
 
     // コード変更不可チェック（既存データのコード変更を防止）
     if (oldDeptCdsMap.has(item.id) && oldDeptCdsMap.get(item.id) !== item.deptCd) {
-      errors.push(`[部署][${i}] 部署コードは変更できません: ${oldDeptCdsMap.get(item.id)} → ${item.deptCd}`);
+      errors.push(`部署マスタ（${i + 1}行目）: 登録済みの部署CDは変更できません（${oldDeptCdsMap.get(item.id)} → ${item.deptCd}）`);
     }
 
     // 形式チェック（推奨: "GB20"のような形式）
     if (!/^[A-Z]{2}\d{2}$/.test(item.deptCd)) {
-      warnings.push(`[部署][${i}] deptCd が標準形式（例: GB20）でありません: ${item.deptCd}`);
+      warnings.push(`部署マスタ（${i + 1}行目）: 部署CD "${item.deptCd}" は標準形式（例: GB20）ではありません`);
     }
   }
 
@@ -235,7 +235,7 @@ function validateDepartmentMaster(items, opts = {}) {
       // 削除対象が使用中の場合はエラー
       deletedIds.forEach(deptCd => {
         if (usedDeptCds.has(deptCd)) {
-          errors.push(`部署コード ${deptCd} は社員マスタまたは実績データで使用中のため削除できません`);
+          errors.push(`部署CD "${deptCd}" は社員・実績データで使用中のため削除できません`);
         }
       });
     }
@@ -254,11 +254,11 @@ function validateAwardMaster(items) {
   const warnings = [];
 
   if (!Array.isArray(items)) {
-    return { ok: false, errors: ['[賞判定] items がArray型ではありません'], warnings };
+    return { ok: false, errors: ['賞判定マスタ: データの形式が正しくありません'], warnings };
   }
 
   if (items.length === 0) {
-    errors.push('[賞判定] 賞判定マスタは最低1件の設定が必要です');
+    errors.push('賞判定マスタ: 賞を1件以上登録してください');
     return { ok: false, errors, warnings };
   }
 
@@ -267,27 +267,25 @@ function validateAwardMaster(items) {
   for (const [i, item] of items.entries()) {
     // スキーマ
     if (!item.id) {
-      errors.push(`[賞判定][${i}] id が指定されていません`);
+      errors.push(`賞判定マスタ（${i + 1}行目）: 内部IDがありません。画面を再読み込みしてください`);
     }
     if (!item.awardName || typeof item.awardName !== 'string' || item.awardName.trim().length === 0) {
-      errors.push(`[賞判定][${i}] awardName は空でない文字列である必要があります`);
+      errors.push(`賞判定マスタ（${i + 1}行目）: 賞名は空欄にできません`);
     }
     if (!item.awardKey || typeof item.awardKey !== 'string' || item.awardKey.trim().length === 0) {
-      errors.push(`[賞判定][${i}] awardKey は空でない文字列である必要があります`);
+      errors.push(`賞判定マスタ（${i + 1}行目）: 賞の内部キーがありません。画面を再読み込みしてください`);
     }
 
     // maxRank: 数値、Infinity、またはnull（JSONシリアライズされたInfinity）を許可
     const normalizedMaxRank = item.maxRank === null ? Infinity : item.maxRank;
     if (typeof normalizedMaxRank !== 'number' && normalizedMaxRank !== Infinity) {
-      errors.push(
-        `[賞判定][${i}] maxRank は数値、Infinity、またはnullである必要があります（got ${typeof item.maxRank}）`
-      );
+      errors.push(`賞判定マスタ（${i + 1}行目）: 対象順位は数値で入力してください`);
       continue;
     }
 
     // 重複チェック
     if (maxRanks.has(normalizedMaxRank)) {
-      errors.push(`[賞判定][${i}] maxRank が重複しています: ${normalizedMaxRank}`);
+      errors.push(`賞判定マスタ（${i + 1}行目）: 対象順位 ${normalizedMaxRank} が重複しています`);
     }
     maxRanks.add(normalizedMaxRank);
   }
@@ -300,7 +298,7 @@ function validateAwardMaster(items) {
     if (normalizedMaxRank === Infinity) continue; // 最下位は順序チェック対象外
 
     if (normalizedMaxRank <= prevFiniteMaxRank) {
-      errors.push(`[賞判定] maxRank が昇順でありません（${items[i-1]?.awardName || 'N/A'} の ${prevFiniteMaxRank} の後に ${item.awardName} の ${normalizedMaxRank} があります）`);
+      errors.push(`賞判定マスタ: 対象順位は昇順になるように設定してください（${items[i-1]?.awardName || 'N/A'} の ${prevFiniteMaxRank} の後に ${item.awardName} の ${normalizedMaxRank} があります）`);
       break;
     }
     prevFiniteMaxRank = normalizedMaxRank;
@@ -308,7 +306,7 @@ function validateAwardMaster(items) {
 
   // Infinity が存在するか（最下位区分）
   if (!maxRanks.has(Infinity)) {
-    warnings.push('[賞判定] maxRank に Infinity（最下位「支給無し」）が設定されていません');
+    warnings.push('賞判定マスタ: 最下位の賞（対象順位が空欄）が設定されていません');
   }
 
   return { ok: errors.length === 0, errors, warnings };
@@ -324,7 +322,7 @@ function validateAllMasters(masters) {
   const warnings = [];
 
   if (typeof masters !== 'object' || masters === null) {
-    return { ok: false, errors: ['masters がobject型ではありません'], warnings };
+    return { ok: false, errors: ['マスタ: データの形式が正しくありません'], warnings };
   }
 
   // 各マスタのバリデーション
@@ -359,26 +357,26 @@ function validateTierList(list, label) {
   const warnings = [];
 
   if (!Array.isArray(list) || list.length === 0) {
-    errors.push(`[${label}] 区分が 1 件もありません`);
+    errors.push(`${label}マスタ: 区分が1件もありません`);
     return { ok: false, errors, warnings };
   }
 
   const seen = new Set();
   list.forEach((tier, i) => {
     if (typeof tier.pt !== 'number' || !Number.isFinite(tier.pt)) {
-      errors.push(`[${label}][${i}] 点数（pt）が数値ではありません（got ${tier.pt}）`);
+      errors.push(`${label}マスタ（${i + 1}行目）: 点数（pt）が数値ではありません（入力値: ${tier.pt}）`);
     }
     const bound = tier.lowerBound;
     if (!(typeof bound === 'number' && (Number.isFinite(bound) || bound === -Infinity))) {
-      errors.push(`[${label}][${i}] 下限値（lowerBound）が数値ではありません（got ${bound}）`);
+      errors.push(`${label}マスタ（${i + 1}行目）: 下限値が数値ではありません（入力値: ${bound}）`);
       return;
     }
     if (seen.has(bound)) {
-      errors.push(`[${label}][${i}] 下限値が重複しています: ${bound}`);
+      errors.push(`${label}マスタ（${i + 1}行目）: 下限値 ${bound} が重複しています`);
     }
     seen.add(bound);
     if (i > 0 && typeof list[i - 1].lowerBound === 'number' && list[i - 1].lowerBound < bound) {
-      errors.push(`[${label}][${i}] 下限値が降順になっていません（${list[i - 1].lowerBound} の後に ${bound}）`);
+      errors.push(`${label}マスタ（${i + 1}行目）: 下限値は大きい順に並べてください（${list[i - 1].lowerBound} の後に ${bound}）`);
     }
   });
 

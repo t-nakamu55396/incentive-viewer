@@ -127,24 +127,28 @@ function validateNumber(value, options = {}) {
 /**
  * 配列値を検証
  * @param {*} value - 入力値
- * @param {Object} options - {required: boolean, minLength: number, maxLength: number, elementValidator?: function}
+ * @param {Object} options - {required: boolean, minLength: number, maxLength: number, elementValidator?: function, label?: string}
+ *   label を指定すると画面上の項目名で文言を組み立て、要素エラーは elementValidator の文言をそのまま返す（「配列[0]:」を付けない）
  * @returns {{ok: boolean, value: array, error?: string}}
  */
 function validateArray(value, options = {}) {
-  const { required = false, minLength = 0, maxLength = Infinity, elementValidator = null } = options;
+  const { required = false, minLength = 0, maxLength = Infinity, elementValidator = null, label = '' } = options;
+  const prefix = label ? `${label}: ` : '';
 
   if (value === undefined || value === null) {
     return required
-      ? { ok: false, error: '配列が必須です' }
+      ? { ok: false, error: `${prefix}配列が必須です` }
       : { ok: true, value: [] };
   }
 
   if (!Array.isArray(value)) {
-    return { ok: false, error: '配列である必要があります' };
+    return { ok: false, error: `${prefix}配列である必要があります` };
   }
 
   if (value.length < minLength || value.length > maxLength) {
-    return { ok: false, error: `配列の要素数は${minLength}～${maxLength}である必要があります（現在: ${value.length}）` };
+    return { ok: false, error: label
+      ? `${label}は${maxLength}件以内で指定してください（現在: ${value.length}件）`
+      : `配列の要素数は${minLength}～${maxLength}である必要があります（現在: ${value.length}）` };
   }
 
   // 要素ごとのバリデーション
@@ -152,12 +156,25 @@ function validateArray(value, options = {}) {
     for (let i = 0; i < value.length; i++) {
       const result = elementValidator(value[i], i);
       if (!result.ok) {
-        return { ok: false, error: `配列[${i}]: ${result.error}` };
+        return { ok: false, error: label ? result.error : `配列[${i}]: ${result.error}` };
       }
     }
   }
 
   return { ok: true, value };
+}
+
+/**
+ * 行単位のエラー文言で対象を示す名前を作る（ID があれば「工番 "W001"」、なければ「工番（3件目）」）
+ * @param {string} name - 項目名（例: 工番、社員番号）
+ * @param {*} id - 行の ID 値
+ * @param {number} idx - 配列内の位置（0始まり）
+ * @returns {string}
+ */
+function rowName(name, id, idx) {
+  return typeof id === 'string' && id.trim()
+    ? `${name} "${id.trim()}"`
+    : `${name}（${idx + 1}件目）`;
 }
 
 /**
@@ -274,17 +291,18 @@ router.post('/admin/config', (req, res) => {
   // バリデーション
   const titleResult = validateString(title, { required: true, maxLength: 256 });
   if (!titleResult.ok) {
-    return res.status(400).json({ ok: false, errors: [`title: ${titleResult.error}`] });
+    return res.status(400).json({ ok: false, errors: [`メインタイトル: ${titleResult.error}`] });
   }
 
   const periodLabelResult = validateString(periodLabel, { required: true, maxLength: 256 });
   if (!periodLabelResult.ok) {
-    return res.status(400).json({ ok: false, errors: [`periodLabel: ${periodLabelResult.error}`] });
+    return res.status(400).json({ ok: false, errors: [`集計期間: ${periodLabelResult.error}`] });
   }
 
   const periodKeyResult = validateString(periodKey, { required: true, maxLength: 256 });
   if (!periodKeyResult.ok) {
-    return res.status(400).json({ ok: false, errors: [`periodKey: ${periodKeyResult.error}`] });
+    // 期キーは画面に出ない内部の識別子のため、利用者向けの文言にする
+    return res.status(400).json({ ok: false, errors: ['集計期間を作成できません。期と四半期を入力し直してください'] });
   }
 
   // 管理者は draft に保存（本番公開まで下書き状態）
@@ -483,13 +501,13 @@ router.post('/admin/rules', (req, res) => {
 
     // header バリデーション
     if (typeof header !== 'object' || header === null) {
-      return res.status(400).json({ ok: false, errors: ['header はオブジェクトである必要があります'] });
+      return res.status(400).json({ ok: false, errors: ['ヘッダー情報の形式が正しくありません'] });
     }
 
     // header.title バリデーション（必須）
     const titleResult = validateString(header.title, { required: true, maxLength: 256 });
     if (!titleResult.ok) {
-      return res.status(400).json({ ok: false, errors: [`header.title: ${titleResult.error}`] });
+      return res.status(400).json({ ok: false, errors: [`タイトル: ${titleResult.error}`] });
     }
 
     // header.date バリデーション（オプション）
@@ -497,7 +515,7 @@ router.post('/admin/rules', (req, res) => {
     if (header.date !== undefined && header.date !== null && header.date !== '') {
       const dateResult = validateString(header.date, { maxLength: 64 });
       if (!dateResult.ok) {
-        return res.status(400).json({ ok: false, errors: [`header.date: ${dateResult.error}`] });
+        return res.status(400).json({ ok: false, errors: [`日付: ${dateResult.error}`] });
       }
       validatedDate = dateResult.value;
     }
@@ -507,7 +525,7 @@ router.post('/admin/rules', (req, res) => {
     if (header.department !== undefined && header.department !== null && header.department !== '') {
       const deptResult = validateString(header.department, { maxLength: 256 });
       if (!deptResult.ok) {
-        return res.status(400).json({ ok: false, errors: [`header.department: ${deptResult.error}`] });
+        return res.status(400).json({ ok: false, errors: [`組織名: ${deptResult.error}`] });
       }
       validatedDepartment = deptResult.value;
     }
@@ -516,7 +534,7 @@ router.post('/admin/rules', (req, res) => {
     let validatedPillars = [];
     if (header.pillars !== undefined && header.pillars !== null) {
       if (!Array.isArray(header.pillars)) {
-        return res.status(400).json({ ok: false, errors: ['header.pillars は配列である必要があります'] });
+        return res.status(400).json({ ok: false, errors: ['ヘッダーの表示項目は配列で指定してください'] });
       }
       validatedPillars = header.pillars;
     }
@@ -526,26 +544,29 @@ router.post('/admin/rules', (req, res) => {
       required: true,
       minLength: 0,
       maxLength: 100,
+      label: 'セクション',
       elementValidator: (elem, idx) => {
-        // 各 section 要素の基本構造を検証
+        // 各 section 要素の基本構造を検証（画面の「セクション番号」「タイトル」などで文言を作る）
         if (typeof elem !== 'object' || elem === null) {
-          return { ok: false, error: `section[${idx}]: オブジェクトである必要があります` };
+          return { ok: false, error: `セクション（${idx + 1}件目）の形式が正しくありません` };
         }
 
         if (typeof elem.no !== 'number' || elem.no < 0) {
-          return { ok: false, error: `section[${idx}].no: 0以上の数値である必要があります` };
+          return { ok: false, error: `セクション（${idx + 1}件目）: セクション番号は0以上の数値で指定してください` };
         }
 
+        const name = `セクション ${elem.no}`;
+
         if (typeof elem.enabled !== 'boolean') {
-          return { ok: false, error: `section[${idx}].enabled: boolean値である必要があります` };
+          return { ok: false, error: `${name}: 表示/非表示の指定が不正です` };
         }
 
         if (typeof elem.title !== 'string' || elem.title.trim().length === 0) {
-          return { ok: false, error: `section[${idx}].title: 空でない文字列である必要があります` };
+          return { ok: false, error: `${name}: タイトルが空欄です` };
         }
 
         if (!Array.isArray(elem.content)) {
-          return { ok: false, error: `section[${idx}].content: 配列である必要があります` };
+          return { ok: false, error: `${name}: 内容の形式が正しくありません` };
         }
 
         return { ok: true };
@@ -635,19 +656,21 @@ router.post('/admin/rules/upload-image', (req, res) => {
     // base64 バリデーション
     const base64Result = validateBase64(base64, { required: true });
     if (!base64Result.ok) {
-      return res.status(400).json({ ok: false, errors: [`base64: ${base64Result.error}`] });
+      // 技術用語（Base64）は出さず、利用者が次に取る行動を示す
+      const message = base64 ? '画像データが不正です。画像を選び直してください' : '画像データがありません。画像を選択してください';
+      return res.status(400).json({ ok: false, errors: [message] });
     }
 
     // filename バリデーション
     const filenameResult = validateString(filename, { required: true, maxLength: 256 });
     if (!filenameResult.ok) {
-      return res.status(400).json({ ok: false, errors: [`filename: ${filenameResult.error}`] });
+      return res.status(400).json({ ok: false, errors: [`ファイル名: ${filenameResult.error}`] });
     }
 
     // パストラバーサル防止
     const sanitized = path.basename(filenameResult.value);
     if (sanitized !== filenameResult.value) {
-      return res.status(400).json({ ok: false, errors: ['不正なファイル名です（パストラバーサル検出）'] });
+      return res.status(400).json({ ok: false, errors: ['ファイル名にフォルダの指定は使えません'] });
     }
 
     // /public/img/ ディレクトリへ保存
@@ -665,7 +688,7 @@ router.post('/admin/rules/upload-image', (req, res) => {
         return res.status(413).json({ ok: false, errors: ['ファイルサイズが大きすぎます（最大10MB）'] });
       }
     } catch (decodeErr) {
-      return res.status(400).json({ ok: false, errors: ['Base64デコードに失敗しました'] });
+      return res.status(400).json({ ok: false, errors: ['画像データを読み込めませんでした。画像を選び直してください'] });
     }
 
     fs.writeFileSync(filePath, buffer);
@@ -673,7 +696,8 @@ router.post('/admin/rules/upload-image', (req, res) => {
     res.json({ ok: true, imagePath: `/img/${sanitized}`, message: '画像をアップロードしました' });
   } catch (err) {
     console.error('画像アップロードエラー:', err);
-    res.status(500).json({ ok: false, errors: [`画像アップロードに失敗しました: ${err.message}`] });
+    // 詳細はサーバーログ（上の console.error）で確認する
+    res.status(500).json({ ok: false, errors: ['画像アップロードに失敗しました。時間をおいて再度お試しください'] });
   }
 });
 
@@ -1271,12 +1295,12 @@ router.post('/admin/employee-master/update', async (req, res) => {
     // empNo バリデーション
     const empNoResult = validateString(empNo, { required: true, maxLength: 32 });
     if (!empNoResult.ok) {
-      return res.status(400).json({ ok: false, error: `empNo: ${empNoResult.error}` });
+      return res.status(400).json({ ok: false, error: `社員番号: ${empNoResult.error}` });
     }
 
     // targetType バリデーション（必須 + ホワイトリスト）
     if (!targetType || typeof targetType !== 'string') {
-      return res.status(400).json({ ok: false, error: 'targetType は必須です' });
+      return res.status(400).json({ ok: false, error: '対象区分は必須です' });
     }
     if (!['対象', '対象外'].includes(targetType)) {
       return res.status(400).json({ ok: false, error: '対象区分は「対象」または「対象外」である必要があります' });
@@ -1287,7 +1311,7 @@ router.post('/admin/employee-master/update', async (req, res) => {
     if (outOfScopeReason !== undefined && outOfScopeReason !== null) {
       const reasonResult = validateString(outOfScopeReason, { maxLength: 512 });
       if (!reasonResult.ok) {
-        return res.status(400).json({ ok: false, error: `outOfScopeReason: ${reasonResult.error}` });
+        return res.status(400).json({ ok: false, error: `対象外理由: ${reasonResult.error}` });
       }
       validatedReason = reasonResult.value;
     }
@@ -1296,35 +1320,38 @@ router.post('/admin/employee-master/update', async (req, res) => {
     if (jochoKaten !== undefined && jochoKaten !== null) {
       const jochoResult = validateNumber(jochoKaten, { min: -30, max: 30 });
       if (!jochoResult.ok) {
-        return res.status(400).json({ ok: false, error: `jochoKaten: ${jochoResult.error}` });
+        return res.status(400).json({ ok: false, error: `上長加減点: ${jochoResult.error}` });
       }
     }
 
     // projectStatuses バリデーション
     const projectStatusesResult = validateArray(projectStatuses, {
       maxLength: 1000,
+      label: '工番情報',
       elementValidator: (elem, idx) => {
         if (typeof elem !== 'object' || elem === null) {
-          return { ok: false, error: `projectStatuses[${idx}]: オブジェクトである必要があります` };
+          return { ok: false, error: `工番情報（${idx + 1}件目）の形式が正しくありません` };
         }
 
         if (typeof elem.workNo !== 'string' || elem.workNo.trim().length === 0) {
-          return { ok: false, error: `projectStatuses[${idx}].workNo: 空でない文字列である必要があります` };
+          return { ok: false, error: `工番情報（${idx + 1}件目）: 工番が空欄です` };
         }
 
+        const name = rowName('工番', elem.workNo, idx);
+
         if (typeof elem.isTarget !== 'boolean') {
-          return { ok: false, error: `projectStatuses[${idx}].isTarget: boolean値である必要があります` };
+          return { ok: false, error: `${name}: 対象区分は「対象」または「対象外」で指定してください` };
         }
 
         if (elem.reason !== undefined && elem.reason !== null && elem.reason !== '') {
           if (typeof elem.reason !== 'string' || elem.reason.length > 512) {
-            return { ok: false, error: `projectStatuses[${idx}].reason: 512文字以下の文字列である必要があります` };
+            return { ok: false, error: `${name}: 対象外理由は512文字以内で入力してください` };
           }
         }
 
         if (elem.progress !== undefined && elem.progress !== null) {
           if (!Number.isFinite(elem.progress) || elem.progress < 0 || elem.progress > 999) {
-            return { ok: false, error: `projectStatuses[${idx}].progress: 0～999の数値である必要があります` };
+            return { ok: false, error: `${name}: 対工期は0～999の数値で入力してください` };
           }
         }
 
@@ -1742,7 +1769,7 @@ router.post('/admin/masters/:type', (req, res) => {
     // バリデーション: タイプチェック
     const validTypes = ['quality', 'scale', 'department', 'award'];
     if (!validTypes.includes(type)) {
-      return res.status(400).json({ ok: false, error: `無効なマスタタイプです: ${type}` });
+      return res.status(400).json({ ok: false, error: 'マスタの種類が不正です。画面を再読み込みしてください' });
     }
 
     // items が undefined/null の場合は空配列にデフォルト
@@ -1995,7 +2022,7 @@ router.post('/admin/awardee-info', (req, res) => {
     if (photo !== undefined && photo !== null) {
       const photoResult = validateBase64(photo, { required: true });
       if (!photoResult.ok) {
-        return res.status(400).json({ ok: false, errors: [`photo: ${photoResult.error}`] });
+        return res.status(400).json({ ok: false, errors: [`写真: ${photoResult.error}`] });
       }
     }
 
@@ -2004,30 +2031,31 @@ router.post('/admin/awardee-info', (req, res) => {
     if (title !== undefined && title !== null && title !== '') {
       const titleResult = validateString(title, { maxLength: 512 });
       if (!titleResult.ok) {
-        return res.status(400).json({ ok: false, errors: [`title: ${titleResult.error}`] });
+        return res.status(400).json({ ok: false, errors: [`タイトル帯テキスト: ${titleResult.error}`] });
       }
       validatedTitle = titleResult.value;
     }
 
     // comments バリデーション
     if (comments !== undefined && !Array.isArray(comments)) {
-      return res.status(400).json({ ok: false, errors: ['comments は配列である必要があります'] });
+      return res.status(400).json({ ok: false, errors: ['表彰台の受賞者コメントは配列で指定してください'] });
     }
 
     if (comments !== undefined && Array.isArray(comments)) {
       const commentsResult = validateArray(comments, {
         maxLength: 100,
+        label: '表彰台の受賞者コメント',
         elementValidator: (elem, idx) => {
           if (typeof elem !== 'object' || elem === null) {
-            return { ok: false, error: `comments[${idx}]: オブジェクトである必要があります` };
+            return { ok: false, error: `表彰台の受賞者コメント（${idx + 1}件目）の形式が正しくありません` };
           }
 
           if (typeof elem.employeeId !== 'string' || elem.employeeId.trim().length === 0) {
-            return { ok: false, error: `comments[${idx}].employeeId: 空でない文字列である必要があります` };
+            return { ok: false, error: `表彰台の受賞者コメント（${idx + 1}件目）: 社員番号が空欄です` };
           }
 
           if (typeof elem.comment !== 'string' || elem.comment.trim().length === 0) {
-            return { ok: false, error: `comments[${idx}].comment: 空でない文字列である必要があります` };
+            return { ok: false, error: `${rowName('社員番号', elem.employeeId, idx)}: コメントが空欄です` };
           }
 
           return { ok: true };
@@ -2169,35 +2197,38 @@ router.post('/admin/save-work-overrides', async (req, res) => {
     // workNo バリデーション
     const workNoResult = validateString(workNo, { required: true, maxLength: 128 });
     if (!workNoResult.ok) {
-      return res.status(400).json({ ok: false, error: `workNo: ${workNoResult.error}` });
+      return res.status(400).json({ ok: false, error: `工番: ${workNoResult.error}` });
     }
 
     // updates バリデーション
     const updatesResult = validateArray(updates, {
       required: true,
       maxLength: 10000,
+      label: '更新内容',
       elementValidator: (elem, idx) => {
         if (typeof elem !== 'object' || elem === null) {
-          return { ok: false, error: `updates[${idx}]: オブジェクトである必要があります` };
+          return { ok: false, error: `更新内容（${idx + 1}件目）の形式が正しくありません` };
         }
 
         if (typeof elem.empId !== 'string' || elem.empId.trim().length === 0) {
-          return { ok: false, error: `updates[${idx}].empId: 空でない文字列である必要があります` };
+          return { ok: false, error: `更新内容（${idx + 1}件目）: 社員番号が空欄です` };
         }
 
+        const name = rowName('社員番号', elem.empId, idx);
+
         if (typeof elem.isTarget !== 'boolean') {
-          return { ok: false, error: `updates[${idx}].isTarget: boolean値である必要があります` };
+          return { ok: false, error: `${name}: 対象区分は「対象」または「対象外」で指定してください` };
         }
 
         if (elem.reason !== undefined && elem.reason !== null && elem.reason !== '') {
           if (typeof elem.reason !== 'string' || elem.reason.length > 512) {
-            return { ok: false, error: `updates[${idx}].reason: 512文字以下の文字列である必要があります` };
+            return { ok: false, error: `${name}: 対象外理由は512文字以内で入力してください` };
           }
         }
 
         if (elem.progress !== undefined && elem.progress !== null) {
           if (!Number.isFinite(elem.progress) || elem.progress < 0 || elem.progress > 999) {
-            return { ok: false, error: `updates[${idx}].progress: 0～999の数値である必要があります` };
+            return { ok: false, error: `${name}: 対工期は0～999の数値で入力してください` };
           }
         }
 
@@ -2638,7 +2669,7 @@ router.post('/admin/archive', (req, res) => {
     if (termNo !== undefined && termNo !== null) {
       const termNoResult = validateNumber(termNo, { min: 0, max: 999 });
       if (!termNoResult.ok) {
-        return res.status(400).json({ ok: false, errors: [`termNo: ${termNoResult.error}`] });
+        return res.status(400).json({ ok: false, errors: [`期: ${termNoResult.error}`] });
       }
       validatedTermNo = termNoResult.value;
     }
@@ -2648,7 +2679,7 @@ router.post('/admin/archive', (req, res) => {
     if (quarter !== undefined && quarter !== null) {
       const quarterResult = validateString(quarter, { maxLength: 64 });
       if (!quarterResult.ok) {
-        return res.status(400).json({ ok: false, errors: [`quarter: ${quarterResult.error}`] });
+        return res.status(400).json({ ok: false, errors: [`四半期: ${quarterResult.error}`] });
       }
       validatedQuarter = quarterResult.value;
     }
@@ -2656,7 +2687,7 @@ router.post('/admin/archive', (req, res) => {
     // periodLabel バリデーション（required）
     const periodLabelResult = validateString(periodLabel, { required: true, maxLength: 256 });
     if (!periodLabelResult.ok) {
-      return res.status(400).json({ ok: false, errors: [`periodLabel: ${periodLabelResult.error}`] });
+      return res.status(400).json({ ok: false, errors: [`集計期間: ${periodLabelResult.error}`] });
     }
 
     // periodKey バリデーション
@@ -2669,7 +2700,8 @@ router.post('/admin/archive', (req, res) => {
 
     const periodKeyResult = validateString(periodKey, { required: true, maxLength: 256 });
     if (!periodKeyResult.ok) {
-      return res.status(400).json({ ok: false, errors: [`periodKey: ${periodKeyResult.error}`] });
+      // 期キーは画面に出ない内部の識別子のため、期と四半期の入力を促す文言にする
+      return res.status(400).json({ ok: false, errors: ['期と四半期を入力してください'] });
     }
 
     initArchivesDir();
@@ -2677,7 +2709,7 @@ router.post('/admin/archive', (req, res) => {
     // 既存アーカイブの重複チェック
     const archivePath = path.join(ARCHIVES_DIR, `${periodKeyResult.value}.json`);
     if (fs.existsSync(archivePath)) {
-      return res.status(409).json({ ok: false, errors: [`periodKey "${periodKeyResult.value}" は既に存在します`] });
+      return res.status(409).json({ ok: false, errors: [`「${periodLabelResult.value}」はすでにアーカイブ保存されています。期・四半期を変えて保存してください`] });
     }
 
     // 【v5.4.0修正】本番公開済み（public）の完全なスナップショットをアーカイブとして保存
@@ -2790,7 +2822,7 @@ router.delete('/admin/archive/:periodKey', (req, res) => {
   try {
     const { periodKey } = req.params;
     if (!periodKey) {
-      return res.status(400).json({ ok: false, error: 'periodKey を指定してください。' });
+      return res.status(400).json({ ok: false, error: '削除するアーカイブを指定してください。' });
     }
 
     initArchivesDir();

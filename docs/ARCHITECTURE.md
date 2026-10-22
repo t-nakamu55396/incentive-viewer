@@ -12,7 +12,7 @@
 - **起動方法**: `npm start` または `npm run dev`
 - **URL**: http://localhost:3001
 - **技術スタック**: Node.js + Express + バニラ JavaScript + Tailwind CSS
-- **最新バージョン**: v7.3.21
+- **最新バージョン**: v7.3.22
 
 ---
 
@@ -843,6 +843,8 @@ scripts/
 
 ### 管理 API（x-admin-token ヘッダー必須）
 
+エラー文言の一覧と作り方は [設計書_エラーメッセージ一覧.md](設計書_エラーメッセージ一覧.md) を参照。
+
 | エンドポイント | 方式 | 説明 |
 |---|---|---|
 | `GET /api/admin/draft-data` | GET | 下書きランキング + 全従業員 |
@@ -994,6 +996,24 @@ PORT=3001                            # リッスンポート番号
 - **注意**: 未登録社員が残っている間は、抽出データ(ALL).csv を取り込むたびに差異レポートがダウンロードされる
 - **ファイル**: routes/api.js（抽出データ取込処理）
 - **テスト**: tests/unit/employeeMasterBuilder.test.js（単体テスト全体 34 件合格。取込 API の動作は手動確認で確認済み）
+
+### v7.3.22：管理画面のエラーメッセージを画面の項目名に統一
+
+- **【変更】APIのバリデーションエラー文言から内部フィールド名（`projectStatuses[0].progress` など）と配列の添字（`配列[0]:`）を除去**
+  - 文言は画面の項目名で始める（例：`工番 "W001": 対工期は0～999の数値で入力してください`）
+  - 対象: 工番別の対工期・対象設定（`POST /api/admin/employee-master/update`）、工番詳細の保存（`POST /api/admin/save-work-overrides`）、受賞者情報（`POST /api/admin/awardee-info`）、ルール編集（`POST /api/admin/rules`）
+  - 判定条件・戻り値の形（`ok` / `error` / `errors`）・HTTP ステータスは変更なし
+- **【追加】`validateArray` に `label` オプション、`rowName()` 補助関数**（routes/api.js）
+  - `label` を指定したときだけ項目名で文言を組み立て、要素エラーの `配列[N]:` 接頭辞を付けない。指定しない既存の呼び出しは従来どおり
+- **【追加】設計書 [設計書_エラーメッセージ一覧.md](設計書_エラーメッセージ一覧.md)**
+  - 文言の作り方（R-1～R-6）、対応済み一覧、共通文言、未対応の一覧、テストへの影響を記載
+- **【追加・変更】表示設定・画像アップロード・アーカイブ・マスタ保存の文言も同じ形式に統一**（routes/api.js、src/data/masterValidation.js）
+  - マスタ検証（品質・規模・部署・賞判定）は行番号（N行目）と画面の列名で文言を作る。読み込み時の区分検証（`validateTierList`）も同じ形式
+  - 部署マスタの「items が配列でない」場合の詳細（型・値）は開発者向けにコンソールへ出し、利用者には項目名のみ返す
+- **【修正】アーカイブ保存の表示不具合**: 検証エラーは `errors`（配列）で返るが、表示は `error` のみ参照していたため文言が出なかった（public/js/app.js。変更後 `npm run build:css`）
+- **未対応（残件）**: 受賞者情報の画面はサーバー文言を表示していない（固定文言のみ）。受賞者情報の写真の Base64 文言は技術用語のまま。詳細は同設計書 §4
+- **テスト**: `npx jest` 20 スイート・694 件 PASS。マスタ検証のテスト（`tests/unit/masterValidation.test.js`）と仕様書（`masterValidation.spec.md`）の期待文言を更新。手動テスト `test/MANUAL_UI_TEST_CASES.md` テスト 3-2 の期待結果も新文言に更新
+- **確認**: Express の一時アプリで API ルーターに不正値を送信し、各文言を確認
 
 ### ADMIN_KEY 設定方法（v7.3.8）
 

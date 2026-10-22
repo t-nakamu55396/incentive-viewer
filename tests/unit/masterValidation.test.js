@@ -48,27 +48,27 @@ describe('masterValidation.js ユニットテスト', () => {
     test('UT-02: items が配列でない場合（null）はエラーになること', () => {
       const result = validateQualityMaster(null);
       expect(result.ok).toBe(false);
-      expect(result.errors).toEqual(['[品質] items がArray型ではありません']);
+      expect(result.errors).toEqual(['品質マスタ: データの形式が正しくありません']);
     });
 
     test('UT-03: 空配列は最低1件必要という理由でエラーになること', () => {
       const result = validateQualityMaster([]);
       expect(result.ok).toBe(false);
-      expect(result.errors).toEqual(['[品質] 品質マスタは最低1件の設定が必要です']);
+      expect(result.errors).toEqual(['品質マスタ: 区分を1件以上登録してください']);
     });
 
     test('UT-04: id が未指定の項目はエラーになること', () => {
       const result = validateQualityMaster([{ lowerBound: 50, point: 5 }]);
       expect(result.ok).toBe(false);
-      expect(result.errors).toContain('[品質][0] id が指定されていません');
+      expect(result.errors).toContain('品質マスタ（1行目）: 内部IDがありません。画面を再読み込みしてください');
     });
 
     test('UT-05: point が整数でない場合（小数・文字列）はエラーになること', () => {
       const decimal = validateQualityMaster([{ id: 'q1', lowerBound: 50, point: 1.5 }]);
-      expect(decimal.errors).toContain('[品質][0] point は整数である必要があります（got 1.5）');
+      expect(decimal.errors).toContain('品質マスタ（1行目）: ポイントは整数で入力してください（入力値: 1.5）');
 
       const str = validateQualityMaster([{ id: 'q1', lowerBound: 50, point: '10' }]);
-      expect(str.errors).toContain('[品質][0] point は整数である必要があります（got 10）');
+      expect(str.errors).toContain('品質マスタ（1行目）: ポイントは整数で入力してください（入力値: 10）');
     });
 
     test('UT-06: point の境界値 0 と 100 は範囲内として ok になること', () => {
@@ -81,10 +81,10 @@ describe('masterValidation.js ユニットテスト', () => {
 
     test('UT-07: point が 0～100 の範囲外（-1, 101）の場合はエラーになること', () => {
       const low = validateQualityMaster([{ id: 'q1', lowerBound: 50, point: -1 }]);
-      expect(low.errors).toContain('[品質][0] point は 0～100 の範囲内である必要があります（got -1）');
+      expect(low.errors).toContain('品質マスタ（1行目）: ポイントは0～100の範囲で入力してください（入力値: -1）');
 
       const high = validateQualityMaster([{ id: 'q1', lowerBound: 50, point: 101 }]);
-      expect(high.errors).toContain('[品質][0] point は 0～100 の範囲内である必要があります（got 101）');
+      expect(high.errors).toContain('品質マスタ（1行目）: ポイントは0～100の範囲で入力してください（入力値: 101）');
     });
 
     test('UT-08: 同一の下限値（lowerBound）が重複している場合はエラーになること', () => {
@@ -94,7 +94,7 @@ describe('masterValidation.js ユニットテスト', () => {
       ];
       const result = validateQualityMaster(items);
       expect(result.ok).toBe(false);
-      expect(result.errors).toContain('[品質][1] lowerBound が重複しています: 50');
+      expect(result.errors).toContain('品質マスタ（2行目）: 下限値 (%) 50 が重複しています');
     });
 
     test('UT-09: 下限値が降順でない場合はエラーになること', () => {
@@ -104,7 +104,7 @@ describe('masterValidation.js ユニットテスト', () => {
       ];
       const result = validateQualityMaster(items);
       expect(result.ok).toBe(false);
-      expect(result.errors).toContain('[品質] lowerBound が降順でありません: 30 → 50');
+      expect(result.errors).toContain('品質マスタ: 下限値 (%) は大きい順に並べてください（30% の次に 50%）');
     });
 
     test('UT-10: 下限値の大きいランクのポイントが小さい場合（ポイント逆転）はエラーになること', () => {
@@ -114,7 +114,7 @@ describe('masterValidation.js ユニットテスト', () => {
       ];
       const result = validateQualityMaster(items);
       expect(result.ok).toBe(false);
-      expect(result.errors.some((e) => e.includes('ポイント逆転'))).toBe(true);
+      expect(result.errors.some((e) => e.includes('より大きく設定してください'))).toBe(true);
     });
 
     test('UT-11: lowerBound が null の項目は降順・ポイント逆転の比較対象外になること', () => {
@@ -128,7 +128,7 @@ describe('masterValidation.js ユニットテスト', () => {
     test('UT-12: point が数値型でない場合は範囲チェックをスキップし、整数チェックのみ行うこと', () => {
       const result = validateQualityMaster([{ id: 'q1', lowerBound: 50, point: '150' }]);
       expect(result.errors).toHaveLength(1);
-      expect(result.errors[0]).toContain('point は整数である必要があります');
+      expect(result.errors[0]).toContain('ポイントは整数で入力してください');
     });
   });
 
@@ -145,20 +145,20 @@ describe('masterValidation.js ユニットテスト', () => {
     test('UT-14: items が配列でない場合はエラーになること', () => {
       expect(validateScaleMaster('abc')).toEqual({
         ok: false,
-        errors: ['[規模] items がArray型ではありません'],
+        errors: ['規模マスタ: データの形式が正しくありません'],
         warnings: [],
       });
     });
 
     test('UT-15: 空配列は最低1件必要という理由でエラーになること', () => {
       const result = validateScaleMaster([]);
-      expect(result.errors).toEqual(['[規模] 規模マスタは最低1件の設定が必要です']);
+      expect(result.errors).toEqual(['規模マスタ: 区分を1件以上登録してください']);
     });
 
     test('UT-16: point の範囲外・id 未指定は規模の接頭辞付きでエラーになること', () => {
       const result = validateScaleMaster([{ lowerBound: 100, point: 150 }]);
-      expect(result.errors).toContain('[規模][0] id が指定されていません');
-      expect(result.errors).toContain('[規模][0] point は 0～100 の範囲内である必要があります（got 150）');
+      expect(result.errors).toContain('規模マスタ（1行目）: 内部IDがありません。画面を再読み込みしてください');
+      expect(result.errors).toContain('規模マスタ（1行目）: ポイントは0～100の範囲で入力してください（入力値: 150）');
     });
 
     test('UT-17: 下限値の重複と非降順をそれぞれ検出すること', () => {
@@ -167,8 +167,8 @@ describe('masterValidation.js ユニットテスト', () => {
         { id: 's2', lowerBound: 100, point: 5 },
       ];
       const result = validateScaleMaster(items);
-      expect(result.errors).toContain('[規模][1] lowerBound が重複しています: 100');
-      expect(result.errors).toContain('[規模] lowerBound が降順でありません: 100 → 100');
+      expect(result.errors).toContain('規模マスタ（2行目）: 下限値 (円) 100 が重複しています');
+      expect(result.errors).toContain('規模マスタ: 下限値 (円) は大きい順に並べてください（100円 の次に 100円）');
     });
 
     test('UT-18: ポイント逆転を検出し、メッセージの単位が「円」になること', () => {
@@ -178,7 +178,7 @@ describe('masterValidation.js ユニットテスト', () => {
       ];
       const result = validateScaleMaster(items);
       expect(result.ok).toBe(false);
-      expect(result.errors.some((e) => e.includes('[規模] ポイント逆転') && e.includes('1000円'))).toBe(true);
+      expect(result.errors.some((e) => e.includes('規模マスタ: 下限値 ') && e.includes('1000円'))).toBe(true);
     });
   });
 
@@ -194,7 +194,7 @@ describe('masterValidation.js ユニットテスト', () => {
       try {
         const result = validateDepartmentMaster(null);
         expect(result.ok).toBe(false);
-        expect(result.errors[0]).toBe('[部署] items がArray型ではありません（受け取った型: null, 値: null）');
+        expect(result.errors[0]).toBe('部署マスタ: データの形式が正しくありません');
         expect(spy).toHaveBeenCalledTimes(1);
       } finally {
         spy.mockRestore();
@@ -203,22 +203,22 @@ describe('masterValidation.js ユニットテスト', () => {
 
     test('UT-21: 空配列は最低1件必要という理由でエラーになること', () => {
       const result = validateDepartmentMaster([]);
-      expect(result.errors).toEqual(['[部署] 部署マスタは最低1件の設定が必要です']);
+      expect(result.errors).toEqual(['部署マスタ: 部署を1件以上登録してください']);
     });
 
     test('UT-22: id が未指定の項目はエラーになること', () => {
       const result = validateDepartmentMaster([{ deptCd: 'GB20', deptName: '営業部' }]);
-      expect(result.errors).toContain('[部署][0] id が指定されていません');
+      expect(result.errors).toContain('部署マスタ（1行目）: 内部IDがありません。画面を再読み込みしてください');
     });
 
     test('UT-23: deptCd が空文字の場合はエラーとなり、同じ項目の deptName チェックは行わないこと', () => {
       const result = validateDepartmentMaster([{ id: 'd1', deptCd: '', deptName: '' }]);
-      expect(result.errors).toEqual(['[部署][0] deptCd は空でない文字列である必要があります']);
+      expect(result.errors).toEqual(['部署マスタ（1行目）: 部署CDは空欄にできません']);
     });
 
     test('UT-24: deptName が空白のみの場合はエラーになること', () => {
       const result = validateDepartmentMaster([{ id: 'd1', deptCd: 'GB20', deptName: '   ' }]);
-      expect(result.errors).toContain('[部署][0] deptName は空でない文字列である必要があります');
+      expect(result.errors).toContain('部署マスタ（1行目）: 部署名は空欄にできません');
     });
 
     test('UT-25: deptCd が重複している場合はエラーになること', () => {
@@ -227,14 +227,14 @@ describe('masterValidation.js ユニットテスト', () => {
         { id: 'd2', deptCd: 'GB20', deptName: '総務部' },
       ];
       const result = validateDepartmentMaster(items);
-      expect(result.errors).toContain('[部署][1] deptCd が重複しています: GB20');
+      expect(result.errors).toContain('部署マスタ（2行目）: 部署CD "GB20" が重複しています');
     });
 
     test('UT-26: 標準形式でない deptCd は警告のみでエラーにはならないこと', () => {
       const result = validateDepartmentMaster([{ id: 'd1', deptCd: 'ABC', deptName: '営業部' }]);
       expect(result.ok).toBe(true);
       expect(result.errors).toEqual([]);
-      expect(result.warnings).toEqual(['[部署][0] deptCd が標準形式（例: GB20）でありません: ABC']);
+      expect(result.warnings).toEqual(['部署マスタ（1行目）: 部署CD "ABC" は標準形式（例: GB20）ではありません']);
     });
 
     test('UT-27: 既存の id に対して部署コードを変更するとエラーになること', () => {
@@ -242,7 +242,7 @@ describe('masterValidation.js ユニットテスト', () => {
       const items = [{ id: 'd1', deptCd: 'GB30', deptName: '営業部' }];
       const result = validateDepartmentMaster(items, { oldItems });
       expect(result.ok).toBe(false);
-      expect(result.errors).toContain('[部署][0] 部署コードは変更できません: GB20 → GB30');
+      expect(result.errors).toContain('部署マスタ（1行目）: 登録済みの部署CDは変更できません（GB20 → GB30）');
     });
 
     test('UT-28: 既存に存在しない新規 id の場合は部署コード変更チェックの対象外になること', () => {
@@ -277,7 +277,7 @@ describe('masterValidation.js ユニットテスト', () => {
         extractDataPath,
       });
       expect(result.ok).toBe(false);
-      expect(result.errors).toContain('部署コード GB20 は社員マスタまたは実績データで使用中のため削除できません');
+      expect(result.errors).toContain('部署CD "GB20" は社員・実績データで使用中のため削除できません');
     });
 
     test('UT-32: 削除対象の部署コードが抽出データ(ALL).csv の部署CDで使用中の場合はエラーになること', () => {
@@ -290,7 +290,7 @@ describe('masterValidation.js ユニットテスト', () => {
         employeeMasterPath,
         extractDataPath,
       });
-      expect(result.errors).toContain('部署コード GB30 は社員マスタまたは実績データで使用中のため削除できません');
+      expect(result.errors).toContain('部署CD "GB30" は社員・実績データで使用中のため削除できません');
     });
 
     test('UT-33: 削除対象が社員マスタ・抽出データのどちらでも未使用なら削除可能であること', () => {
@@ -357,14 +357,14 @@ describe('masterValidation.js ユニットテスト', () => {
     });
 
     test('UT-37: items が配列でない場合、空配列の場合はそれぞれエラーになること', () => {
-      expect(validateAwardMaster(undefined).errors).toEqual(['[賞判定] items がArray型ではありません']);
-      expect(validateAwardMaster([]).errors).toEqual(['[賞判定] 賞判定マスタは最低1件の設定が必要です']);
+      expect(validateAwardMaster(undefined).errors).toEqual(['賞判定マスタ: データの形式が正しくありません']);
+      expect(validateAwardMaster([]).errors).toEqual(['賞判定マスタ: 賞を1件以上登録してください']);
     });
 
     test('UT-38: awardName・awardKey が空、または未設定の場合はエラーになること', () => {
       const result = validateAwardMaster([{ id: 'a1', awardName: '  ', maxRank: Infinity }]);
-      expect(result.errors).toContain('[賞判定][0] awardName は空でない文字列である必要があります');
-      expect(result.errors).toContain('[賞判定][0] awardKey は空でない文字列である必要があります');
+      expect(result.errors).toContain('賞判定マスタ（1行目）: 賞名は空欄にできません');
+      expect(result.errors).toContain('賞判定マスタ（1行目）: 賞の内部キーがありません。画面を再読み込みしてください');
     });
 
     test('UT-39: maxRank が数値・Infinity・null 以外（文字列）の場合はエラーになること', () => {
@@ -372,7 +372,7 @@ describe('masterValidation.js ユニットテスト', () => {
         { id: 'a1', awardName: 'トップ賞', awardKey: 'top', maxRank: '3' },
       ]);
       expect(result.errors).toContain(
-        '[賞判定][0] maxRank は数値、Infinity、またはnullである必要があります（got string）'
+        '賞判定マスタ（1行目）: 対象順位は数値で入力してください'
       );
     });
 
@@ -391,7 +391,7 @@ describe('masterValidation.js ユニットテスト', () => {
       ];
       const result = validateAwardMaster(items);
       expect(result.ok).toBe(false);
-      expect(result.errors).toContain('[賞判定][1] maxRank が重複しています: 3');
+      expect(result.errors).toContain('賞判定マスタ（2行目）: 対象順位 3 が重複しています');
     });
 
     test('UT-42: 同じ Infinity（null と Infinity の混在を含む）が重複するとエラーになること', () => {
@@ -400,7 +400,7 @@ describe('masterValidation.js ユニットテスト', () => {
         { id: 'a2', awardName: 'B賞', awardKey: 'b', maxRank: Infinity },
       ];
       const result = validateAwardMaster(items);
-      expect(result.errors).toContain('[賞判定][1] maxRank が重複しています: Infinity');
+      expect(result.errors).toContain('賞判定マスタ（2行目）: 対象順位 Infinity が重複しています');
     });
 
     test('UT-43: maxRank が昇順でない場合はエラーになること（recalculateRanks の前提違反）', () => {
@@ -411,7 +411,7 @@ describe('masterValidation.js ユニットテスト', () => {
       ];
       const result = validateAwardMaster(items);
       expect(result.ok).toBe(false);
-      expect(result.errors.some((e) => e.includes('maxRank が昇順でありません'))).toBe(true);
+      expect(result.errors.some((e) => e.includes('対象順位は昇順になるように設定してください'))).toBe(true);
     });
 
     test('UT-44: Infinity が設定されていない場合は警告になり、ok は true のままであること', () => {
@@ -420,7 +420,7 @@ describe('masterValidation.js ユニットテスト', () => {
       ];
       const result = validateAwardMaster(items);
       expect(result.ok).toBe(true);
-      expect(result.warnings).toEqual(['[賞判定] maxRank に Infinity（最下位「支給無し」）が設定されていません']);
+      expect(result.warnings).toEqual(['賞判定マスタ: 最下位の賞（対象順位が空欄）が設定されていません']);
     });
 
     test('UT-45: maxRank に数値の Infinity を直接指定した場合も有効として扱われること', () => {
@@ -439,7 +439,7 @@ describe('masterValidation.js ユニットテスト', () => {
     test('UT-46: masters が object でない場合（null・undefined）はエラーになること', () => {
       expect(validateAllMasters(null)).toEqual({
         ok: false,
-        errors: ['masters がobject型ではありません'],
+        errors: ['マスタ: データの形式が正しくありません'],
         warnings: [],
       });
       expect(validateAllMasters(undefined).ok).toBe(false);
@@ -461,10 +461,10 @@ describe('masterValidation.js ユニットテスト', () => {
       const result = validateAllMasters({});
       expect(result.ok).toBe(false);
       expect(result.errors).toEqual([
-        '[品質] 品質マスタは最低1件の設定が必要です',
-        '[規模] 規模マスタは最低1件の設定が必要です',
-        '[部署] 部署マスタは最低1件の設定が必要です',
-        '[賞判定] 賞判定マスタは最低1件の設定が必要です',
+        '品質マスタ: 区分を1件以上登録してください',
+        '規模マスタ: 区分を1件以上登録してください',
+        '部署マスタ: 部署を1件以上登録してください',
+        '賞判定マスタ: 賞を1件以上登録してください',
       ]);
     });
 
@@ -476,7 +476,7 @@ describe('masterValidation.js ユニットテスト', () => {
         award: { items: [{ id: 'a1', awardName: '支給無し', awardKey: 'none', maxRank: null }] },
       };
       const result = validateAllMasters(masters);
-      expect(result.errors).toEqual(['[品質][0] id が指定されていません']);
+      expect(result.errors).toEqual(['品質マスタ（1行目）: 内部IDがありません。画面を再読み込みしてください']);
     });
 
     test('UT-50: 賞判定マスタの警告が warnings に集約されること（Infinity 未設定）', () => {
@@ -489,7 +489,7 @@ describe('masterValidation.js ユニットテスト', () => {
       const result = validateAllMasters(masters);
       expect(result.ok).toBe(true);
       expect(result.warnings).toEqual([
-        '[賞判定] maxRank に Infinity（最下位「支給無し」）が設定されていません',
+        '賞判定マスタ: 最下位の賞（対象順位が空欄）が設定されていません',
       ]);
     });
   });
@@ -514,18 +514,18 @@ describe('validateTierList()（区分マスタの形式検証）', () => {
   test('UT-53: 下限値が重複する区分はエラーになること', () => {
     const r = validateTierList([{ lowerBound: 50, pt: 10 }, { lowerBound: 50, pt: 5 }], '規模');
     expect(r.ok).toBe(false);
-    expect(r.errors.some((e) => e.includes('下限値が重複しています: 50'))).toBe(true);
+    expect(r.errors.some((e) => e.includes('下限値 50 が重複しています'))).toBe(true);
   });
 
   test('UT-54: 下限値が降順になっていない区分はエラーになること', () => {
     const r = validateTierList([{ lowerBound: 20, pt: 5 }, { lowerBound: 50, pt: 10 }], '品質');
     expect(r.ok).toBe(false);
-    expect(r.errors.some((e) => e.includes('降順になっていません'))).toBe(true);
+    expect(r.errors.some((e) => e.includes('大きい順に並べてください'))).toBe(true);
   });
 
   test('UT-55: 区分が 1 件も無い場合はエラーになること', () => {
     const r = validateTierList([], '規模');
     expect(r.ok).toBe(false);
-    expect(r.errors[0]).toContain('区分が 1 件もありません');
+    expect(r.errors[0]).toContain('区分が1件もありません');
   });
 });
