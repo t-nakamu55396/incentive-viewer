@@ -27,3 +27,7 @@ data/archives/
 data/*/secret/
 docs/*社員マスタ*.csv
 docs/検証/
+
+# Playwright
+test-results/
+playwright-report/
