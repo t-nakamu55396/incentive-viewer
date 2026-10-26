@@ -7,19 +7,11 @@
 
 ## 🚫 絶対禁止事項
 
-1. **集計.csv を生成・参照・更新しないこと（v7.2.0 以降）**
-   - 廃止済みファイル。自動生成キャッシュではなく、unified_store.json ベースに統一
-   - CSV 参照が必要な場合は、docs/ARCHITECTURE.md の「データソース」テーブルで確認
-
-2. **user_overrides.json を直接操作しないこと**
-   - unifiedStoreLoader.js の `updateProject()` / `updateEmployee()` 関数を経由のみ
-   - routes/api.js で unified_store を読み込み・操作する処理を参照
-
-3. **DOM を丸ごと再生成しないこと（innerHTML 全体置換禁止）**
+1. **DOM を丸ごと再生成しないこと（innerHTML 全体置換禁止）**
    - document.createElement() + insertBefore() で局所更新のみ
    - 既存入力フォーム・テーブル行構造を破壊しない
 
-4. **2重データ管理を避けること**
+2. **2重データ管理を避けること**
    - CSV と JSON の並行参照禁止
    - unified_store.json が唯一の真実のソース（SSOT）
 
@@ -31,14 +23,10 @@
 |---|---|---|
 | **社員マスタ** | employee_master.json | 対象/対象外判定（最優先） |
 | **手修正・オーバーライド** | unified_store.json | 上長加点・工番別対象制御 |
-| **工番実績・工番参考** | 抽出データ(ALL).csv | ランキング計算基本データ（v7.2.0以降のみ有効） |
+| **工番実績・工番参考** | 抽出データ(ALL).csv | ランキング計算基本データ |
 | **マスタ** | quality_master.json, scale_master.json, department_master.json, award_master.json | ランク・部署・賞判定定義 |
 
-**廃止ファイル（アップロード対象外）:**
-- ❌ **抽出データ.csv** （v7.2.0 以降）→ 抽出データ(ALL).csv で統一
-- ❌ **集計.csv** （v7.2.0 以降）→ 自動生成キャッシュ（手動アップロード禁止）
-- ❌ **基準pt.csv** → JSON マスタ化
-- ❌ **user_overrides.json** → unified_store.overrides に統合
+廃止ファイル（抽出データ.csv / 集計.csv / 基準pt.csv / user_overrides.json）の扱いは [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) の「データソース」を参照。
 
 **ファイルを読む順序:** `employee_master.json` → `unified_store.json` → `抽出データ(ALL).csv`
 
@@ -51,7 +39,6 @@
 1. **対象ファイルを直接確認**
    - 修正対象の実ソース（`.js`, `.json`）を Read で確認
    - Grep で既存実装・呼び出し元を把握
-   - 古い仕様（廃止済み集計.csv等）に混乱しないこと
 
 2. **ビルド・構文チェック**
    - 修正後、`node -c` で SyntaxError 確認
@@ -157,10 +144,9 @@
 ## 🔍 よくある問題と解決策
 
 ### 「アップロードできない」エラー
-→ v7.2.0 以降は有効なアップロードファイルは：
+→ 有効なアップロードファイルは：
   - **抽出データ(ALL).csv** ランキング計算用（必須）
   - **社員マスタ.csv** 社員属性更新用（オプション）
-  - ❌ 抽出データ.csv（廃止）❌ 集計.csv（自動生成、手動禁止）
 
 ### ツールチップに「対象案件」が表示されない
 → buildRanking() で targetDetails が構築されているか確認。API レスポンスに targetDetails.items が含まれるか確認。
@@ -173,4 +159,4 @@
 
 ---
 
-**最終更新**: 2026-10-01 | **バージョン**: v7.3.8
+**最終更新**: 2026-10-26 | **バージョン**: v7.3.24
