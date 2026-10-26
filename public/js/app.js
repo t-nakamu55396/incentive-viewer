@@ -1226,13 +1226,6 @@ function tipShell(title, accent, bodyHtml) {
     ${bodyHtml}`;
 }
 
-function bulletList(items) {
-  if (!items.length) return '';
-  return `<ul class="mt-2 space-y-1 border-t border-white/10 pt-2 text-slate-300">${items
-    .map((t) => `<li class="leading-relaxed">${t}</li>`)
-    .join('')}</ul>`;
-}
-
 /**
  * 工番リストのセクション（薄い境界線で区切った見出し＋スクロール可能な箇条書き）。
  * 件数が多くてもツールチップが画面を突き抜けないよう max-h-56 + overflow-y-auto を付与。
