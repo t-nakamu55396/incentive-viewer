@@ -109,51 +109,15 @@ describe('config.js ユニットテスト', () => {
     });
   });
 
-  // ===== 2. formatFromTermQuarter: 期・四半期形式 → 表示名 =====
-  describe('formatFromTermQuarter()', () => {
-    let formatFromTermQuarter;
-    beforeAll(() => {
-      ({ formatFromTermQuarter } = loadWithDataDir(freshDataDir()));
-    });
-
-    test('UT-08: 「55_Q1」〜「55_Q4」は「55期第N四半期」に変換されること', () => {
-      expect(formatFromTermQuarter('55_Q1')).toBe('55期第1四半期');
-      expect(formatFromTermQuarter('55_Q4')).toBe('55期第4四半期');
-    });
-
-    test('UT-09: 上期・下期・通期（UP / DOWN / FULL）は対応する名称に変換されること', () => {
-      expect(formatFromTermQuarter('55_QUP')).toBe('55期上期');
-      expect(formatFromTermQuarter('55_QDOWN')).toBe('55期下期');
-      expect(formatFromTermQuarter('55_QFULL')).toBe('55期通期');
-    });
-
-    test('UT-10: 対応表にない四半期番号（5 など）は null を返すこと', () => {
-      expect(formatFromTermQuarter('55_Q5')).toBeNull();
-    });
-
-    test('UT-11: 形式に合わない文字列は null を返すこと', () => {
-      expect(formatFromTermQuarter('55Q1')).toBeNull();
-      expect(formatFromTermQuarter('abc')).toBeNull();
-      expect(formatFromTermQuarter('')).toBeNull();
-    });
-  });
-
-  // ===== 3. formatFromYearMonth: 年月形式 → 表示名 =====
-  describe('formatFromYearMonth()', () => {
-    let formatFromYearMonth;
-    beforeAll(() => {
-      ({ formatFromYearMonth } = loadWithDataDir(freshDataDir()));
-    });
-
-    test('UT-12: 「202604_202606」は「2026/04～2026/06」に変換されること', () => {
-      expect(formatFromYearMonth('202604_202606')).toBe('2026/04～2026/06');
-    });
-
-    test('UT-13: 形式に合わない文字列（区切り違い・桁数違い）は null を返すこと', () => {
-      expect(formatFromYearMonth('2026-04_2026-06')).toBeNull();
-      expect(formatFromYearMonth('20260_202606')).toBeNull();
-      expect(formatFromYearMonth('202604')).toBeNull();
-    });
+  // ===== 2〜3. formatFromTermQuarter / formatFromYearMonth（廃止: v7.3.24 で関数を削除） =====
+  // 対応するケースIDは欠番にせず、SKIP（廃止）として残す（tests/unit/config.spec.md と対応）
+  describe('廃止: formatFromTermQuarter() / formatFromYearMonth()', () => {
+    test.skip('UT-08: 【廃止】「55_Q1」〜「55_Q4」の期・四半期表示名変換（関数削除）', () => {});
+    test.skip('UT-09: 【廃止】上期・下期・通期の表示名変換（関数削除）', () => {});
+    test.skip('UT-10: 【廃止】対応表にない四半期番号の null 返却（関数削除）', () => {});
+    test.skip('UT-11: 【廃止】期・四半期形式に合わない文字列の null 返却（関数削除）', () => {});
+    test.skip('UT-12: 【廃止】「202604_202606」の年月表示名変換（関数削除）', () => {});
+    test.skip('UT-13: 【廃止】年月形式に合わない文字列の null 返却（関数削除）', () => {});
   });
 
   // ===== 4. getDisplayConfig: 表示設定の取得（環境変数・保存ファイル・既定値） =====

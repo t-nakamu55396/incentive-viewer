@@ -1039,6 +1039,11 @@ PORT=3001                            # リッスンポート番号
   - 値は `unified_store.json` の `overrides.employees[empNo].jochoKatenComment` に保存（上長加減点 `johoKaten` と同じ経路）
   - employee_master.json・CSV 出力（設計書_CSV出力機能仕様.md の項目）には影響しない
 - **【変更】社員データ**（src/rankingService.js）：`allEmployees` の各社員に `上長加減点コメント`（未入力は空文字）を追加し、モーダルの再表示に使う
+- **【削除】未使用コードの整理**
+  - routes/api.js: 未使用の import を削除（`loadCsvRows`、`loadMastersAuto`、`loadUnifiedStoreSync`、`saveUnifiedStore`、`copyBetweenModes`、`UnifiedStoreError`）。関数本体は他モジュール・スクリプトで使われているため残す
+  - routes/api.js: 外部・画面から呼ばれないルートを削除: `GET /api/ranking-archive`（`/api/ranking?period=` と重複）、`DELETE /api/admin/awardee-info/comment/:employeeId`（`POST /api/admin/awardee-info` で代替）、`POST /api/reload`（手運用なし）、`POST /api/admin/save-employee-overrides`（画面は `employee-master/update` を使用）
+  - src/config.js: `formatFromTermQuarter` / `formatFromYearMonth` を削除（本体から未使用・テストのみの関数）。tests/unit/config.test.js の UT-08〜13 は SKIP（廃止）として残し、tests/unit/config.spec.md も廃止表記
+  - 設計書を更新: 設計書_システム設計_現行実装.md（API 一覧・UC-3）、設計書_開発インセンティブランキング.md、設計書_インプットレイアウト_抽出データ.md、実装計画書_インセンティブランキング.md、マスタメンテ実装状況.md、マスタメンテ機能仕様書.md、DATA_STORE_SPECIFICATION.md
 - **テスト**: 手動テスト `test/MANUAL_UI_TEST_CASES.md` テスト 16-14 を追加
 
 ### ADMIN_KEY 設定方法（v7.3.8）

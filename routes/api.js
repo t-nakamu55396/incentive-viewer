@@ -4,16 +4,15 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { getRanking, getDraftRanking, publishDraft, reload, recalculateDraft, getCsvPaths, DRAFT_DATA_DIR, PUBLIC_DATA_DIR, DRAFT_EXTRACT_ALL_CSV } = require('../src/rankingService');
-const { loadCsvObjects, loadCsvRows, normalizeHeader, parsePercent } = require('../src/data/csvLoader');
+const { loadCsvObjects, normalizeHeader, parsePercent } = require('../src/data/csvLoader');
 const {
   validateAllExtractLayout,
 } = require('../src/data/validation');
-const { getDisplayConfig, saveDisplayConfig, formatFromTermQuarter, formatFromYearMonth } = require('../src/config');
+const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
 const { loadSystemConfig } = require('../src/data/systemConfigLoader');
 const { updateEmployeeMasterFromCsv, updateEmployeeMasterFromSpreadsheetUrl, updateEmployeeMasterFromSheetObjects } = require('../src/data/employeeMasterBuilder');
 
 const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder');
-const { loadMastersAuto } = require('../src/data/masters');
 const { getAuthUrl, handleCallback, getAuthStatus, fetchSpreadsheetData } = require('../src/data/googleSheetsLoader');
 
 /**
@@ -34,14 +33,10 @@ function toDiffReportPayload(diffReport) {
 // 【Phase 2】統合ストア API をインポート
 const {
   loadUnifiedStore,
-  loadUnifiedStoreSync,
-  saveUnifiedStore,
   mutateUnifiedStore,
   updateEmployee,
   updateProject,
-  copyBetweenModes,
   normalizeEmployeeId,
-  UnifiedStoreError
 } = require('../src/data/unifiedStoreLoader');
 
 // CSV エクスポート ユーティリティ
@@ -353,23 +348,6 @@ router.get('/ranking', (req, res) => {
   } catch (err) {
     console.error('ランキング生成エラー:', err);
     res.status(500).json({ error: 'ランキングの生成に失敗しました', detail: err.message });
-  }
-});
-
-/**
- * CSVを再読み込みして集計し直す（管理者用・下書きデータ用）。
- * 注: このエンドポイントは /api/admin 配下に移動すべきですが、
- *     後方互換性のため現在の位置に残しています。
- * 常に下書きデータ（'draft'）を再読み込みします。
- */
-router.post('/reload', (req, res) => {
-  try {
-    // 下書きデータを明示的に再読み込み
-    const data = reload('draft');
-    res.json({ ok: true, totalEmployees: data.totalEmployees, generatedAt: data.generatedAt });
-  } catch (err) {
-    console.error('下書きデータ再読み込みエラー:', err);
-    res.status(500).json({ error: '再読み込みに失敗しました', detail: err.message });
   }
 });
 
@@ -1166,76 +1144,6 @@ router.post('/admin/publish', async (req, res) => {
   } catch (err) {
     console.error('公開処理エラー:', err);
     return res.status(500).json({ ok: false, errors: [`公開に失敗しました: ${err.message}`] });
-  }
-});
-
-/**
- * 社員情報の手修正データを保存（マスター分離方式）。
- *
- * 処理フロー（Phase 1 & Phase 2）:
- * Phase 1: unified_store.overrides.employees の更新
- *   1. リクエストから employeeId, isTarget, johoKaten を取得
- *   2. updateEmployee() で unified_store.json の overrides.employees[employeeId] を更新
- *   ※ CSV ファイルは一切変更しない
- *
- * Phase 2: 下書きランキングの再集計
- *   1. recalculateDraft() を実行
- *   2. 内部で reload('draft') が実行される
- *   3. CSV + unified_store.json が再読み込みされる
- *   4. applyUserOverrides() で新しいオーバーライドが適用
- *   5. 対象外除外 + 順位採番が自動実行
- *   6. cacheDraft が更新される
- *
- * リクエスト: { employeeId: string, isTarget: boolean, johoKaten: number }
- * 応答（成功）: { ok: true }
- * 応答（エラー）: { ok: false, error: "エラーメッセージ" }（HTTP 400/500）
- *
- * 重要な安全性:
- * - CSV は保全（変更されない）
- * - unified_store.json の overrides のみが更新される
- * - 再集計失敗時は、unified_store.json は保存済み（500 エラーを返すが、
- *   データ不整合回避のため、管理者に再度の /api/admin/draft-data 確認を促す）
- */
-router.post('/admin/save-employee-overrides', async (req, res) => {
-  setNoCacheHeaders(res);
-  try {
-    const { employeeId, isTarget, johoKaten } = req.body;
-
-    // バリデーション
-    if (!employeeId) {
-      return res.status(400).json({ ok: false, error: '社員番号が必要です' });
-    }
-    if (typeof isTarget !== 'boolean') {
-      return res.status(400).json({ ok: false, error: '対象フラグが不正です' });
-    }
-    if (typeof johoKaten !== 'number' || johoKaten < -30 || johoKaten > 30) {
-      return res.status(400).json({ ok: false, error: '上長加点は -30 ～ +30 の範囲で指定してください' });
-    }
-
-    // 【修復】社員番号を正規化
-    const normalizedEmpId = normalizeEmployeeId(employeeId);
-
-    // 【Phase 2】unified_store.overrides.employees を更新
-    try {
-      await updateEmployee('draft', normalizedEmpId, { isTarget, johoKaten });
-    } catch (err) {
-      console.error('[Phase 2] unified_store 更新エラー:', err);
-      return res.status(500).json({ ok: false, error: `unified_store 更新に失敗しました: ${err.message}` });
-    }
-
-    // 再集計処理
-    try {
-      recalculateDraft();
-    } catch (recalcErr) {
-      console.error('再集計エラー:', recalcErr);
-      // 再集計失敗はエラーとして返す（オーバーライド data は保存済みだが、ランキング反映失敗）
-      return res.status(500).json({ ok: false, error: `再集計に失敗しました: ${recalcErr.message}` });
-    }
-
-    res.json({ ok: true });
-  } catch (err) {
-    console.error('手修正データ保存エラー:', err);
-    res.status(500).json({ ok: false, error: `保存に失敗しました: ${err.message}` });
   }
 });
 
@@ -2143,33 +2051,6 @@ router.post('/admin/awardee-info', (req, res) => {
   }
 });
 
-/** 受賞者コメントを削除する */
-router.delete('/admin/awardee-info/comment/:employeeId', (req, res) => {
-  try {
-    const { employeeId } = req.params;
-    const masterDir = path.join(DRAFT_DATA_DIR, 'master');
-    const filepath = path.join(masterDir, 'awardee_info.json');
-
-    if (!fs.existsSync(filepath)) {
-      return res.json({ ok: true, message: 'コメントは存在しません' });
-    }
-
-    const content = fs.readFileSync(filepath, 'utf8');
-    const awardeeInfo = JSON.parse(content);
-
-    // コメントを削除
-    awardeeInfo.comments = awardeeInfo.comments.filter(c => c.employeeId !== employeeId);
-
-    // ファイル保存
-    fs.writeFileSync(filepath, JSON.stringify(awardeeInfo, null, 2), 'utf8');
-
-    res.json({ ok: true, data: awardeeInfo });
-  } catch (err) {
-    console.error('コメント削除エラー:', err);
-    res.status(500).json({ ok: false, error: `コメント削除に失敗しました: ${err.message}` });
-  }
-});
-
 /** 受賞者情報（公開用）を取得する */
 router.get('/awardee-info', (req, res) => {
   try {
@@ -3001,39 +2882,6 @@ router.post('/admin/start-new-period', async (req, res) => {
   } catch (err) {
     console.error('【新期開始】エラー:', err);
     res.status(500).json({ ok: false, error: `新期開始に失敗しました: ${err.message}` });
-  }
-});
-
-/**
- * 【v5.4.0】GET /api/ranking?period=[periodKey]
- * period パラメータ指定時はアーカイブから、未指定時は public から読み込み。
- * 既存エンドポイント機能を拡張。
- */
-router.get('/ranking-archive', (req, res) => {
-  try {
-    const { period } = req.query;
-
-    if (!period) {
-      // period未指定 → 通常の public ランキングを返す
-      const ranking = getRanking();
-      setNoCacheHeaders(res);
-      return res.json({ ok: true, data: ranking });
-    }
-
-    // period指定 → アーカイブから読み込み
-    initArchivesDir();
-    const archivePath = path.join(ARCHIVES_DIR, `${period}.json`);
-
-    if (!fs.existsSync(archivePath)) {
-      return res.status(404).json({ ok: false, error: 'アーカイブが見つかりません。' });
-    }
-
-    const archiveData = JSON.parse(fs.readFileSync(archivePath, 'utf8'));
-    setNoCacheHeaders(res);
-    res.json({ ok: true, data: archiveData.ranking, periodLabel: archiveData.periodLabel });
-  } catch (err) {
-    console.error('アーカイブ読み込みエラー:', err);
-    res.status(500).json({ ok: false, error: `アーカイブ読み込みに失敗しました: ${err.message}` });
   }
 });
 

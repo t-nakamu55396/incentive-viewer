@@ -28,21 +28,21 @@
 | **UT-06** | `isValidPeriod` | 異常系 | 前後に余分な文字があれば無効 | `'2026/04 abc'`、`'期間: 2026/04'` | `false` |
 | **UT-07** | `isValidPeriod` | エッジケース | null・undefined・空文字は無効 | `null`、`undefined`、`''` | `false` |
 
-## 2. formatFromTermQuarter（期・四半期形式 → 表示名）
+## 2. formatFromTermQuarter（廃止: v7.3.24 で関数を削除）
 
 | ケースID | 対象関数 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **UT-08** | `formatFromTermQuarter` | 正常系 | `55_Q1`〜`55_Q4` は「55期第N四半期」 | `'55_Q1'`、`'55_Q4'` | `'55期第1四半期'`、`'55期第4四半期'` |
-| **UT-09** | `formatFromTermQuarter` | 正常系 | 上期・下期・通期（UP／DOWN／FULL） | `'55_QUP'` 他 | `'55期上期'`、`'55期下期'`、`'55期通期'` |
-| **UT-10** | `formatFromTermQuarter` | エッジケース | 対応表にない四半期番号（5）は null | `'55_Q5'` | `null` |
-| **UT-11** | `formatFromTermQuarter` | 異常系 | 形式に合わない文字列は null | `'55Q1'`、`'abc'`、`''` | `null` |
+| **UT-08** | `formatFromTermQuarter` | 【廃止】正常系 | `55_Q1`〜`55_Q4` は「55期第N四半期」 | `'55_Q1'`、`'55_Q4'` | `'55期第1四半期'`、`'55期第4四半期'` |
+| **UT-09** | `formatFromTermQuarter` | 【廃止】正常系 | 上期・下期・通期（UP／DOWN／FULL） | `'55_QUP'` 他 | `'55期上期'`、`'55期下期'`、`'55期通期'` |
+| **UT-10** | `formatFromTermQuarter` | 【廃止】エッジケース | 対応表にない四半期番号（5）は null | `'55_Q5'` | `null` |
+| **UT-11** | `formatFromTermQuarter` | 【廃止】異常系 | 形式に合わない文字列は null | `'55Q1'`、`'abc'`、`''` | `null` |
 
-## 3. formatFromYearMonth（年月形式 → 表示名）
+## 3. formatFromYearMonth（廃止: v7.3.24 で関数を削除）
 
 | ケースID | 対象関数 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **UT-12** | `formatFromYearMonth` | 正常系 | 「202604_202606」は「2026/04～2026/06」 | `'202604_202606'` | `'2026/04～2026/06'` |
-| **UT-13** | `formatFromYearMonth` | 異常系 | 区切り違い・桁数違い・単独は null | `'2026-04_2026-06'`、`'20260_202606'`、`'202604'` | すべて `null` |
+| **UT-12** | `formatFromYearMonth` | 【廃止】正常系 | 「202604_202606」は「2026/04～2026/06」 | `'202604_202606'` | `'2026/04～2026/06'` |
+| **UT-13** | `formatFromYearMonth` | 【廃止】異常系 | 区切り違い・桁数違い・単独は null | `'2026-04_2026-06'`、`'20260_202606'`、`'202604'` | すべて `null` |
 
 ## 4. getDisplayConfig（表示設定の取得）
 

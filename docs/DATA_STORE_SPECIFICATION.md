@@ -259,7 +259,7 @@ store.lastModifiedAt = new Date().toISOString();
 **⚠️ 重要**: `isTarget` は保存されていますが、**ランキング計算では使用されません**。社員レベルの対象/対象外判定は常に `masters.employees.target_type`（CSV由来）を参照します。
 
 **設定元**: 管理画面「社員編集」フォーム  
-**更新API**: `/api/admin/save-employee-overrides` or `/api/admin/employee-master/update`
+**更新API**: `/api/admin/employee-master/update`
 
 **実装**:
 - 保存: `src/data/unifiedStoreLoader.js:284-307` (updateEmployee)

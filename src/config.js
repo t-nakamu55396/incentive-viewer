@@ -82,33 +82,6 @@ function readSaved(mode = 'public') {
   }
 }
 
-/** 期・四半期形式（例: "55_Q1"）から periodLabel（例: "55期第1四半期"）に変換。 */
-function formatFromTermQuarter(periodKey) {
-  const match = periodKey.match(/^(\d+)_Q(\d|UP|DOWN|FULL)$/);
-  if (!match) return null;
-  const term = match[1];
-  const quarter = match[2];
-  const quarterMap = {
-    '1': '第1四半期',
-    '2': '第2四半期',
-    '3': '第3四半期',
-    '4': '第4四半期',
-    'UP': '上期',
-    'DOWN': '下期',
-    'FULL': '通期',
-  };
-  return quarterMap[quarter] ? `${term}期${quarterMap[quarter]}` : null;
-}
-
-/** 年月形式（例: "202604_202606"）から periodLabel（例: "2026/04～2026/06"）に変換。 */
-function formatFromYearMonth(periodKey) {
-  const match = periodKey.match(/^(\d{6})_(\d{6})$/);
-  if (!match) return null;
-  const from = match[1];
-  const to = match[2];
-  return `${from.slice(0, 4)}/${from.slice(4)}～${to.slice(0, 4)}/${to.slice(4)}`;
-}
-
 /** 表示設定を返す（保存ファイルがあれば title / periodLabel を上書き）。mode: 'draft'/'public' */
 function getDisplayConfig(mode = 'public') {
   const cfg = baseConfig();
@@ -165,4 +138,4 @@ function saveDisplayConfig(input, mode = 'public') {
   return { ok: true, config: getDisplayConfig(mode) };
 }
 
-module.exports = { getDisplayConfig, saveDisplayConfig, isValidPeriod, formatFromTermQuarter, formatFromYearMonth, PUBLIC_DATA_DIR, DRAFT_DATA_DIR };
+module.exports = { getDisplayConfig, saveDisplayConfig, isValidPeriod, PUBLIC_DATA_DIR, DRAFT_DATA_DIR };
