@@ -2678,6 +2678,125 @@ function initGoogleSheetsOAuth() {
   if (btnSync) {
     btnSync.addEventListener('click', handleSyncSpreadsheetOAuth);
   }
+
+  // スプレッドシート ID の変更・保存・キャンセル
+  const btnIdEdit = document.getElementById('btn-spreadsheet-id-edit');
+  if (btnIdEdit) {
+    btnIdEdit.addEventListener('click', () => setSpreadsheetIdEditing(true));
+  }
+  const btnIdSave = document.getElementById('btn-spreadsheet-id-save');
+  if (btnIdSave) {
+    btnIdSave.addEventListener('click', handleSaveSpreadsheetId);
+  }
+  const btnIdCancel = document.getElementById('btn-spreadsheet-id-cancel');
+  if (btnIdCancel) {
+    btnIdCancel.addEventListener('click', () => {
+      document.getElementById('cfg-spreadsheet-id').value = savedSpreadsheetId;
+      setSpreadsheetIdEditing(false);
+    });
+  }
+}
+
+/** 保存済みの社員マスタ取得元スプレッドシート ID（未設定時は空文字） */
+let savedSpreadsheetId = '';
+
+/**
+ * スプレッドシート ID 欄の編集状態を切り替える
+ * 既定は読み取り専用。編集中は同期ボタンを無効にし、保存前の値で同期させない。
+ * @param {boolean} editing - true で編集可能にする
+ */
+function setSpreadsheetIdEditing(editing) {
+  const idInput = document.getElementById('cfg-spreadsheet-id');
+  const btnEdit = document.getElementById('btn-spreadsheet-id-edit');
+  const btnSave = document.getElementById('btn-spreadsheet-id-save');
+  const btnCancel = document.getElementById('btn-spreadsheet-id-cancel');
+  const btnSync = document.getElementById('btn-sync-spreadsheet');
+  if (!idInput || !btnEdit || !btnSave || !btnCancel || !btnSync) return;
+
+  idInput.readOnly = !editing;
+  idInput.classList.toggle('bg-slate-100', !editing);
+  idInput.classList.toggle('bg-white', editing);
+  btnEdit.classList.toggle('hidden', editing);
+  btnSave.classList.toggle('hidden', !editing);
+  btnCancel.classList.toggle('hidden', !editing);
+  btnSync.disabled = editing || !savedSpreadsheetId;
+  if (editing) idInput.focus();
+}
+
+/**
+ * 保存済みのスプレッドシート ID を画面に反映する
+ * 未設定のときは編集状態で開き、ID の入力を促す
+ */
+async function loadSpreadsheetIdConfig() {
+  if (!isAdminMode) return;
+
+  const idInput = document.getElementById('cfg-spreadsheet-id');
+  const alertBox = document.getElementById('spreadsheet-sync-alert');
+  if (!idInput) return;
+
+  try {
+    const res = await adminFetch('/api/admin/employee-master/sheet-config');
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.message || `HTTP ${res.status}`);
+
+    savedSpreadsheetId = data.spreadsheetId || '';
+    idInput.value = savedSpreadsheetId;
+    renderSpreadsheetIdMeta(data.updatedAt);
+    setSpreadsheetIdEditing(!savedSpreadsheetId);
+  } catch (err) {
+    console.error('[Sheet Config] 読み込みエラー:', err);
+    showAlert(alertBox, 'error', '<b>スプレッドシート ID の読み込みに失敗しました</b>', [err.message]);
+  }
+}
+
+/**
+ * 最終保存日時の表示を更新する（未設定時は入力を促す文言）
+ * @param {string|null} updatedAt - 保存日時（JST の ISO 文字列）
+ */
+function renderSpreadsheetIdMeta(updatedAt) {
+  const meta = document.getElementById('cfg-spreadsheet-id-meta');
+  if (!meta) return;
+  if (!savedSpreadsheetId) {
+    meta.textContent = '未設定です。ID を入力して「保存」してください。';
+    return;
+  }
+  // 例: 2026-10-27T19:32:00+09:00 → 2026-10-27 19:32
+  meta.textContent = updatedAt ? `最終保存: ${updatedAt.slice(0, 16).replace('T', ' ')}` : '';
+}
+
+/**
+ * スプレッドシート ID を保存する（管理画面の「保存」ボタン）
+ */
+async function handleSaveSpreadsheetId() {
+  const idInput = document.getElementById('cfg-spreadsheet-id');
+  const btnSave = document.getElementById('btn-spreadsheet-id-save');
+  const alertBox = document.getElementById('spreadsheet-sync-alert');
+  if (!idInput || !btnSave || !alertBox) return;
+
+  btnSave.disabled = true;
+  try {
+    const res = await adminFetch('/api/admin/employee-master/sheet-config', {
+      method: 'PUT',
+      body: JSON.stringify({ spreadsheetId: idInput.value.trim() }),
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      showAlert(alertBox, 'error', `<b>${escapeHtml(data.message || '保存に失敗しました')}</b>`);
+      return;
+    }
+
+    savedSpreadsheetId = data.spreadsheetId;
+    idInput.value = savedSpreadsheetId;
+    renderSpreadsheetIdMeta(data.updatedAt);
+    setSpreadsheetIdEditing(false);
+    showAlert(alertBox, 'success', '<b>スプレッドシート ID を保存しました</b>');
+  } catch (err) {
+    console.error('[Sheet Config] 保存エラー:', err);
+    showAlert(alertBox, 'error', '<b>通信エラーが発生しました</b>', [err.message]);
+  } finally {
+    btnSave.disabled = false;
+  }
 }
 
 /**
@@ -2705,6 +2824,8 @@ async function checkGoogleAuthStatus() {
       btnLogin.classList.add('hidden');
       inputGroup.classList.remove('hidden');
       btnSync.classList.remove('hidden');
+      // 保存済みのスプレッドシート ID を自動入力する
+      loadSpreadsheetIdConfig();
     } else {
       // 未連携
       badge.textContent = '❌ 未連携';
@@ -2747,15 +2868,14 @@ async function handleGoogleLogin() {
  * Google Sheets から社員マスタを同期する処理（OAuth 2.0 版）
  */
 async function handleSyncSpreadsheetOAuth() {
-  const idInput = document.getElementById('cfg-spreadsheet-id');
   const btn = document.getElementById('btn-sync-spreadsheet');
   const alertBox = document.getElementById('spreadsheet-sync-alert');
 
-  if (!idInput || !btn || !alertBox) return;
+  if (!btn || !alertBox) return;
 
-  const spreadsheetId = idInput.value.trim();
-  if (!spreadsheetId) {
-    showAlert(alertBox, 'error', '<b>スプレッドシート ID を入力してください。</b>');
+  // 保存済みの ID で同期する（サーバー側が保存済みの値を使う）
+  if (!savedSpreadsheetId) {
+    showAlert(alertBox, 'error', '<b>スプレッドシート ID が未設定です。</b>', ['ID を入力して「保存」してから更新してください。']);
     return;
   }
 
@@ -2766,7 +2886,7 @@ async function handleSyncSpreadsheetOAuth() {
     const res = await adminFetch('/api/admin/employee-master/sync-spreadsheet-oauth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spreadsheetId, sheetName: '社員マスタ' }),
+      body: JSON.stringify({ sheetName: '社員マスタ' }),
     });
 
     const data = await res.json();

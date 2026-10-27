@@ -864,7 +864,9 @@ scripts/
 | `GET /api/admin/google/auth-url` | GET | Google OAuth 認証URL |
 | `GET /api/admin/google/callback` | GET | OAuth コールバック |
 | `GET /api/admin/google/status` | GET | Google 認証状態 |
-| `POST /api/admin/employee-master/sync-spreadsheet-oauth` | POST | Sheets 同期 |
+| `POST /api/admin/employee-master/sync-spreadsheet-oauth` | POST | Sheets 同期（ID 省略時は保存済みの ID を使用） |
+| `GET /api/admin/employee-master/sheet-config` | GET | 社員マスタの取得元スプレッドシート ID を取得 |
+| `PUT /api/admin/employee-master/sheet-config` | PUT | 社員マスタの取得元スプレッドシート ID を保存 |
 
 ---
 
@@ -1074,6 +1076,20 @@ PORT=3001                            # リッスンポート番号
   - v7.3.23 の「警告がある場合は 3 秒後の自動リロードを行わない」は、本変更で置き換え
 - **テスト**: 手動テスト `test/MANUAL_UI_TEST_CASES.md` の 20-3 の期待結果を更新（リロードされないこと、警告ありでも画面が更新されること）。ユニットテストの対象外（フロントエンドの画面遷移）
 - **確認**: `node --check public/js/app.js`、`npm run build:css` 成功。ブラウザでの動作確認は未実施
+
+### v7.3.28（未リリース）：社員マスタのスプレッドシート ID を保持する
+
+- **【変更】取得元スプレッドシート ID を保存し、画面を開くと自動入力されるようにする**（src/data/employeeMasterSheetConfig.js、routes/api.js、public/js/app.js、public/index.html）
+  - 保存先: `data/secret/employee_master_sheet.json`（`{ spreadsheetId, updatedAt }`）。期（period）に依存しない環境単位の設定のため、draft/public/archives には置かない
+  - 画面: ID 欄は既定で読み取り専用。「✏️ ID を変更」で編集に入り、「💾 保存」で保存する。編集中は同期ボタンを無効にし、保存前の値で同期させない
+  - 同期（`sync-spreadsheet-oauth`）: `spreadsheetId` を省略すると保存済みの ID を使う。同期の実行では保存しない（保存は「保存」操作のみ）
+  - 未設定の場合は編集状態で開き、ID の入力を促す。同期は ID が未設定だと実行しない
+  - 保存は一時ファイルに書いてからリネームする（途中破損の防止）
+- **API**: `GET /api/admin/employee-master/sheet-config`（取得）、`PUT /api/admin/employee-master/sheet-config`（保存・ID 形式を検証）
+- **【修正】`data/secret/` を Git 管理対象外にする**（.gitignore）
+  - 従来は `data/*/secret/` のみで、`data/secret/`（OAuth トークン `google_tokens.json` の保存先）が除外されていなかった
+- **対象外**: 公開リンク方式の同期（`sync-spreadsheet`、URL 入力）は従来どおり URL を入力する方式
+- **テスト**: `tests/unit/employeeMasterSheetConfig.test.js`（UT-01〜UT-16、仕様書 `employeeMasterSheetConfig.spec.md`）。DATA_DIR を一時ディレクトリに向けて実データを触らない
 
 ### ADMIN_KEY 設定方法（v7.3.8）
 

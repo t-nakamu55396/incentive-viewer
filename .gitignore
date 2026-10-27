@@ -25,6 +25,7 @@ data/*/master/awardee_info.json
 data/*/reports/
 data/archives/
 data/*/secret/
+data/secret/
 docs/*社員マスタ*.csv
 docs/検証/
 

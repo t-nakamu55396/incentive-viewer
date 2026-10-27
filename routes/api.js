@@ -11,6 +11,7 @@ const {
 const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
 const { loadSystemConfig } = require('../src/data/systemConfigLoader');
 const { updateEmployeeMasterFromCsv, updateEmployeeMasterFromSpreadsheetUrl, updateEmployeeMasterFromSheetObjects } = require('../src/data/employeeMasterBuilder');
+const { loadEmployeeMasterSheetConfig, saveEmployeeMasterSheetConfig } = require('../src/data/employeeMasterSheetConfig');
 
 const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder');
 const { getAuthUrl, handleCallback, getAuthStatus, fetchSpreadsheetData } = require('../src/data/googleSheetsLoader');
@@ -1550,14 +1551,54 @@ router.get('/admin/google/status', async (req, res) => {
 });
 
 /**
+ * 社員マスタの取得元スプレッドシート ID を取得するエンドポイント
+ *
+ * GET /api/admin/employee-master/sheet-config
+ * 応答: { ok: true, spreadsheetId: string, updatedAt: string|null }（未設定時は spreadsheetId が空文字）
+ */
+router.get('/admin/employee-master/sheet-config', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const config = loadEmployeeMasterSheetConfig();
+    res.json({ ok: true, ...config });
+  } catch (err) {
+    console.error('[Sheet Config] 取得エラー:', err.message);
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+/**
+ * 社員マスタの取得元スプレッドシート ID を保存するエンドポイント
+ *
+ * PUT /api/admin/employee-master/sheet-config
+ * リクエスト: { spreadsheetId: string }
+ * 応答: { ok: true, spreadsheetId, updatedAt, message } または { ok: false, message }
+ */
+router.put('/admin/employee-master/sheet-config', (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const result = saveEmployeeMasterSheetConfig(req.body && req.body.spreadsheetId);
+    if (!result.ok) {
+      return res.status(400).json({ ok: false, message: result.message });
+    }
+    console.log(`[Sheet Config] 社員マスタのスプレッドシート ID を保存しました（${result.updatedAt}）`);
+    res.json(result);
+  } catch (err) {
+    console.error('[Sheet Config] 保存エラー:', err.message);
+    res.status(500).json({ ok: false, message: `保存に失敗しました: ${err.message}` });
+  }
+});
+
+/**
  * Google Sheets から社員マスタを取得・更新するエンドポイント（OAuth 2.0 版）
  *
  * POST /api/admin/employee-master/sync-spreadsheet-oauth
- * リクエスト: { spreadsheetId: string, sheetName?: string }
+ * リクエスト: { spreadsheetId?: string, sheetName?: string }
+ *   spreadsheetId を省略した場合は保存済みの ID（sheet-config）を使う
  * 応答: { ok: true, updateCount, deleteCount, totalEmployees, message } または { ok: false, message, errors }
  *
  * 処理フロー:
- * 1. Google Sheets API で指定スプレッドシート・シートの値を取得
+ * 1. Google Sheets API で指定スプレッドシート・シートの値を取得（ID は保存済みの値を既定とする）
  * 2. updateEmployeeMasterFromSheetObjects() で employee_master.json を更新
  * 3. recalculateDraft() で下書きランキングを自動再集計
  * 4. 結果をレスポンスとして返す
@@ -1565,13 +1606,15 @@ router.get('/admin/google/status', async (req, res) => {
 router.post('/admin/employee-master/sync-spreadsheet-oauth', async (req, res) => {
   setNoCacheHeaders(res);
   try {
-    const { spreadsheetId, sheetName = '社員マスタ' } = req.body;
+    const { sheetName = '社員マスタ' } = req.body;
+    // 指定がなければ保存済みの ID を使う（通常は変更しないため）
+    const spreadsheetId = req.body.spreadsheetId || loadEmployeeMasterSheetConfig().spreadsheetId;
 
     // バリデーション
     if (!spreadsheetId || typeof spreadsheetId !== 'string') {
       return res.status(400).json({
         ok: false,
-        message: 'スプレッドシート ID が必要です',
+        message: 'スプレッドシート ID が未設定です。管理画面で ID を入力して保存してください',
         errors: [],
       });
     }
