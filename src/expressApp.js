@@ -107,7 +107,12 @@ app.post('/api/auth/verify', (req, res) => {
 });
 
 // 管理者API ルーターに認証ミドルウェアを適用（API ルーターの前に配置）
-app.use('/api/admin', requireAdminAuth);
+// Google OAuth のコールバックは Google からのブラウザ リダイレクトのため x-admin-token を付けられない。
+// 認可コードは Google 側で検証されるので、このパスだけ認証の対象外にする
+app.use('/api/admin', (req, res, next) => {
+  if (req.path === '/google/callback') return next();
+  requireAdminAuth(req, res, next);
+});
 
 // インセンティブ ランキング API
 app.use('/api', apiRouter);

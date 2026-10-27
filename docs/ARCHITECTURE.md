@@ -898,12 +898,14 @@ scripts/
 ```
 GET /api/admin/* へリクエスト
      ↓
-requireAdminAuth ミドルウェア実行 (server.js)
+requireAdminAuth ミドルウェア実行 (src/expressApp.js)
      ↓
 HTTP ヘッダー x-admin-token と process.env.ADMIN_KEY を比較
      ↓
-一致 → リクエスト処理 / 不一致 → 401/403 Unauthorized
+一致 → リクエスト処理 / 不一致 → 403 Forbidden（「管理者認証が必要です」）
 ```
+
+**認証の例外**: `GET /api/admin/google/callback` のみ認証の対象外（v7.3.26）。Google からのブラウザ リダイレクトは `x-admin-token` ヘッダーを付けられないため。認可コードは Google 側で検証される。
 
 #### ADMIN_KEY の配信（v7.3.8〜v7.3.16）→ 廃止（v7.3.17）
 
@@ -1053,6 +1055,15 @@ PORT=3001                            # リッスンポート番号
   - 1～99 の数値のみ受け付ける（`0`、`00`、`01`、`100` はエラー）。エラー文言「期は1～99の数値で入力してください」は変更なし
 - **未対応（意図的）**: サーバー側（`POST /api/admin/config`）は期を検証していない。`POST /api/admin/archive` は 0～999 を許可している。API 直接呼び出しで 0 を保存する余地が残るため、別途対応を検討する
 - **テスト**: 手動テスト `test/MANUAL_UI_TEST_CASES.md` テスト 1-2 が対象
+
+### v7.3.26（未リリース）：Google 連携のコールバックが「管理者認証が必要です」で失敗する不具合を修正
+
+- **【修正】Google 認証後に「管理者認証が必要です」(403) が表示され、トークンが保存されない不具合を修正**（src/expressApp.js）
+  - 原因: `/api/admin/*` に `requireAdminAuth` を適用していたため、Google からのリダイレクト（`GET /api/admin/google/callback`）が `x-admin-token` なしで弾かれていた
+  - 対応: `/google/callback` のパスだけ認証の対象外にした。それ以外の `/api/admin/*` は従来どおり保護
+  - 安全性: 認可コードは Google 側で検証されるため、管理者キーがなくても受け付けてよい
+- **設計書**: 「管理 API」の認証フロー（ミドルウェアの所在を `src/expressApp.js` に修正し、例外を追記）
+- **テスト**: 管理者キーなしで `/api/admin/google/status` が 403、`/api/admin/google/callback` が認証を通過することを確認。実環境で Google 連携の成功を確認
 
 ### ADMIN_KEY 設定方法（v7.3.8）
 
