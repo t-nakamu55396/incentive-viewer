@@ -2787,13 +2787,8 @@ async function handleSyncSpreadsheetOAuth() {
       ...warningLines,
     ]);
 
-    // 警告がある場合は表示を残すため自動リロードしない
-    if (warningLines.length > 0) return;
-
-    // 画面を自動リロード（3秒後）
-    setTimeout(() => {
-      location.reload();
-    }, 3000);
+    // CSV取込と同じく、リロードせず下書きデータを再取得して画面を更新する（警告の有無に関わらず）
+    await refreshDraftData();
   } catch (err) {
     console.error('[OAuth Sheets連携] エラー:', err);
     showAlert(alertBox, 'error', `<b>通信エラーが発生しました</b>`, [err.message]);
@@ -2854,13 +2849,8 @@ async function handleSyncSpreadsheet() {
       ...warningLines,
     ]);
 
-    // 警告がある場合は表示を残すため自動リロードしない
-    if (warningLines.length > 0) return;
-
-    // 画面を自動リロード（3秒後）
-    setTimeout(() => {
-      location.reload();
-    }, 3000);
+    // CSV取込と同じく、リロードせず下書きデータを再取得して画面を更新する（警告の有無に関わらず）
+    await refreshDraftData();
   } catch (err) {
     console.error('[Sheets連携] エラー:', err);
     showAlert(alertBox, 'error', `<b>通信エラーが発生しました</b>`, [err.message]);
