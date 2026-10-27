@@ -6206,6 +6206,13 @@ async function handleImageUpload(itemId, event) {
   const file = event.target.files?.[0];
   if (!file) return;
 
+  // サイズ超過はサーバーへ送る前に知らせる（大きすぎる画像は送信に時間がかかり、サーバー側で弾かれるため）
+  if (file.size > 10 * 1024 * 1024) {
+    alert('❌ 画像アップロードに失敗しました: ファイルサイズが大きすぎます（最大10MB）');
+    event.target.value = '';
+    return;
+  }
+
   try {
     const reader = new FileReader();
     reader.onload = async (e) => {
@@ -6221,7 +6228,8 @@ async function handleImageUpload(itemId, event) {
         })
       });
 
-      const result = await res.json();
+      // サーバーが JSON 以外（Express の既定エラーページ等）を返した場合も、無言で終わらせずメッセージを出す
+      const result = await res.json().catch(() => ({ ok: false, errors: [`サーバーエラー（HTTP ${res.status}）`] }));
       if (result.ok && result.imagePath) {
         updateImagePreview(itemId, result.imagePath);
       } else {
