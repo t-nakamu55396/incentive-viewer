@@ -1286,7 +1286,7 @@ function tipProductivity(row) {
   const allHours = stats.allHours || 0;
 
   const lead =
-    `【生産性】「収益対応時間<span class="text-sky-300 font-semibold">${fmtHours(targetHours)}</span>時間÷総労働時間<span class="text-sky-300 font-semibold">${fmtHours(allHours)}</span>時間」 ⇒<span class="text-sky-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
+    `【生産性】「収益対応時間<span class="text-sky-300 font-semibold">${fmtHours(targetHours)}</span>時間÷総労働時間<span class="text-sky-300 font-semibold">${fmtHours(allHours)}</span>時間」 ⇒<span class="text-sky-300 font-semibold">${fmt2(row.生産性)}</span> pt`;
 
   const items = (stats.items || []).map(
     (d) =>
@@ -1345,7 +1345,7 @@ function tipTotal(row) {
   const targetHours = stats.targetHours || 0;
   const allHours = stats.allHours || 0;
   const productivityText =
-    `・【生産性】「収益対応時間<span class="text-amber-300 font-semibold">${fmtHours(targetHours)}</span>時間÷総労働時間<span class="text-amber-300 font-semibold">${fmtHours(allHours)}</span>時間」 ⇒<span class="text-amber-300 font-semibold">${fmtPct(row.生産性)}</span> pt`;
+    `・【生産性】「収益対応時間<span class="text-amber-300 font-semibold">${fmtHours(targetHours)}</span>時間÷総労働時間<span class="text-amber-300 font-semibold">${fmtHours(allHours)}</span>時間」 ⇒<span class="text-amber-300 font-semibold">${fmt2(row.生産性)}</span> pt`;
 
   // ========== 収益力 ==========
   const totalRevenue = stats.totalRevenueAmountValue || 0;  // 【v7.2.8修復】金額値を参照（ポイント値ではなく）
