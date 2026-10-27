@@ -2,6 +2,7 @@
 
 const fs = require('fs').promises;
 const path = require('path');
+const { getNowJst } = require('../utils/jst');
 
 /**
  * src/data/unifiedStoreLoader.js
@@ -238,10 +239,10 @@ async function updateEmployee(mode = 'draft', employeeId, updates) {
     store.overrides.employees[normalizedEmpId] = {
       ...store.overrides.employees[normalizedEmpId],
       ...updates,
-      updatedAt: new Date().toISOString()
+      updatedAt: getNowJst()
     };
 
-    store.lastModifiedAt = new Date().toISOString();
+    store.lastModifiedAt = getNowJst();
     return store.overrides.employees[normalizedEmpId];
   });
 }
@@ -272,11 +273,11 @@ async function updateProject(mode = 'draft', workNo, projectStatuses = []) {
         progress: proj.progress !== undefined ? proj.progress : null,
         // 【v7.3.9】isFromAllData: isTarget=true の場合は false（集計対象扱い）
         isFromAllData: proj.isFromAllData !== undefined ? proj.isFromAllData : true,
-        updatedAt: new Date().toISOString()
+        updatedAt: getNowJst()
       };
     });
 
-    store.lastModifiedAt = new Date().toISOString();
+    store.lastModifiedAt = getNowJst();
     return store.overrides.projects[workNo];
   });
 }
@@ -293,7 +294,7 @@ async function copyBetweenModes() {
     ...draftStore,
     metadata: {
       ...draftStore.metadata,
-      publishedAt: new Date().toISOString(),
+      publishedAt: getNowJst(),
       publishedFrom: 'draft'
     }
   });

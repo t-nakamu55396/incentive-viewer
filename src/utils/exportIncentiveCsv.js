@@ -4,6 +4,21 @@
  */
 
 const { getOverrideJochoKaten } = require('./jochoKaten');
+const { toJstIso } = require('./jst');
+
+/**
+ * 更新日時を JST（+09:00 付き）に揃える。
+ * UTC（末尾 Z）で保存された値は JST に変換し、それ以外の値はそのまま返す。
+ * @param {string|undefined} value - 保存されている updatedAt
+ * @returns {string} JST 表記の更新日時（未設定なら空文字）
+ */
+function toJstTimestamp(value) {
+  if (typeof value !== 'string' || !value.endsWith('Z')) {
+    return value || '';
+  }
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? value : toJstIso(date);
+}
 
 /**
  * CSV ヘッダーを生成（42項目）
@@ -127,7 +142,7 @@ function generateCsvRows(csvRecords, unifiedStore) {
       overrideEmp.isTarget !== undefined ? (overrideEmp.isTarget ? '対象' : '対象外') : '', // No.28
       overrideEmp.outOfScopeReason || '', // No.29
       String(getOverrideJochoKaten(overrideEmp) ?? ''), // No.30
-      overrideEmp.updatedAt || '', // No.31
+      toJstTimestamp(overrideEmp.updatedAt), // No.31
     );
 
     // No.32～36: unified_store.json overrides.projects（社員番号＋工番一致）
@@ -138,7 +153,7 @@ function generateCsvRows(csvRecords, unifiedStore) {
       projectOverride.isTarget !== undefined ? (projectOverride.isTarget ? '対象' : '対象外') : '', // No.33
       projectOverride.reason || '', // No.34
       projectOverride.progress ?? '', // No.35
-      projectOverride.updatedAt || '', // No.36
+      toJstTimestamp(projectOverride.updatedAt), // No.36
     );
 
     // No.37～42: unified_store.json rankings.byEmpNo[empId].details（社員番号＋工番一致）
