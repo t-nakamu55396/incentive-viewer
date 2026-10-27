@@ -2103,7 +2103,7 @@ function initConfigForm() {
       showAlert(alertBox, 'error', '<b>期、四半期、集計期間（From/To）をすべて選択・入力してください。</b>');
       return false;
     }
-    if (!/^\d{1,2}$/.test(term)) {
+    if (!/^[1-9]\d?$/.test(term)) {
       showAlert(alertBox, 'error', '<b>期は1～99の数値で入力してください。</b>');
       return false;
     }
@@ -2545,7 +2545,7 @@ function initAdmin() {
         let errors = [];
         if (!term || term === '') {
           errors.push('期を入力してください');
-        } else if (!/^\d{1,2}$/.test(term)) {
+        } else if (!/^[1-9]\d?$/.test(term)) {
           errors.push('期は1～99の数値で入力してください');
         }
         if (!quarter || quarter === '') {
