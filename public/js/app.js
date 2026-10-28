@@ -2697,7 +2697,20 @@ function initGoogleSheetsOAuth() {
       setSheetEditing(kind, false);
     });
     on('sync', () => handleSyncSheet(kind));
+    on('open', () => openSheetInNewTab(kind));
   });
+}
+
+/**
+ * 保存済みのスプレッドシートを別タブで開く
+ * ID が未保存のときは何もしない（ボタンも表示されない）
+ * @param {string} kind - 種別
+ */
+function openSheetInNewTab(kind) {
+  const spreadsheetId = savedSheetConfig[kind].spreadsheetId;
+  if (!spreadsheetId) return;
+  const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit`;
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 /**
@@ -2713,6 +2726,7 @@ function setSheetEditing(kind, editing) {
   const btnSave = sheetEl(kind, 'save');
   const btnCancel = sheetEl(kind, 'cancel');
   const btnSync = sheetEl(kind, 'sync');
+  const btnOpen = sheetEl(kind, 'open');
   if (!idInput || !nameInput || !btnEdit || !btnSave || !btnCancel || !btnSync) return;
 
   [idInput, nameInput].forEach((input) => {
@@ -2724,6 +2738,8 @@ function setSheetEditing(kind, editing) {
   btnSave.classList.toggle('hidden', !editing);
   btnCancel.classList.toggle('hidden', !editing);
   btnSync.disabled = editing || !savedSheetConfig[kind].spreadsheetId;
+  // 「シートを開く」は保存済みの ID がある場合のみ表示する
+  if (btnOpen) btnOpen.classList.toggle('hidden', !savedSheetConfig[kind].spreadsheetId);
   if (editing) idInput.focus();
 }
 
