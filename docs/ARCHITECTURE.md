@@ -781,6 +781,20 @@ scripts/
 
 - **バージョン**: v7.3.16
 
+### v7.3.31：データ連携タブの名称変更 & セクションナビのトップに戻るボタン配色変更
+
+- **【変更】管理画面のタブ名「📥 CSVデータ取込」を「📥 データ連携」に変更**
+  - 対象: `public/index.html`（タブボタン `#admin-tab-import`、サブビュー `#admin-view-import`、セクションナビの `aria-label`）
+  - タブ ID（`admin-tab-import` / `admin-view-import`）・表示内容・動作は変更なし（表示名のみ）
+  - 併せて `public/js/app.js`・`public/js/section-nav.js` のコメントを新名称に統一
+- **【変更】データ連携タブのセクションナビ「↑ トップに戻る」を緑ベースに変更**
+  - 対象: `public/index.html`（`#section-nav-top`）
+  - 変更前: 白背景（`bg-white/90`）・グレー文字・枠線
+  - 変更後: `bg-green-600` 背景・白文字・`hover:bg-green-700`・`shadow-green-900/20`
+  - 動作（`#view-admin` へのスクロール）は変更なし
+- **修正ファイル**: `public/index.html`、`public/js/app.js`（コメントのみ）、`public/js/section-nav.js`（コメントのみ）、`docs/ARCHITECTURE.md`
+- **ビルド**: `npm run build:css` 実行（Tailwind クラス反映）
+
 ---
 
 ## 主要機能実装
@@ -811,8 +825,8 @@ scripts/
 - **賞判定マスタ**: 固定6行、maxRank 昇順チェック、金額×対象人数の自動計算（v7.3.1+）
 - **受賞者情報**: 写真・タイトル・コメント管理
 - **表示設定**: タイトル・集計期間（draft/public分離）
-- **CSV取込**: 抽出データ(ALL).csv、社員マスタ.csv、Google Sheets（v7.0.0～）
-  - **セクションナビ（v7.3.30+）**: CSV取込タブ上部に `position: sticky` の横並びピル型ナビを配置（`#import-section-nav`）。表示設定／新規集計期間／CSV取込／Googleスプレッドシート連携／開発インセンティブデータ出力の各セクション（`#sec-*`、`scroll-mt-24`）へスムーズスクロールし、現在位置のリンクに `aria-current="true"` を付けてハイライトする。現在位置の判定は「セクション上端が基準線（`scroll-mt-24` の値 + 2px）を越えている最後のセクション」で行い、最下部では最後のセクションを強調する。クリック時は押したリンクを即時強調し、その後のスクロールで判定し直す。右端の「↑ トップに戻る」（`#section-nav-top`）は `#view-admin`（データ管理の見出し・タブ一覧）の位置へスクロールする。ロジックは `public/js/section-nav.js`（DOM は局所的に既存要素の属性のみ変更）
+- **データ連携**（v7.3.31+ でタブ名を「CSVデータ取込」から変更）: 抽出データ(ALL).csv、社員マスタ.csv、Google Sheets（v7.0.0～）
+  - **セクションナビ（v7.3.30+）**: データ連携タブ上部に `position: sticky` の横並びピル型ナビを配置（`#import-section-nav`）。表示設定／新規集計期間／CSV取込／Googleスプレッドシート連携／開発インセンティブデータ出力の各セクション（`#sec-*`、`scroll-mt-24`）へスムーズスクロールし、現在位置のリンクに `aria-current="true"` を付けてハイライトする。現在位置の判定は「セクション上端が基準線（`scroll-mt-24` の値 + 2px）を越えている最後のセクション」で行い、最下部では最後のセクションを強調する。クリック時は押したリンクを即時強調し、その後のスクロールで判定し直す。右端の「↑ トップに戻る」（`#section-nav-top`）は `#view-admin`（データ管理の見出し・タブ一覧）の位置へスクロールする。「↑ トップに戻る」ボタンは緑ベース（`bg-green-600`／hover `bg-green-700`、白文字）で表示する（v7.3.31+）。ロジックは `public/js/section-nav.js`（DOM は局所的に既存要素の属性のみ変更）
 - **本番公開**: draft/public 同期、unified_store・awardee_info コピー
 
 ### 4. ルール画面

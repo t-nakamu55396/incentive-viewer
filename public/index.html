@@ -525,7 +525,7 @@
                 🏅 受賞者情報
               </button>
               <button id="admin-tab-import" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
-                📥 CSVデータ取込
+                📥 データ連携
               </button>
               <button id="admin-tab-masters" type="button" class="admin-sub-tab px-4 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent transition hover:text-slate-700">
                 ⚙️ マスタ変更
@@ -542,11 +542,11 @@
             <div id="masters-container"></div>
           </div>
 
-          <!-- サブビュー2: CSVデータ取込 -->
+          <!-- サブビュー2: データ連携 -->
           <div id="admin-view-import" class="admin-sub-view hidden">
 
           <!-- セクションへのスムーズスクロールナビ（スクロール中は上部に固定、現在位置をハイライト） -->
-          <nav id="import-section-nav" aria-label="CSVデータ取込のセクション" class="sticky top-3 z-20 mb-6 flex items-center gap-2">
+          <nav id="import-section-nav" aria-label="データ連携のセクション" class="sticky top-3 z-20 mb-6 flex items-center gap-2">
             <div class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto rounded-full border border-slate-200/80 bg-white/90 p-1.5 shadow-lg shadow-slate-900/5 backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <a href="#sec-display-config" data-section-link class="section-nav-link shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 aria-[current=true]:bg-grad-gold aria-[current=true]:text-ink-900 aria-[current=true]:shadow-glow">表示設定</a>
               <a href="#sec-new-period" data-section-link class="section-nav-link shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 aria-[current=true]:bg-grad-gold aria-[current=true]:text-ink-900 aria-[current=true]:shadow-glow">新規集計期間</a>
@@ -556,7 +556,7 @@
             </div>
             <!-- データ管理（タブ一覧）が見える位置までスクロールする -->
             <button id="section-nav-top" type="button" title="データ管理のタブ位置へ戻る"
-              class="shrink-0 whitespace-nowrap rounded-full border border-slate-200/80 bg-white/90 px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-lg shadow-slate-900/5 backdrop-blur transition hover:bg-slate-100 hover:text-slate-900">
+              class="shrink-0 whitespace-nowrap rounded-full bg-green-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-green-900/20 transition hover:bg-green-700">
               ↑ トップに戻る
             </button>
           </nav>

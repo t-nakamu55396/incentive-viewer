@@ -5003,7 +5003,7 @@ function initAdminSubNav() {
     await renderMastersPanel();
   });
 
-  // CSVデータ取込タブ
+  // データ連携タブ
   tabImport.addEventListener('click', () => {
     deactivateAllTabs();
     hideAllViews();

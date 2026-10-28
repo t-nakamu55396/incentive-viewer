@@ -27,7 +27,7 @@
 
   /** 画面上で基準線（ナビの下端より少し下）を越えている最後のセクションを返す。 */
   function findCurrentSection() {
-    // 管理画面の CSV 取込タブが非表示のときは何もしない
+    // 管理画面のデータ連携タブが非表示のときは何もしない
     if (!nav.offsetParent) return null;
 
     // 最下部まで来たら最後のセクションを強調（短いセクションが基準線に届かないため）
@@ -84,7 +84,7 @@
   window.addEventListener('scroll', requestUpdate, { passive: true });
   window.addEventListener('resize', requestUpdate);
 
-  // 「CSVデータ取込」タブへ切り替えた直後にも現在位置を反映する
+  // 「データ連携」タブへ切り替えた直後にも現在位置を反映する
   const importTab = document.getElementById('admin-tab-import');
   if (importTab) importTab.addEventListener('click', () => setTimeout(requestUpdate, 0));
 
