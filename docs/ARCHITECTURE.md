@@ -812,6 +812,7 @@ scripts/
 - **受賞者情報**: 写真・タイトル・コメント管理
 - **表示設定**: タイトル・集計期間（draft/public分離）
 - **CSV取込**: 抽出データ(ALL).csv、社員マスタ.csv、Google Sheets（v7.0.0～）
+  - **セクションナビ（v7.3.30+）**: CSV取込タブ上部に `position: sticky` の横並びピル型ナビを配置（`#import-section-nav`）。表示設定／新規集計期間／CSV取込／Googleスプレッドシート連携／開発インセンティブデータ出力の各セクション（`#sec-*`、`scroll-mt-24`）へスムーズスクロールし、現在位置のリンクに `aria-current="true"` を付けてハイライトする。現在位置の判定は「セクション上端が基準線（`scroll-mt-24` の値 + 2px）を越えている最後のセクション」で行い、最下部では最後のセクションを強調する。クリック時は押したリンクを即時強調し、その後のスクロールで判定し直す。右端の「↑ トップに戻る」（`#section-nav-top`）は `#view-admin`（データ管理の見出し・タブ一覧）の位置へスクロールする。ロジックは `public/js/section-nav.js`（DOM は局所的に既存要素の属性のみ変更）
 - **本番公開**: draft/public 同期、unified_store・awardee_info コピー
 
 ### 4. ルール画面

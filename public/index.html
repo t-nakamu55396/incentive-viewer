@@ -545,8 +545,24 @@
           <!-- サブビュー2: CSVデータ取込 -->
           <div id="admin-view-import" class="admin-sub-view hidden">
 
+          <!-- セクションへのスムーズスクロールナビ（スクロール中は上部に固定、現在位置をハイライト） -->
+          <nav id="import-section-nav" aria-label="CSVデータ取込のセクション" class="sticky top-3 z-20 mb-6 flex items-center gap-2">
+            <div class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto rounded-full border border-slate-200/80 bg-white/90 p-1.5 shadow-lg shadow-slate-900/5 backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <a href="#sec-display-config" data-section-link class="section-nav-link shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 aria-[current=true]:bg-grad-gold aria-[current=true]:text-ink-900 aria-[current=true]:shadow-glow">表示設定</a>
+              <a href="#sec-new-period" data-section-link class="section-nav-link shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 aria-[current=true]:bg-grad-gold aria-[current=true]:text-ink-900 aria-[current=true]:shadow-glow">新規集計期間</a>
+              <a href="#sec-csv-import" data-section-link class="section-nav-link shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 aria-[current=true]:bg-grad-gold aria-[current=true]:text-ink-900 aria-[current=true]:shadow-glow">CSV取込</a>
+              <a href="#sec-google-sheets" data-section-link class="section-nav-link shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 aria-[current=true]:bg-grad-gold aria-[current=true]:text-ink-900 aria-[current=true]:shadow-glow">Googleスプレッドシート連携</a>
+              <a href="#sec-incentive-export" data-section-link class="section-nav-link shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 aria-[current=true]:bg-grad-gold aria-[current=true]:text-ink-900 aria-[current=true]:shadow-glow">開発インセンティブデータ出力</a>
+            </div>
+            <!-- データ管理（タブ一覧）が見える位置までスクロールする -->
+            <button id="section-nav-top" type="button" title="データ管理のタブ位置へ戻る"
+              class="shrink-0 whitespace-nowrap rounded-full border border-slate-200/80 bg-white/90 px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-lg shadow-slate-900/5 backdrop-blur transition hover:bg-slate-100 hover:text-slate-900">
+              ↑ トップに戻る
+            </button>
+          </nav>
+
           <!-- 表示設定（メインタイトル・集計期間） -->
-          <section class="glass-card mb-6 p-6">
+          <section id="sec-display-config" class="glass-card mb-6 p-6 scroll-mt-24">
             <h3 class="text-base font-bold text-slate-900">表示設定</h3>
             <p class="mt-1 text-xs text-slate-500">
               ランキング・部署集計の最上部に表示する「メインタイトル」と「集計期間」を設定します。
@@ -655,7 +671,7 @@
           </section>
 
           <!-- 新規集計期間（表示設定とは別枠：期の確定・新期開始とアーカイブ一覧） -->
-          <section class="glass-card mb-6 p-6">
+          <section id="sec-new-period" class="glass-card mb-6 p-6 scroll-mt-24">
             <h3 class="text-base font-bold text-slate-900">🗓️ 新規集計期間</h3>
             <p class="mt-1 text-xs text-slate-500">
               現在の期を確定して新期の集計を開始します。保存済みのアーカイブもここから確認できます。
@@ -685,7 +701,7 @@
           <!-- 【v6.0.0廃止】抽出データ.csv は廃止（extractAll から動的抽出に統一） -->
 
           <!-- CSV取込：Googleスプレッドシート連携と同じ枠の中に 2 カードを配置 -->
-          <section class="glass-card mb-5 p-6">
+          <section id="sec-csv-import" class="glass-card mb-5 p-6 scroll-mt-24">
             <h3 class="text-base font-bold text-slate-900">📁 CSV取込</h3>
             <p class="mt-1 text-xs text-slate-500">CSV ファイルをドラッグ＆ドロップ、またはクリックして取り込みます。</p>
 
@@ -721,7 +737,7 @@
           </section>
 
           <!-- Googleスプレッドシート連携（OAuth 2.0）：Google 認証の共通部分 -->
-          <section class="glass-card mb-5 p-6">
+          <section id="sec-google-sheets" class="glass-card mb-5 p-6 scroll-mt-24">
             <div class="flex items-start justify-between">
               <div>
                 <h3 class="text-base font-bold text-slate-900">🔗 Googleスプレッドシート連携（OAuth 2.0）</h3>
@@ -829,7 +845,7 @@
           <!-- 開発インセンティブデータ出力（CSV） -->
           <hr class="my-6 border-slate-300" />
 
-          <section class="glass-card p-6 border-2 border-green-200 bg-green-50/50">
+          <section id="sec-incentive-export" class="glass-card p-6 border-2 border-green-200 bg-green-50/50 scroll-mt-24">
             <div class="flex items-start justify-between">
               <div>
                 <h3 class="text-base font-bold text-slate-900">📊 開発インセンティブデータ出力（CSV）</h3>
@@ -1426,5 +1442,6 @@
     </div>
 
     <script src="/js/app.js"></script>
+    <script src="/js/section-nav.js"></script>
   </body>
 </html>
