@@ -52,8 +52,8 @@
 ```json
 {
   "version": "1.0",
-  "generatedAt": "2026-09-11T05:40:30.082Z",
-  "lastModifiedAt": "2026-10-06T02:38:35.550Z",
+  "generatedAt": "2026-09-11T05:40:30.082+09:00",
+  "lastModifiedAt": "2026-10-06T02:38:35.550+09:00",
   "masters": {
     "targetFlags": {},
     "qualities": [],
@@ -84,12 +84,12 @@
 |------|---------|------|--------|-----------|
 | `version` | string | スキーマバージョン（"1.0"） | 初期化時 | 固定（変更なし） |
 | `generatedAt` | ISO 8601 | ストア初期生成日時 | 初回生成 | 固定（変更なし） |
-| `lastModifiedAt` | ISO 8601 | 最終更新日時 | `new Date().toISOString()` | 毎回の保存時 |
+| `lastModifiedAt` | ISO 8601 | 最終更新日時 | `getNowJst()`（JST, +09:00） | 毎回の保存時 |
 
 **実装**: `src/data/unifiedStoreLoader.js:175`
 
 ```javascript
-store.lastModifiedAt = new Date().toISOString();
+store.lastModifiedAt = getNowJst();
 ```
 
 ---
@@ -236,12 +236,12 @@ store.lastModifiedAt = new Date().toISOString();
     "00056437": {
       "isTarget": true,
       "johoKaten": 5,
-      "updatedAt": "2026-10-06T14:30:00.000Z"
+      "updatedAt": "2026-10-06T14:30:00.000+09:00"
     },
     "00055396": {
       "isTarget": false,
       "outOfScopeReason": "一時出向のため",
-      "updatedAt": "2026-10-05T10:15:00.000Z"
+      "updatedAt": "2026-10-05T10:15:00.000+09:00"
     }
   }
 }
@@ -277,13 +277,13 @@ store.lastModifiedAt = new Date().toISOString();
         "isTarget": false,
         "reason": "テスト用に対象外に設定",
         "progress": 85,
-        "updatedAt": "2026-09-03T07:17:46.520Z"
+        "updatedAt": "2026-09-03T07:17:46.520+09:00"
       },
       "00055396": {
         "isTarget": true,
         "reason": "",
         "progress": null,
-        "updatedAt": "2026-09-11T05:49:24.853Z"
+        "updatedAt": "2026-09-11T05:49:24.853+09:00"
       }
     },
     "450145-00": { ... }
@@ -348,8 +348,8 @@ store.lastModifiedAt = new Date().toISOString();
     },
     "mode": "draft",
     "csvInputs": {
-      "extract": "2026-10-06T12:00:00.000Z",
-      "extract-all": "2026-10-06T12:00:00.000Z"
+      "extract": "2026-10-06T12:00:00.000+09:00",
+      "extract-all": "2026-10-06T12:00:00.000+09:00"
     },
     "statistics": {
       "targetCount": 125,
@@ -391,7 +391,7 @@ store.lastModifiedAt = new Date().toISOString();
       "428734-00": {
         "isTarget": false,
         "reason": "テスト用に対象外に設定",
-        "updatedAt": "2026-09-03T07:17:46.520Z"
+        "updatedAt": "2026-09-03T07:17:46.520+09:00"
       }
     }
   },
@@ -654,7 +654,7 @@ publishedAt メタデータを追加
    - atomic write で一貫性を保証
 
 2. ✅ タイムスタンプは JST（日本時間 UTC+9）
-   - `new Date().toISOString()` で統一
+   - `getNowJst()`（JST, +09:00） で統一
    - ログ出力・API レスポンスすべて JST
 
 3. ✅ CSV 取込後は overrides が保持される

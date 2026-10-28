@@ -24,6 +24,7 @@ const { loadEmployeeMaster } = require('../../src/data/employeeMasterBuilder');
 const { loadMastersAuto } = require('../../src/data/masters');
 const { loadAllExtract } = require('../../src/data/extractAll');
 const { saveUnifiedStore } = require('../../src/data/unifiedStoreLoader');
+const { getNowJst } = require('../../src/utils/jst');
 
 async function initializeUnifiedStore(mode = 'draft') {
   console.log(`[init] Initializing unified_store.json for ${mode} mode...`);
@@ -94,7 +95,7 @@ async function initializeUnifiedStore(mode = 'draft') {
             isTarget: false,
             reason: emp.out_of_scope_reason || '',
             johoKaten: emp.jocho_katen || 0,
-            updatedAt: new Date().toISOString()
+            updatedAt: getNowJst()
           };
         }
       }
@@ -104,8 +105,8 @@ async function initializeUnifiedStore(mode = 'draft') {
     console.log('[init] Building unified_store...');
     const unifiedStore = {
       version: '1.0',
-      generatedAt: new Date().toISOString(),
-      lastModifiedAt: new Date().toISOString(),
+      generatedAt: getNowJst(),
+      lastModifiedAt: getNowJst(),
 
       masters: {
         employees: employeeMaster?.employees || {},
@@ -127,8 +128,8 @@ async function initializeUnifiedStore(mode = 'draft') {
         source: 'initializeUnifiedStore()',
         mode: mode,
         csvInputs: {
-          extractData: new Date().toISOString(),
-          extractAll: new Date().toISOString()
+          extractData: getNowJst(),
+          extractAll: getNowJst()
         },
         statistics: {
           totalEmployees: Object.keys(employeeMaster?.employees || {}).length,

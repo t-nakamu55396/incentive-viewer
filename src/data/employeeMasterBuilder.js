@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { loadCsvObjects } = require('./csvLoader');
-const { toJstIso } = require('../utils/jst');
+const { getNowJst, toJstIso } = require('../utils/jst');
 
 /**
  * 社員マスタビルダー
@@ -97,8 +97,8 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
 
   // 既存の employee_master.json を読み込む、または新規作成
   let master = {
-    generatedAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    generatedAt: getNowJst(),
+    updatedAt: getNowJst(),
     sourceVersion: {},
     employees: {},
   };
@@ -243,8 +243,8 @@ function updateEmployeeMasterFromCsv(csvPath, masterJsonPath) {
   }
 
   const tempPath = `${masterJsonPath}.tmp`;
-  master.generatedAt = new Date().toISOString();
-  master.updatedAt = new Date().toISOString();
+  master.generatedAt = getNowJst();
+  master.updatedAt = getNowJst();
 
   try {
     fs.writeFileSync(tempPath, JSON.stringify(master, null, 2), 'utf-8');

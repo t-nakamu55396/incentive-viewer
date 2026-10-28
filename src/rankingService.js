@@ -14,6 +14,7 @@ const { getDisplayConfig } = require('./config');
 const { getOverrideJochoKaten } = require('./utils/jochoKaten');
 const { isEmployeeTargetEffective } = require('./scoring/employeeTarget');
 const { loadEmployeeMaster } = require('./data/employeeMasterBuilder');
+const { getNowJst } = require('./utils/jst');
 
 /**
  * ランキングサービス
@@ -232,7 +233,7 @@ function reload(mode = 'draft') {
       if (fs.existsSync(publicPath)) {
         fs.copyFileSync(publicPath, draftPath);
       } else {
-        console.warn(`[${new Date().toISOString()}] ${csvName} が public に見つかりません: ${publicPath}`);
+        console.warn(`[${getNowJst()}] ${csvName} が public に見つかりません: ${publicPath}`);
       }
     }
   }
@@ -566,7 +567,7 @@ function reload(mode = 'draft') {
     // 【修復】awards を追加: recalculateRanks() で正しい賞判定マスタを参照させるため必須
     masters: { quality: masters.quality, scale: masters.scale, awards: masters.awards },
     config: getDisplayConfig(mode), // v5.5.0: draft/public で分離
-    generatedAt: new Date().toISOString(),
+    generatedAt: getNowJst(),
     // 一覧表示される全対象者（対象外者を除外後）の人数。
     totalEmployees: ranking.length,
     // インセンティブ対象外者の人数（サマリー表示用）。
@@ -631,7 +632,7 @@ function publishDraft() {
     throw new Error('下書きデータが生成されていません');
   }
 
-  const publishedAt = new Date().toISOString();
+  const publishedAt = getNowJst();
   const plan = buildPublishPlan(publishedAt); // 検証込み。失敗時は例外（公開側は未変更）
 
   // 1) 一時ファイルに書き出す

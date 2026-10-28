@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const express = require('express');
 const path = require('path');
 const apiRouter = require('../routes/api');
+const { getNowJst } = require('./utils/jst');
 
 const ADMIN_KEY = process.env.ADMIN_KEY;
 if (!ADMIN_KEY) {
@@ -121,7 +122,7 @@ app.use('/api', apiRouter);
 app.get('/api/hello', (req, res) => {
   res.json({
     message: 'こんにちは！Node.js サーバーから応答しています。',
-    time: new Date().toISOString(),
+    time: getNowJst(),
   });
 });
 

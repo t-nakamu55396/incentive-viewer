@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { loadMasters } = require('../src/data/masters');
+const { getNowJst } = require('../src/utils/jst');
 
 /**
  * CSV (基準pt.csv) から各マスタ JSON を生成するツール
@@ -73,8 +74,8 @@ function generateDepartmentMaster(departmentMap) {
     deptName,
     displayOrder: i,
     isActive: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: getNowJst(),
+    updatedAt: getNowJst(),
   }));
 
   return {
@@ -107,7 +108,7 @@ function generateAwardMaster(awardMaster) {
 function generateManifest(mode = 'public') {
   return {
     version: '1.0',
-    generated_at: new Date().toISOString(),
+    generated_at: getNowJst(),
     mode,
     files: {
       quality: 'quality_point_master.json',

@@ -68,7 +68,7 @@
       <td><span class="field-name">lastModifiedAt</span></td>
       <td>ISO 8601</td>
       <td>最終更新日時（毎回更新）</td>
-      <td><code>new Date().toISOString()</code>（JST 時刻）</td>
+      <td><code>getNowJst()</code>（JST 時刻）</td>
     </tr>
   </table>
 
@@ -375,7 +375,7 @@
     <tr>
       <td>lastModifiedAt</td>
       <td><span class="source-api">自動生成</span></td>
-      <td>毎回 <code>new Date().toISOString()</code></td>
+      <td>毎回 <code>getNowJst()</code></td>
       <td>unifiedStoreLoader.js: saveUnifiedStore()</td>
     </tr>
     <tr>
@@ -395,7 +395,7 @@
     <li><strong>読み込み:</strong> <code>unifiedStoreLoader.loadUnifiedStore()</code> で unified_store.json を読み込む</li>
     <li><strong>更新:</strong> <code>updateEmployee()` / `updateProject()</code> 経由で保存（atomic write 保証）</li>
     <li><strong>対象判定:</strong> employee_master.json の target_type → overrides.employees.isTarget → overrides.projects[work_no][emp_no].isTarget の順で優先度を判定</li>
-    <li><strong>タイムスタンプ:</strong> JST（日本時間 UTC+9）を使用（`new Date().toISOString()`）</li>
+    <li><strong>タイムスタンプ:</strong> JST（日本時間 UTC+9）を使用（`getNowJst()`、+09:00 付き）</li>
     <li><strong>データ保全:</strong> ディープコピーで元データを保護、null/undefined チェックで破損防止</li>
   </ul>
 

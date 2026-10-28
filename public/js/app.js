@@ -36,8 +36,20 @@ function awardBadge(row, large = false, xl = false) {
   return `<span class="award-badge ${a.cls}${size}">${icon}${escapeHtml(label)}</span>`;
 }
 
+// ===== JST 時刻ヘルパー =====
+// 保存・送信する時刻は日本時間（+09:00）で作る（src/utils/jst.js の getNowJst と同じ表記）
+function getNowJstIso() {
+  const jst = new Date(Date.now() + 9 * 3600000);
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+  return (
+    `${jst.getUTCFullYear()}-${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())}` +
+    `T${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}:${pad(jst.getUTCSeconds())}` +
+    `.${pad(jst.getUTCMilliseconds(), 3)}+09:00`
+  );
+}
+
 // ===== 整形ヘルパー =====
-const fmt2 = (n) => {
+const fmt2 =(n) => {
   if (n == null) return '—';
   const num = Number(n);
   return Number.isNaN(num) ? '—' : num.toLocaleString('ja-JP', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -497,9 +509,9 @@ function initPublishButton() {
 
           const updatedEl = document.getElementById('public-cfg-updated');
           if (updatedEl) {
-            const updatedAt = cfg.updatedAt || new Date().toISOString();
+            const updatedAt = cfg.updatedAt || getNowJstIso();
             const date = new Date(updatedAt);
-            updatedEl.textContent = date.toLocaleString('ja-JP');
+            updatedEl.textContent = date.toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
           }
         }
       } catch (e) {
@@ -1977,9 +1989,9 @@ function initConfigForm() {
         // 最終更新日時を表示
         const updatedEl = document.getElementById('public-cfg-updated');
         if (updatedEl) {
-          const updatedAt = cfg.updatedAt || new Date().toISOString();
+          const updatedAt = cfg.updatedAt || getNowJstIso();
           const date = new Date(updatedAt);
-          updatedEl.textContent = date.toLocaleString('ja-JP');
+          updatedEl.textContent = date.toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
         }
       })
         .catch((err) => {
@@ -2282,7 +2294,7 @@ function initConfigForm() {
           const archiveEl = document.createElement('div');
           archiveEl.className = 'flex items-center justify-between rounded-lg bg-slate-50 px-4 py-2 text-sm text-slate-700';
           const label = document.createElement('span');
-          const savedDate = new Date(archive.savedAt).toLocaleDateString('ja-JP');
+          const savedDate = new Date(archive.savedAt).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' });
           const connectionUrl = `${window.location.origin}/?period=${encodeURIComponent(archive.periodKey)}`;
 
           let termDisplay = '';
@@ -7140,7 +7152,7 @@ async function updateAwardeeComment(employeeId) {
     const commentIndex = awardeeInfo.comments.findIndex(c => c.employeeId === employeeId);
     if (commentIndex >= 0) {
       awardeeInfo.comments[commentIndex].comment = newComment;
-      awardeeInfo.comments[commentIndex].uploadedAt = new Date().toISOString();
+      awardeeInfo.comments[commentIndex].uploadedAt = getNowJstIso();
     }
 
     // 保存
