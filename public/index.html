@@ -676,9 +676,14 @@
 
           <!-- 【v6.0.0廃止】抽出データ.csv は廃止（extractAll から動的抽出に統一） -->
 
-          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <!-- CSV取込：Googleスプレッドシート連携と同じ枠の中に 2 カードを配置 -->
+          <section class="glass-card mb-5 p-6">
+            <h3 class="text-base font-bold text-slate-900">📁 CSV取込</h3>
+            <p class="mt-1 text-xs text-slate-500">CSV ファイルをドラッグ＆ドロップ、またはクリックして取り込みます。</p>
+
+          <div class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
             <!-- 抽出データ(ALL)（更新頻度: 低 / ランキング計算の唯一のデータソース） -->
-            <section class="glass-card p-6">
+            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
               <h3 class="text-base font-bold text-slate-900">抽出データ(ALL).csv</h3>
               <p class="mt-1 text-xs text-slate-500">社員ごとの全工番（案件）一覧。ランキング計算の唯一のデータソース（工番収支区分=00/25, 10扱い=07のみ抽出）。<span class="font-semibold text-slate-400">更新頻度：低</span></p>
               <div class="dropzone mt-4" data-kind="extract-all" tabindex="0" role="button" aria-label="抽出データ(ALL)CSVをアップロード">
@@ -692,7 +697,7 @@
             </section>
 
             <!-- 社員マスタ.csv（更新・削除用） -->
-            <section class="glass-card p-6 border-2 border-blue-200 bg-blue-50/50">
+            <section class="rounded-xl border-2 border-blue-200 bg-blue-50/50 p-5">
               <h3 class="text-base font-bold text-slate-900">社員マスタ.csv</h3>
               <p class="mt-1 text-xs text-slate-500">社員情報（対象/対象外、部署、スキルポジション等）の更新・削除用。<span class="font-semibold text-blue-600">区分1=更新/追加、区分2=削除</span></p>
               <div class="dropzone mt-4" data-kind="employee-master" tabindex="0" role="button" aria-label="社員マスタCSVをアップロード">
@@ -705,6 +710,7 @@
               <div class="dz-alert" data-kind="employee-master" hidden></div>
             </section>
           </div>
+          </section>
 
           <!-- Googleスプレッドシート連携（OAuth 2.0）：Google 認証の共通部分 -->
           <section class="glass-card mb-5 p-6">
