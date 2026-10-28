@@ -3008,7 +3008,7 @@ async function handleExportIncentiveCsv() {
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      showAlert(alertBox, 'error', `<b>${escapeHtml(data.message || 'エラーが発生しました')}</b>`);
+      showAlert(alertBox, 'error', `<b>${escapeHtml(data.error || 'エラーが発生しました')}</b>`);
       return;
     }
 

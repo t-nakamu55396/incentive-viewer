@@ -14,6 +14,7 @@
 | **UT-03** | `saveCsvFile` | 正常系 | 従来のダウンロード経路で、保存される Blob の先頭が BOM | BOM + CSV のバイト列 | Blob 先頭3バイトが `EF BB BF` |
 | **UT-04** | `saveCsvFile` | 正常系 | `showSaveFilePicker` 経路で、書き込まれる Blob の先頭が BOM。従来のダウンロードは使わない | BOM + 日本語 CSV のバイト列 | 書き込み Blob 先頭3バイトが `EF BB BF`、`URL.createObjectURL` は呼ばれない |
 | **UT-05** | `saveCsvFile` | エッジケース | バイト列を変換せず、BOM を二重に付けない | BOM + 日本語 CSV のバイト列 | 保存された Blob が入力バイト列と完全に一致 |
+| **UT-06** | `handleExportIncentiveCsv` | 異常系 | エラー応答は サーバーが返す `error` キーを表示する（`message` キーは参照しない） | 関数ソース | `data.error` を含み、`data.message` を含まない |
 
-- ケース数: 5 件（Jest テスト数 5 件と一致）
+- ケース数: 6 件（Jest テスト数 6 件と一致）
 - 関連: `tests/unit/exportIncentiveCsv.spec.md`（サーバー側の BOM 付与 UT-22 など）

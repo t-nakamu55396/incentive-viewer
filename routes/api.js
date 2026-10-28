@@ -2944,6 +2944,13 @@ router.post('/admin/start-new-period', async (req, res) => {
 router.get('/admin/export/incentive-csv', async (req, res) => {
   try {
     // Draft データを読み込み
+    // 読み込み前に存在を確認（無い場合は loadCsvObjects が例外を投げ、下の 400 チェックに届かないため）
+    if (!fs.existsSync(DRAFT_EXTRACT_ALL_CSV)) {
+      return res.status(400).json({
+        ok: false,
+        error: '抽出データ(ALL).csv が見つかりません。',
+      });
+    }
     const rawAllCsvData = loadCsvObjects(DRAFT_EXTRACT_ALL_CSV);
     const rawAllRecords = rawAllCsvData.records;
     const unifiedStore = await loadUnifiedStore('draft');

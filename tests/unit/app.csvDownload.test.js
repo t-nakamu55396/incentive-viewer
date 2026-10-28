@@ -114,4 +114,10 @@ describe('app.js CSV ダウンロード処理', () => {
     const saved = Buffer.from(await urlStub.blob.arrayBuffer());
     expect(saved.equals(csvBytes)).toBe(true);
   });
+
+  test('UT-06: エラー応答は サーバーが返す error キーを表示すること（message キーは参照しない）', () => {
+    const handler = extractFunction('handleExportIncentiveCsv');
+    expect(handler).toMatch(/data\.error/);
+    expect(handler).not.toMatch(/data\.message/);
+  });
 });
