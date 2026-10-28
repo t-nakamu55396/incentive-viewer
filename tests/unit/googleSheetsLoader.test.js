@@ -33,7 +33,8 @@ const {
   getAuthenticatedClient,
   getAuthStatus,
   logGoogleAuthStatusOnStartup,
-  fetchSpreadsheetData,
+  fetchSpreadsheetRows,
+  quoteSheetName,
   OAUTH_CONFIG,
   TOKENS_FILE,
 } = require('../../src/data/googleSheetsLoader');
@@ -273,118 +274,56 @@ describe('googleSheetsLoader ユニットテスト', () => {
     });
   });
 
-  describe('fetchSpreadsheetData', () => {
-    const SHEET_ID = 'sheet-id-1';
-
-    test('UT-19: 連携されていない場合は連携エラーを含む例外を投げること', async () => {
-      await expect(fetchSpreadsheetData(SHEET_ID)).rejects.toThrow(
-        'スプレッドシートの取得に失敗しました: Google アカウントが連携されていません'
-      );
-      expect(mockValuesGet).not.toHaveBeenCalled();
+  describe('quoteSheetName', () => {
+    test('UT-28: シート名を引用符で囲み、引用符はエスケープすること', () => {
+      expect(quoteSheetName('抽出データ(ALL)')).toBe("'抽出データ(ALL)'");
+      expect(quoteSheetName("It's")).toBe("'It''s'");
     });
+  });
 
-    test('UT-20: 既定のシート名「社員マスタ」・A1:Z1000 の範囲で取得し、1行目をキーにしたオブジェクト配列を返すこと', async () => {
+  describe('fetchSpreadsheetRows', () => {
+    const SHEET_ID = 'sheet-rows-test-id';
+
+    test('UT-29: シート名のみを範囲に指定し、値は表示形式（FORMATTED_VALUE）で取得すること', async () => {
       writeTokens();
-      mockValuesGet.mockResolvedValue({
-        data: {
-          values: [
-            ['社員番号', '社員名', '部署CD'],
-            ['E001', '山田 太郎', 'D01'],
-            ['E002', '佐藤 花子', 'D02'],
-          ],
-        },
+      mockValuesGet.mockResolvedValue({ data: { values: [['社員番号', '時間'], ['E001', '1,234']] } });
+
+      const rows = await fetchSpreadsheetRows(SHEET_ID, '抽出データ(ALL)');
+
+      expect(mockValuesGet).toHaveBeenCalledWith({
+        spreadsheetId: SHEET_ID,
+        range: "'抽出データ(ALL)'",
+        valueRenderOption: 'FORMATTED_VALUE',
       });
-
-      const records = await fetchSpreadsheetData(SHEET_ID);
-
-      expect(mockValuesGet).toHaveBeenCalledWith({ spreadsheetId: SHEET_ID, range: '社員マスタ!A1:Z1000' });
-      expect(records).toEqual([
-        { 社員番号: 'E001', 社員名: '山田 太郎', 部署CD: 'D01' },
-        { 社員番号: 'E002', 社員名: '佐藤 花子', 部署CD: 'D02' },
-      ]);
+      expect(rows).toEqual([['社員番号', '時間'], ['E001', '1,234']]);
     });
 
-    test('UT-21: 指定したシート名を範囲に反映すること', async () => {
+    test('UT-30: 行数の上限を設けず、社員番号が空の行も除外せずそのまま返すこと', async () => {
       writeTokens();
-      mockValuesGet.mockResolvedValue({ data: { values: [['社員番号'], ['E001']] } });
+      mockValuesGet.mockResolvedValue({ data: { values: [['社員番号'], [''], ['E001']] } });
 
-      await fetchSpreadsheetData(SHEET_ID, 'テスト');
-
-      expect(mockValuesGet).toHaveBeenCalledWith({ spreadsheetId: SHEET_ID, range: 'テスト!A1:Z1000' });
+      await expect(fetchSpreadsheetRows(SHEET_ID, '社員マスタ')).resolves.toEqual([['社員番号'], [''], ['E001']]);
     });
 
-    test('UT-22: 値が空（シートが空または存在しない）の場合は例外を投げること', async () => {
+    test('UT-31: シートが空（値なし）の場合は空配列を返すこと', async () => {
       writeTokens();
       mockValuesGet.mockResolvedValue({ data: {} });
 
-      await expect(fetchSpreadsheetData(SHEET_ID)).rejects.toThrow(
-        'スプレッドシートが空です または シート名 "社員マスタ" が見つかりません'
+      await expect(fetchSpreadsheetRows(SHEET_ID, '社員マスタ')).resolves.toEqual([]);
+    });
+
+    test('UT-32: 未連携の場合は連携を促すエラーを投げること', async () => {
+      await expect(fetchSpreadsheetRows(SHEET_ID, '社員マスタ')).rejects.toThrow(
+        'Google アカウントが連携されていません'
       );
     });
 
-    test('UT-23: ヘッダー行のみでデータ行がない場合は空配列を返すこと', async () => {
+    test('UT-33: シート名が存在しない場合は、シート名を示す分かりやすいエラーを投げること', async () => {
       writeTokens();
-      mockValuesGet.mockResolvedValue({ data: { values: [['社員番号', '社員名']] } });
+      mockValuesGet.mockRejectedValue(new Error('Unable to parse range: 存在しない!A:Z'));
 
-      await expect(fetchSpreadsheetData(SHEET_ID)).resolves.toEqual([]);
-    });
-
-    test('UT-24: 社員番号が空（空白のみを含む）の行はスキップすること', async () => {
-      writeTokens();
-      mockValuesGet.mockResolvedValue({
-        data: {
-          values: [
-            ['社員番号', '社員名'],
-            ['E001', 'A'],
-            ['', 'B'],
-            ['   ', 'C'],
-          ],
-        },
-      });
-
-      const records = await fetchSpreadsheetData(SHEET_ID);
-
-      expect(records).toEqual([{ 社員番号: 'E001', 社員名: 'A' }]);
-    });
-
-    test('UT-25: ヘッダーの前後空白を除去し、空のヘッダー列は無視すること', async () => {
-      writeTokens();
-      mockValuesGet.mockResolvedValue({
-        data: {
-          values: [
-            ['  社員番号 ', '', '社員名'],
-            ['E001', 'ignored', '山田'],
-          ],
-        },
-      });
-
-      const records = await fetchSpreadsheetData(SHEET_ID);
-
-      expect(records).toEqual([{ 社員番号: 'E001', 社員名: '山田' }]);
-    });
-
-    test('UT-26: 行のセルが不足している場合は空文字で補完すること', async () => {
-      writeTokens();
-      mockValuesGet.mockResolvedValue({
-        data: {
-          values: [
-            ['社員番号', '社員名', '部署CD'],
-            ['E001'],
-          ],
-        },
-      });
-
-      const records = await fetchSpreadsheetData(SHEET_ID);
-
-      expect(records).toEqual([{ 社員番号: 'E001', 社員名: '', 部署CD: '' }]);
-    });
-
-    test('UT-27: Sheets API がエラーを返した場合は取得失敗の例外を投げること', async () => {
-      writeTokens();
-      mockValuesGet.mockRejectedValue(new Error('The caller does not have permission'));
-
-      await expect(fetchSpreadsheetData(SHEET_ID)).rejects.toThrow(
-        'スプレッドシートの取得に失敗しました: The caller does not have permission'
+      await expect(fetchSpreadsheetRows(SHEET_ID, '存在しない')).rejects.toThrow(
+        'シート名 "存在しない" が見つかりません'
       );
     });
   });

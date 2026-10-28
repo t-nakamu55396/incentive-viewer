@@ -867,6 +867,9 @@ scripts/
 | `POST /api/admin/employee-master/sync-spreadsheet-oauth` | POST | Sheets 同期（ID 省略時は保存済みの ID を使用） |
 | `GET /api/admin/employee-master/sheet-config` | GET | 社員マスタの取得元スプレッドシート ID を取得 |
 | `PUT /api/admin/employee-master/sheet-config` | PUT | 社員マスタの取得元スプレッドシート ID を保存 |
+| `GET /api/admin/extract-all/sheet-config` | GET | 抽出データ(ALL) の取得元スプレッドシート ID・シート名を取得 |
+| `PUT /api/admin/extract-all/sheet-config` | PUT | 抽出データ(ALL) の取得元スプレッドシート ID・シート名を保存 |
+| `POST /api/admin/extract-all/sync-spreadsheet-oauth` | POST | 抽出データ(ALL) をスプレッドシートから取込（CSV 取込と同じ検査・保存・再集計） |
 
 ---
 
@@ -1090,6 +1093,27 @@ PORT=3001                            # リッスンポート番号
   - 従来は `data/*/secret/` のみで、`data/secret/`（OAuth トークン `google_tokens.json` の保存先）が除外されていなかった
 - **対象外**: 公開リンク方式の同期（`sync-spreadsheet`、URL 入力）は従来どおり URL を入力する方式
 - **テスト**: `tests/unit/employeeMasterSheetConfig.test.js`（UT-01〜UT-16、仕様書 `employeeMasterSheetConfig.spec.md`）。DATA_DIR を一時ディレクトリに向けて実データを触らない
+
+### v7.3.29（未リリース）：抽出データ(ALL) のスプレッドシート連携と CSV 取込との統一
+
+- **【追加】抽出データ(ALL) をスプレッドシートから取り込めるようにする**（src/data/sheetSourceConfig.js、src/data/extractAllSheetConfig.js、src/data/spreadsheetCsv.js、src/data/googleSheetsLoader.js、routes/api.js、public/js/app.js、public/index.html）
+  - 取得: シート全体を取得する（行数・列数の上限なし。`fetchSpreadsheetRows`）。値は表示形式（FORMATTED_VALUE）で取得し、Google スプレッドシートの CSV ダウンロードと同じ値になる
+  - 取込経路: 取得した行を CSV 文字列に変換（`rowsToCsvText`）し、一時ファイルに書いて CSV 取込と同じ `processUploadedFile()` に渡す。検査・未登録社員警告・差異レポート・再集計の挙動は CSV 取込と同じ
+  - 保存先: `data/secret/extract_all_sheet.json`（`{ spreadsheetId, sheetName, updatedAt }`）。既定のシート名は「抽出データ(ALL)」
+- **【変更】社員マスタのスプレッドシート取込も CSV 取込と同じ検査・結果表示にする**（routes/api.js）
+  - 取得後の処理を `syncSpreadsheetToDraft()` 経由の CSV 取込に統一（従来の `updateEmployeeMasterFromSheetObjects` 経路は v7.3.29 で削除）
+  - 保存先に `sheetName` を追加（既定は「社員マスタ」）。`data/secret/employee_master_sheet.json` は `{ spreadsheetId, sheetName, updatedAt }`
+  - 旧仕様で使っていた `A1:Z1000` の範囲固定は廃止（行数が 1000 行を超えるシートも取り込める）
+- **【変更】設定の共通化**: ID・シート名の保存/読込を `src/data/sheetSourceConfig.js` の `createSheetSourceConfig()` に集約。社員マスタ・抽出データ(ALL) の設定ファイルは別ファイル（互いに影響しない）
+- **【変更】画面**: Google 連携を CSV 取込と同じ 2 カード横並びにする（左: 抽出データ(ALL)、右: 社員マスタ）。各カードに ID・シート名（既定は読み取り専用、「✏️ 変更」で編集、「💾 保存」で保存）と「📥 スプレッドシートから取込」ボタン
+  - 取込結果の表示（エラー見出し「のチェックでエラーが見つかりました。ファイルは更新されていません。」、成功、差異レポートのダウンロード、1 秒後の画面再読込）は CSV 取込と同じ（`renderUploadSuccess()` / `saveDiffReport()` を共用）
+  - 取得エラー（認証・ID・シート名の誤り・シートが空）は「スプレッドシートの取得に失敗しました。」の見出しで区別して表示する（応答に `stage: 'fetch'`）
+- **API**:
+  - 追加: `GET/PUT /api/admin/extract-all/sheet-config`、`POST /api/admin/extract-all/sync-spreadsheet-oauth`
+  - 変更: `POST /api/admin/employee-master/sync-spreadsheet-oauth` は保存済みの ID・シート名のみを使う（リクエストボディの `spreadsheetId` / `sheetName` 指定は廃止）
+  - 変更: `PUT /api/admin/employee-master/sheet-config` はボディの `sheetName` を任意で受け付ける（省略時は「社員マスタ」）
+- **削除したもの**: `fetchSpreadsheetData()` と `updateEmployeeMasterFromSheetObjects()`（画面・API から呼ばれなくなったため。対応テストも削除）
+- **テスト**: `tests/unit/spreadsheetCsv.test.js`（UT-01〜06）、`tests/unit/sheetSourceConfig.test.js`（UT-01〜11）、`tests/unit/googleSheetsLoader.test.js`（UT-28〜33 を追加）、`tests/unit/employeeMasterSheetConfig.test.js`（シート名の項目を追加）。仕様書（.spec.md）は未作成
 
 ### ADMIN_KEY 設定方法（v7.3.8）
 

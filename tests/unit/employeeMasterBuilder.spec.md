@@ -78,20 +78,22 @@
 | **UT-33** | `updateEmployeeMasterFromCsv` | 正常系 | generatedAt・updatedAt を付与し、一時ファイルを残さない | 1 名 | 日付形式、`.tmp` 無し |
 | **UT-52** | `updateEmployeeMasterFromCsv` | 異常系 | 区分が 1・2 以外、または対象が 0・1 以外の行は警告を出す（区分の空欄は警告しない） | 区分 9、対象 2 | 警告 2 件（行番号付き）、対象 2 は「対象外」 |
 
-## 6. updateEmployeeMasterFromSheetObjects（オブジェクト配列からの反映）
+## 6. 【廃止・削除済み】updateEmployeeMasterFromSheetObjects（v7.3.29 で削除）
+
+以下のケースは関数と対応テストを削除したため廃止。記録として残す。
 
 | ケースID | 対象関数 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **UT-34** | `updateEmployeeMasterFromSheetObjects` | 異常系 | 空の配列は ok=false | `[]` | 「エラー: レコード配列が空です」 |
-| **UT-35** | `updateEmployeeMasterFromSheetObjects` | 異常系 | 必須列（社員番号・対象）が無ければ ok=false | 社員名のみ | `必須列がありません: 社員番号, 対象` |
-| **UT-36** | `updateEmployeeMasterFromSheetObjects` | 正常系 | 部署は「部署CD」と「部署コード」のどちらの列名でも読める | 2 名（列名が違う） | 両方の部署が正しい |
-| **UT-37** | `updateEmployeeMasterFromSheetObjects` | 正常系 | 対象 0 で理由が空なら「(理由未設定)」 | 理由なし | `(理由未設定)` |
-| **UT-38** | `updateEmployeeMasterFromSheetObjects` | 正常系 | 区分 2 は既存社員を削除 | 削除 1 件 | `deleteCount:1` |
-| **UT-39** | `updateEmployeeMasterFromSheetObjects` | 異常系 | 必須項目が空の区分 1 行はスキップし、エラーを記録 | 社員名なし | 件数 0、エラー |
-| **UT-40** | `updateEmployeeMasterFromSheetObjects` | 異常系 | 上長加点が数値でない行はスキップし、エラーを記録（CSV 版と同じ） | `abc` | 件数 0、エラー 1 件 |
-| **UT-55** | `updateEmployeeMasterFromSheetObjects` | 境界値 | 上長加点が範囲外（±30 超）の行はスキップしエラー。±30 は有効 | `31`、`-31`、`30`、`-30` | 件数 2、エラー 2 件、±30 は取り込み |
-| **UT-53** | `updateEmployeeMasterFromSheetObjects` | 異常系 | 区分が 1・2 以外、または対象が 0・1 以外の行は警告を出す（CSV 版と同じ） | 区分 9、対象 2 | 警告 2 件（行番号付き） |
-| **UT-54** | `updateEmployeeMasterFromSheetObjects` | エッジケース | 区分が空欄の行と対象=0 の行は警告を出さない | 区分 空、対象 0 | 警告 0 件 |
+| **UT-34**（廃止） | `updateEmployeeMasterFromSheetObjects` | 異常系 | 空の配列は ok=false | `[]` | 「エラー: レコード配列が空です」 |
+| **UT-35**（廃止） | `updateEmployeeMasterFromSheetObjects` | 異常系 | 必須列（社員番号・対象）が無ければ ok=false | 社員名のみ | `必須列がありません: 社員番号, 対象` |
+| **UT-36**（廃止） | `updateEmployeeMasterFromSheetObjects` | 正常系 | 部署は「部署CD」と「部署コード」のどちらの列名でも読める | 2 名（列名が違う） | 両方の部署が正しい |
+| **UT-37**（廃止） | `updateEmployeeMasterFromSheetObjects` | 正常系 | 対象 0 で理由が空なら「(理由未設定)」 | 理由なし | `(理由未設定)` |
+| **UT-38**（廃止） | `updateEmployeeMasterFromSheetObjects` | 正常系 | 区分 2 は既存社員を削除 | 削除 1 件 | `deleteCount:1` |
+| **UT-39**（廃止） | `updateEmployeeMasterFromSheetObjects` | 異常系 | 必須項目が空の区分 1 行はスキップし、エラーを記録 | 社員名なし | 件数 0、エラー |
+| **UT-40**（廃止） | `updateEmployeeMasterFromSheetObjects` | 異常系 | 上長加点が数値でない行はスキップし、エラーを記録（CSV 版と同じ） | `abc` | 件数 0、エラー 1 件 |
+| **UT-55**（廃止） | `updateEmployeeMasterFromSheetObjects` | 境界値 | 上長加点が範囲外（±30 超）の行はスキップしエラー。±30 は有効 | `31`、`-31`、`30`、`-30` | 件数 2、エラー 2 件、±30 は取り込み |
+| **UT-53**（廃止） | `updateEmployeeMasterFromSheetObjects` | 異常系 | 区分が 1・2 以外、または対象が 0・1 以外の行は警告を出す（CSV 版と同じ） | 区分 9、対象 2 | 警告 2 件（行番号付き） |
+| **UT-54**（廃止） | `updateEmployeeMasterFromSheetObjects` | エッジケース | 区分が空欄の行と対象=0 の行は警告を出さない | 区分 空、対象 0 | 警告 0 件 |
 
 ## 7. updateEmployeeMasterFromSpreadsheetUrl（スプレッドシート取得）
 
@@ -117,11 +119,11 @@
 
 | ケースID | 対象関数 | 分類 | テスト概要 | 入力条件・事前状態 | 期待される挙動・戻り値 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **UT-51** | モジュール | 正常系 | 公開関数がすべて公開されている | `require` の結果 | 8 種類のキーが存在 |
+| **UT-51** | モジュール | 正常系 | 公開関数がすべて公開されている | `require` の結果 | 4 種類のキーが存在（updateEmployeeMasterFromSheetObjects は削除） |
 
 ---
 
 ## 補足: テスト実行結果
 
 - 実行コマンド: `npx jest tests/unit/employeeMasterBuilder.test.js`
-- 結果: 34 件 PASS / 0 件 FAIL / 17 件 廃止（test.todo として出力）
+- 結果: 28 件 PASS / 0 件 FAIL / 17 件 廃止（test.todo として出力）

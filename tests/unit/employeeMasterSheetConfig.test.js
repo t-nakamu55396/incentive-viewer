@@ -70,7 +70,7 @@ describe('employeeMasterSheetConfig ユニットテスト', () => {
 
   describe('loadEmployeeMasterSheetConfig', () => {
     test('UT-07: 設定ファイルが無い場合は未設定（空文字・updatedAt=null）を返すこと', () => {
-      expect(loadEmployeeMasterSheetConfig()).toEqual({ spreadsheetId: '', updatedAt: null });
+      expect(loadEmployeeMasterSheetConfig()).toEqual({ spreadsheetId: '', sheetName: '社員マスタ', updatedAt: null });
     });
 
     test('UT-08: 保存済みの ID と保存日時を読み込めること', () => {
@@ -79,6 +79,7 @@ describe('employeeMasterSheetConfig ユニットテスト', () => {
 
       expect(loadEmployeeMasterSheetConfig()).toEqual({
         spreadsheetId: VALID_ID,
+        sheetName: '社員マスタ',
         updatedAt: '2026-10-27T19:32:00+09:00',
       });
     });
@@ -88,7 +89,7 @@ describe('employeeMasterSheetConfig ユニットテスト', () => {
       fs.mkdirSync(CONFIG_DIR, { recursive: true });
       fs.writeFileSync(CONFIG_FILE, '{ broken json', 'utf-8');
 
-      expect(loadEmployeeMasterSheetConfig()).toEqual({ spreadsheetId: '', updatedAt: null });
+      expect(loadEmployeeMasterSheetConfig()).toEqual({ spreadsheetId: '', sheetName: '社員マスタ', updatedAt: null });
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('読み込めませんでした'));
     });
 
@@ -96,14 +97,14 @@ describe('employeeMasterSheetConfig ユニットテスト', () => {
       fs.mkdirSync(CONFIG_DIR, { recursive: true });
       fs.writeFileSync(CONFIG_FILE, JSON.stringify({ spreadsheetId: 'https://example.com/a b' }), 'utf-8');
 
-      expect(loadEmployeeMasterSheetConfig()).toEqual({ spreadsheetId: '', updatedAt: null });
+      expect(loadEmployeeMasterSheetConfig()).toEqual({ spreadsheetId: '', sheetName: '社員マスタ', updatedAt: null });
     });
 
     test('UT-11: 保存日時（updatedAt）が無い旧形式のファイルは updatedAt=null で読み込むこと', () => {
       fs.mkdirSync(CONFIG_DIR, { recursive: true });
       fs.writeFileSync(CONFIG_FILE, JSON.stringify({ spreadsheetId: VALID_ID }), 'utf-8');
 
-      expect(loadEmployeeMasterSheetConfig()).toEqual({ spreadsheetId: VALID_ID, updatedAt: null });
+      expect(loadEmployeeMasterSheetConfig()).toEqual({ spreadsheetId: VALID_ID, sheetName: '社員マスタ', updatedAt: null });
     });
   });
 
@@ -124,6 +125,7 @@ describe('employeeMasterSheetConfig ユニットテスト', () => {
       expect(result).toEqual({
         ok: false,
         spreadsheetId: '',
+        sheetName: '',
         updatedAt: null,
         message: expect.stringContaining('ID の部分のみ'),
       });

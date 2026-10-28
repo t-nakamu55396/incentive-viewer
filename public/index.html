@@ -706,65 +706,111 @@
             </section>
           </div>
 
-          <!-- Googleスプレッドシート連携（OAuth 2.0） -->
-          <section class="glass-card p-6 border-2 border-blue-200 bg-blue-50/50">
+          <!-- Googleスプレッドシート連携（OAuth 2.0）：Google 認証の共通部分 -->
+          <section class="glass-card mb-5 p-6">
             <div class="flex items-start justify-between">
               <div>
                 <h3 class="text-base font-bold text-slate-900">🔗 Googleスプレッドシート連携（OAuth 2.0）</h3>
-                <p class="mt-1 text-xs text-slate-500">組織内スプレッドシートから直接社員マスタを取得・更新します。</p>
+                <p class="mt-1 text-xs text-slate-500">CSV の代わりに、組織内スプレッドシートから直接取り込みます。取込時のチェック・結果表示は CSV 取込と同じです。</p>
               </div>
               <div id="google-auth-badge" class="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
                 ⏳ 確認中...
               </div>
             </div>
 
-            <div class="mt-4 flex flex-col gap-3">
-              <!-- Google ログインボタン（未連携時のみ表示） -->
-              <button id="btn-google-login" type="button"
-                class="hidden rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md transition hover:bg-blue-700">
-                🔑 Google アカウントと連携
-              </button>
+            <!-- Google ログインボタン（未連携時のみ表示） -->
+            <button id="btn-google-login" type="button"
+              class="mt-4 hidden rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md transition hover:bg-blue-700">
+              🔑 Google アカウントと連携
+            </button>
+          </section>
 
-              <!-- スプレッドシート ID 入力フィールド（連携済み時のみ表示） -->
-              <div id="spreadsheet-input-group" class="hidden">
+          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <!-- 抽出データ(ALL)（更新頻度: 低 / ランキング計算の唯一のデータソース） -->
+            <section class="glass-card p-6">
+              <h3 class="text-base font-bold text-slate-900">抽出データ(ALL)</h3>
+              <p class="mt-1 text-xs text-slate-500">社員ごとの全工番（案件）一覧。ランキング計算の唯一のデータソース（工番収支区分=00/25, 10扱い=07のみ抽出）。<span class="font-semibold text-slate-400">更新頻度：低</span></p>
+
+              <div id="sheet-extract-all-body" class="mt-4 hidden">
                 <label class="block">
                   <span class="mb-2 block text-xs font-semibold text-slate-600">スプレッドシート ID</span>
-                  <!-- 保存済みの ID を表示する。通常は読み取り専用で、「変更」を押したときのみ編集できる -->
-                  <input id="cfg-spreadsheet-id" type="text" readonly
-                    placeholder="1abc...xyz"
+                  <!-- 保存済みの ID を表示する。通常は読み取り専用で、「ID を変更」を押したときのみ編集できる -->
+                  <input id="sheet-extract-all-id" type="text" readonly placeholder="1abc...xyz"
                     class="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" />
                 </label>
-                <p class="mt-1 text-xs text-slate-500">
-                  スプレッドシートの URL から ID の部分のみ抽出してください。例：https://docs.google.com/spreadsheets/d/<span class="font-mono font-bold">1abc...xyz</span>/edit
-                </p>
-                <p id="cfg-spreadsheet-id-meta" class="mt-1 text-xs text-slate-500"></p>
+                <label class="mt-3 block">
+                  <span class="mb-2 block text-xs font-semibold text-slate-600">シート名</span>
+                  <input id="sheet-extract-all-name" type="text" readonly
+                    class="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </label>
+                <p id="sheet-extract-all-meta" class="mt-1 text-xs text-slate-500"></p>
 
-                <!-- ID の変更・保存（既定は「変更」のみ表示） -->
                 <div class="mt-3 flex flex-wrap gap-2">
-                  <button id="btn-spreadsheet-id-edit" type="button"
+                  <button id="sheet-extract-all-edit" type="button"
                     class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
-                    ✏️ ID を変更
+                    ✏️ 変更
                   </button>
-                  <button id="btn-spreadsheet-id-save" type="button"
+                  <button id="sheet-extract-all-save" type="button"
                     class="hidden rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md transition hover:bg-blue-700 disabled:opacity-60">
                     💾 保存
                   </button>
-                  <button id="btn-spreadsheet-id-cancel" type="button"
+                  <button id="sheet-extract-all-cancel" type="button"
                     class="hidden rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
                     キャンセル
                   </button>
                 </div>
+
+                <button id="sheet-extract-all-sync" type="button"
+                  class="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
+                  📥 スプレッドシートから取込
+                </button>
               </div>
 
-              <!-- 更新ボタン（連携済み時のみ表示。ID 未設定・変更中は無効） -->
-              <button id="btn-sync-spreadsheet" type="button"
-                class="hidden rounded-lg bg-blue-600 px-6 py-2 text-sm font-bold text-white shadow-md transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
-                ✨ スプレッドシートから即時更新
-              </button>
-            </div>
+              <div id="sheet-extract-all-alert" class="dz-alert mt-4" hidden></div>
+            </section>
 
-            <div id="spreadsheet-sync-alert" class="mt-4 hidden rounded-lg border-l-4 border-blue-500 bg-blue-50 p-3 text-sm"></div>
-          </section>
+            <!-- 社員マスタ（更新・削除用） -->
+            <section class="glass-card p-6 border-2 border-blue-200 bg-blue-50/50">
+              <h3 class="text-base font-bold text-slate-900">社員マスタ</h3>
+              <p class="mt-1 text-xs text-slate-500">社員情報（対象/対象外、部署、スキルポジション等）の更新・削除用。<span class="font-semibold text-blue-600">区分1=更新/追加、区分2=削除</span></p>
+
+              <div id="sheet-employee-master-body" class="mt-4 hidden">
+                <label class="block">
+                  <span class="mb-2 block text-xs font-semibold text-slate-600">スプレッドシート ID</span>
+                  <input id="sheet-employee-master-id" type="text" readonly placeholder="1abc...xyz"
+                    class="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </label>
+                <label class="mt-3 block">
+                  <span class="mb-2 block text-xs font-semibold text-slate-600">シート名</span>
+                  <input id="sheet-employee-master-name" type="text" readonly
+                    class="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </label>
+                <p id="sheet-employee-master-meta" class="mt-1 text-xs text-slate-500"></p>
+
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <button id="sheet-employee-master-edit" type="button"
+                    class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
+                    ✏️ 変更
+                  </button>
+                  <button id="sheet-employee-master-save" type="button"
+                    class="hidden rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md transition hover:bg-blue-700 disabled:opacity-60">
+                    💾 保存
+                  </button>
+                  <button id="sheet-employee-master-cancel" type="button"
+                    class="hidden rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
+                    キャンセル
+                  </button>
+                </div>
+
+                <button id="sheet-employee-master-sync" type="button"
+                  class="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
+                  👥 スプレッドシートから取込
+                </button>
+              </div>
+
+              <div id="sheet-employee-master-alert" class="dz-alert mt-4" hidden></div>
+            </section>
+          </div>
 
           <!-- 開発インセンティブデータ出力（CSV） -->
           <hr class="my-6 border-slate-300" />

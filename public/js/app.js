@@ -2466,15 +2466,6 @@ function initAdmin() {
     initGoogleSheetsOAuth();
   }
 
-  // 旧版：Googleスプレッドシート連携ボタン（URL ベース）のイベントハンドラーを追加
-  const btnSyncSpreadsheet = document.getElementById('btn-sync-spreadsheet');
-  if (btnSyncSpreadsheet && !document.getElementById('btn-google-login')) {
-    // OAuth 版がない場合のみ従来版を使用
-    btnSyncSpreadsheet.addEventListener('click', async () => {
-      await handleSyncSpreadsheet();
-    });
-  }
-
   // 開発インセンティブデータ出力（CSV）ボタンのイベントハンドラーを追加
   const btnExportCsv = document.getElementById('btn-export-incentive-csv');
   if (btnExportCsv) {
@@ -2661,6 +2652,26 @@ function initAdmin() {
 }
 
 /**
+ * Googleスプレッドシート連携の取込元（種別ごと）
+ * 画面の ID 規則は sheet-{種別}-{部品名}（部品: id / name / meta / edit / save / cancel / sync / alert / body）
+ */
+const SHEET_SOURCES = {
+  'extract-all': { label: '抽出データ(ALL)', apiBase: '/api/admin/extract-all' },
+  'employee-master': { label: '社員マスタ', apiBase: '/api/admin/employee-master' },
+};
+
+/** 保存済みの取込元設定（種別ごと。未設定時は ID 空） */
+const savedSheetConfig = {
+  'extract-all': { spreadsheetId: '', sheetName: '' },
+  'employee-master': { spreadsheetId: '', sheetName: '' },
+};
+
+/** 取込元の画面要素を取得する */
+function sheetEl(kind, part) {
+  return document.getElementById(`sheet-${kind}-${part}`);
+}
+
+/**
  * Google Sheets OAuth 2.0 連携の初期化
  */
 function initGoogleSheetsOAuth() {
@@ -2673,91 +2684,94 @@ function initGoogleSheetsOAuth() {
     btnLogin.addEventListener('click', handleGoogleLogin);
   }
 
-  // スプレッドシート更新ボタンのイベントハンドラー
-  const btnSync = document.getElementById('btn-sync-spreadsheet');
-  if (btnSync) {
-    btnSync.addEventListener('click', handleSyncSpreadsheetOAuth);
-  }
-
-  // スプレッドシート ID の変更・保存・キャンセル
-  const btnIdEdit = document.getElementById('btn-spreadsheet-id-edit');
-  if (btnIdEdit) {
-    btnIdEdit.addEventListener('click', () => setSpreadsheetIdEditing(true));
-  }
-  const btnIdSave = document.getElementById('btn-spreadsheet-id-save');
-  if (btnIdSave) {
-    btnIdSave.addEventListener('click', handleSaveSpreadsheetId);
-  }
-  const btnIdCancel = document.getElementById('btn-spreadsheet-id-cancel');
-  if (btnIdCancel) {
-    btnIdCancel.addEventListener('click', () => {
-      document.getElementById('cfg-spreadsheet-id').value = savedSpreadsheetId;
-      setSpreadsheetIdEditing(false);
+  // 種別ごとに「変更」「保存」「キャンセル」「取込」のイベントを登録する
+  Object.keys(SHEET_SOURCES).forEach((kind) => {
+    const on = (part, handler) => {
+      const el = sheetEl(kind, part);
+      if (el) el.addEventListener('click', handler);
+    };
+    on('edit', () => setSheetEditing(kind, true));
+    on('save', () => handleSaveSheetConfig(kind));
+    on('cancel', () => {
+      restoreSheetInputs(kind);
+      setSheetEditing(kind, false);
     });
-  }
+    on('sync', () => handleSyncSheet(kind));
+  });
 }
 
-/** 保存済みの社員マスタ取得元スプレッドシート ID（未設定時は空文字） */
-let savedSpreadsheetId = '';
-
 /**
- * スプレッドシート ID 欄の編集状態を切り替える
- * 既定は読み取り専用。編集中は同期ボタンを無効にし、保存前の値で同期させない。
+ * 取込元の入力欄（ID・シート名）の編集状態を切り替える
+ * 既定は読み取り専用。編集中は取込ボタンを無効にし、保存前の値で取り込ませない。
+ * @param {string} kind - 種別（SHEET_SOURCES のキー）
  * @param {boolean} editing - true で編集可能にする
  */
-function setSpreadsheetIdEditing(editing) {
-  const idInput = document.getElementById('cfg-spreadsheet-id');
-  const btnEdit = document.getElementById('btn-spreadsheet-id-edit');
-  const btnSave = document.getElementById('btn-spreadsheet-id-save');
-  const btnCancel = document.getElementById('btn-spreadsheet-id-cancel');
-  const btnSync = document.getElementById('btn-sync-spreadsheet');
-  if (!idInput || !btnEdit || !btnSave || !btnCancel || !btnSync) return;
+function setSheetEditing(kind, editing) {
+  const idInput = sheetEl(kind, 'id');
+  const nameInput = sheetEl(kind, 'name');
+  const btnEdit = sheetEl(kind, 'edit');
+  const btnSave = sheetEl(kind, 'save');
+  const btnCancel = sheetEl(kind, 'cancel');
+  const btnSync = sheetEl(kind, 'sync');
+  if (!idInput || !nameInput || !btnEdit || !btnSave || !btnCancel || !btnSync) return;
 
-  idInput.readOnly = !editing;
-  idInput.classList.toggle('bg-slate-100', !editing);
-  idInput.classList.toggle('bg-white', editing);
+  [idInput, nameInput].forEach((input) => {
+    input.readOnly = !editing;
+    input.classList.toggle('bg-slate-100', !editing);
+    input.classList.toggle('bg-white', editing);
+  });
   btnEdit.classList.toggle('hidden', editing);
   btnSave.classList.toggle('hidden', !editing);
   btnCancel.classList.toggle('hidden', !editing);
-  btnSync.disabled = editing || !savedSpreadsheetId;
+  btnSync.disabled = editing || !savedSheetConfig[kind].spreadsheetId;
   if (editing) idInput.focus();
 }
 
 /**
- * 保存済みのスプレッドシート ID を画面に反映する
- * 未設定のときは編集状態で開き、ID の入力を促す
+ * 保存済みの設定を入力欄に反映する
+ * @param {string} kind - 種別
  */
-async function loadSpreadsheetIdConfig() {
+function restoreSheetInputs(kind) {
+  const idInput = sheetEl(kind, 'id');
+  const nameInput = sheetEl(kind, 'name');
+  if (idInput) idInput.value = savedSheetConfig[kind].spreadsheetId;
+  if (nameInput) nameInput.value = savedSheetConfig[kind].sheetName;
+}
+
+/**
+ * 保存済みの取込元設定を画面に反映する
+ * 未設定のときは編集状態で開き、ID の入力を促す
+ * @param {string} kind - 種別
+ */
+async function loadSheetConfig(kind) {
   if (!isAdminMode) return;
 
-  const idInput = document.getElementById('cfg-spreadsheet-id');
-  const alertBox = document.getElementById('spreadsheet-sync-alert');
-  if (!idInput) return;
-
+  const alertBox = sheetEl(kind, 'alert');
   try {
-    const res = await adminFetch('/api/admin/employee-master/sheet-config');
+    const res = await adminFetch(`${SHEET_SOURCES[kind].apiBase}/sheet-config`);
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.message || `HTTP ${res.status}`);
 
-    savedSpreadsheetId = data.spreadsheetId || '';
-    idInput.value = savedSpreadsheetId;
-    renderSpreadsheetIdMeta(data.updatedAt);
-    setSpreadsheetIdEditing(!savedSpreadsheetId);
+    savedSheetConfig[kind] = { spreadsheetId: data.spreadsheetId || '', sheetName: data.sheetName || '' };
+    restoreSheetInputs(kind);
+    renderSheetMeta(kind, data.updatedAt);
+    setSheetEditing(kind, !savedSheetConfig[kind].spreadsheetId);
   } catch (err) {
-    console.error('[Sheet Config] 読み込みエラー:', err);
-    showAlert(alertBox, 'error', '<b>スプレッドシート ID の読み込みに失敗しました</b>', [err.message]);
+    console.error(`[Sheet Config] 読み込みエラー (${kind}):`, err);
+    showAlert(alertBox, 'error', '<b>スプレッドシート設定の読み込みに失敗しました</b>', [err.message]);
   }
 }
 
 /**
  * 最終保存日時の表示を更新する（未設定時は入力を促す文言）
+ * @param {string} kind - 種別
  * @param {string|null} updatedAt - 保存日時（JST の ISO 文字列）
  */
-function renderSpreadsheetIdMeta(updatedAt) {
-  const meta = document.getElementById('cfg-spreadsheet-id-meta');
+function renderSheetMeta(kind, updatedAt) {
+  const meta = sheetEl(kind, 'meta');
   if (!meta) return;
-  if (!savedSpreadsheetId) {
-    meta.textContent = '未設定です。ID を入力して「保存」してください。';
+  if (!savedSheetConfig[kind].spreadsheetId) {
+    meta.textContent = '未設定です。ID とシート名を入力して「保存」してください。';
     return;
   }
   // 例: 2026-10-27T19:32:00+09:00 → 2026-10-27 19:32
@@ -2765,19 +2779,22 @@ function renderSpreadsheetIdMeta(updatedAt) {
 }
 
 /**
- * スプレッドシート ID を保存する（管理画面の「保存」ボタン）
+ * 取込元設定（ID・シート名）を保存する（管理画面の「保存」ボタン）
+ * @param {string} kind - 種別
  */
-async function handleSaveSpreadsheetId() {
-  const idInput = document.getElementById('cfg-spreadsheet-id');
-  const btnSave = document.getElementById('btn-spreadsheet-id-save');
-  const alertBox = document.getElementById('spreadsheet-sync-alert');
-  if (!idInput || !btnSave || !alertBox) return;
+async function handleSaveSheetConfig(kind) {
+  const idInput = sheetEl(kind, 'id');
+  const nameInput = sheetEl(kind, 'name');
+  const btnSave = sheetEl(kind, 'save');
+  const alertBox = sheetEl(kind, 'alert');
+  if (!idInput || !nameInput || !btnSave || !alertBox) return;
 
   btnSave.disabled = true;
   try {
-    const res = await adminFetch('/api/admin/employee-master/sheet-config', {
+    const res = await adminFetch(`${SHEET_SOURCES[kind].apiBase}/sheet-config`, {
       method: 'PUT',
-      body: JSON.stringify({ spreadsheetId: idInput.value.trim() }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spreadsheetId: idInput.value.trim(), sheetName: nameInput.value.trim() }),
     });
     const data = await res.json();
 
@@ -2786,13 +2803,13 @@ async function handleSaveSpreadsheetId() {
       return;
     }
 
-    savedSpreadsheetId = data.spreadsheetId;
-    idInput.value = savedSpreadsheetId;
-    renderSpreadsheetIdMeta(data.updatedAt);
-    setSpreadsheetIdEditing(false);
-    showAlert(alertBox, 'success', '<b>スプレッドシート ID を保存しました</b>');
+    savedSheetConfig[kind] = { spreadsheetId: data.spreadsheetId, sheetName: data.sheetName };
+    restoreSheetInputs(kind);
+    renderSheetMeta(kind, data.updatedAt);
+    setSheetEditing(kind, false);
+    showAlert(alertBox, 'success', '<b>スプレッドシート設定を保存しました</b>');
   } catch (err) {
-    console.error('[Sheet Config] 保存エラー:', err);
+    console.error(`[Sheet Config] 保存エラー (${kind}):`, err);
     showAlert(alertBox, 'error', '<b>通信エラーが発生しました</b>', [err.message]);
   } finally {
     btnSave.disabled = false;
@@ -2809,8 +2826,6 @@ async function checkGoogleAuthStatus() {
 
     const badge = document.getElementById('google-auth-badge');
     const btnLogin = document.getElementById('btn-google-login');
-    const inputGroup = document.getElementById('spreadsheet-input-group');
-    const btnSync = document.getElementById('btn-sync-spreadsheet');
 
     if (!badge) return;
 
@@ -2822,17 +2837,17 @@ async function checkGoogleAuthStatus() {
       badge.textContent = '✅ 連携済み';
       badge.className = 'rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700';
       btnLogin.classList.add('hidden');
-      inputGroup.classList.remove('hidden');
-      btnSync.classList.remove('hidden');
-      // 保存済みのスプレッドシート ID を自動入力する
-      loadSpreadsheetIdConfig();
+      // 種別ごとに保存済みの ID・シート名を読み込み、取込の欄を表示する
+      Object.keys(SHEET_SOURCES).forEach((kind) => {
+        sheetEl(kind, 'body').classList.remove('hidden');
+        loadSheetConfig(kind);
+      });
     } else {
       // 未連携
       badge.textContent = '❌ 未連携';
       badge.className = 'rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700';
       btnLogin.classList.remove('hidden');
-      inputGroup.classList.add('hidden');
-      btnSync.classList.add('hidden');
+      Object.keys(SHEET_SOURCES).forEach((kind) => sheetEl(kind, 'body').classList.add('hidden'));
     }
   } catch (err) {
     console.error('[Google Auth Status] エラー:', err);
@@ -2865,117 +2880,86 @@ async function handleGoogleLogin() {
 }
 
 /**
- * Google Sheets から社員マスタを同期する処理（OAuth 2.0 版）
+ * スプレッドシートの内容を取り込む（抽出データ(ALL)・社員マスタ共通）
+ * CSV 取込（handleUpload）と同じ検査・結果表示・画面更新を行う。
+ * @param {string} kind - 種別
  */
-async function handleSyncSpreadsheetOAuth() {
-  const btn = document.getElementById('btn-sync-spreadsheet');
-  const alertBox = document.getElementById('spreadsheet-sync-alert');
-
+async function handleSyncSheet(kind) {
+  const { label, apiBase } = SHEET_SOURCES[kind];
+  const btn = sheetEl(kind, 'sync');
+  const alertBox = sheetEl(kind, 'alert');
   if (!btn || !alertBox) return;
 
-  // 保存済みの ID で同期する（サーバー側が保存済みの値を使う）
-  if (!savedSpreadsheetId) {
-    showAlert(alertBox, 'error', '<b>スプレッドシート ID が未設定です。</b>', ['ID を入力して「保存」してから更新してください。']);
+  // 保存済みの設定で取り込む（サーバー側が保存済みの値を使う）
+  if (!savedSheetConfig[kind].spreadsheetId) {
+    showAlert(alertBox, 'error', '<b>スプレッドシートが未設定です。</b>', ['ID とシート名を入力して「保存」してから取込んでください。']);
     return;
   }
 
   btn.disabled = true;
-  showAlert(alertBox, 'warn', '<b>スプレッドシートから取得中…</b>お待ちください。');
+  showAlert(alertBox, 'warn', `<b>${escapeHtml(label)} をスプレッドシートから取得中…</b>お待ちください。`);
 
   try {
-    const res = await adminFetch('/api/admin/employee-master/sync-spreadsheet-oauth', {
+    const res = await adminFetch(`${apiBase}/sync-spreadsheet-oauth`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sheetName: '社員マスタ' }),
+      body: JSON.stringify({}),
     });
-
     const data = await res.json();
 
     if (!res.ok || !data.ok) {
-      const errors = data.errors || [];
-      const errorList = errors.length > 0 ? errors : [data.message || 'エラーが発生しました'];
-      showAlert(alertBox, 'error', `<b>${escapeHtml(data.message || 'エラー')}</b>`, errorList);
+      const errors = data.errors && data.errors.length ? data.errors : ['不明なエラーが発生しました。'];
+      if (data.stage === 'fetch') {
+        // 取得に失敗（認証・ID・シート名など）
+        showAlert(alertBox, 'error', '<b>スプレッドシートの取得に失敗しました。</b>ファイルは更新されていません。', errors);
+      } else {
+        // 取得はできたがチェックでエラー（CSV 取込と同じ見出し）
+        showAlert(alertBox, 'error', `<b>${escapeHtml(data.label || label)} のチェックでエラーが見つかりました。</b>ファイルは更新されていません。`, errors);
+      }
       return;
     }
 
-    // 成功（警告があれば表示する）
-    const warningLines = (data.warnings || []).map((w) => `⚠️ ${w}`);
-    showAlert(alertBox, 'success', `<b>✨ 社員マスタを更新しました</b>`, [
-      `更新: ${data.updateCount}件`,
-      `削除: ${data.deleteCount}件`,
-      `社員総数: ${data.totalEmployees}名`,
-      ...warningLines,
-    ]);
+    renderUploadSuccess(alertBox, data);
+    await saveDiffReport(data.diffReport);
 
-    // CSV取込と同じく、リロードせず下書きデータを再取得して画面を更新する（警告の有無に関わらず）
-    await refreshDraftData();
+    // CSV 取込と同じく、ページをリロードせず refreshDraftData() で新データを表示する
+    setTimeout(async () => {
+      await refreshDraftData();
+    }, 1000);
   } catch (err) {
-    console.error('[OAuth Sheets連携] エラー:', err);
-    showAlert(alertBox, 'error', `<b>通信エラーが発生しました</b>`, [err.message]);
+    console.error(`[Sheets連携] エラー (${kind}):`, err);
+    showAlert(alertBox, 'error', '<b>通信エラーが発生しました</b>', [err.message]);
   } finally {
     btn.disabled = false;
   }
 }
 
 /**
- * Googleスプレッドシートから社員マスタを同期する処理
+ * 取込成功の結果を描画する（CSV 取込・スプレッドシート取込で共用）
+ * 社員マスタは「社員総数」（登録人数）、ほかは「対象社員数」を表示する。
+ * @param {HTMLElement} alertBox - 結果を表示する要素
+ * @param {object} data - 取込成功時の応答
  */
-async function handleSyncSpreadsheet() {
-  const urlInput = document.getElementById('cfg-spreadsheet-url');
-  const btn = document.getElementById('btn-sync-spreadsheet');
-  const alertBox = document.getElementById('spreadsheet-sync-alert');
+function renderUploadSuccess(alertBox, data) {
+  const extra = data.kind === 'employee-master'
+    ? [`社員総数: ${data.masterEmployeeCount}名`]
+    : [`対象社員数: ${data.totalEmployees} 名`];
+  if (data.warnings && data.warnings.length) extra.push(...data.warnings.map((w) => `⚠️ ${w}`));
+  showAlert(alertBox, 'success', `<b>${escapeHtml(data.label)} を更新しました。</b>下書きランキングを再集計しました。`, extra);
+}
 
-  if (!urlInput) return;
-
-  const spreadsheetUrl = urlInput.value.trim();
-  if (!spreadsheetUrl) {
-    showAlert(alertBox, 'error', '<b>スプレッドシートURLを入力してください。</b>');
-    return;
-  }
-
-  // URLのフォーマット検証（簡易）
-  if (!spreadsheetUrl.includes('docs.google.com/spreadsheets')) {
-    showAlert(alertBox, 'error', '<b>Googleスプレッドシートの URLを入力してください。</b>', [
-      '例: https://docs.google.com/spreadsheets/d/1abc...xyz/edit',
-    ]);
-    return;
-  }
-
-  btn.disabled = true;
-  showAlert(alertBox, 'warn', '<b>スプレッドシートから取得中…</b>お待ちください。');
-
+/**
+ * 差異レポートを PC 側へ保存させる（サーバーにはファイルを残さない・v7.3.21）
+ * @param {{filename: string, csvBase64: string}|null} diffReport - 差異が無ければ null
+ */
+async function saveDiffReport(diffReport) {
+  if (!diffReport) return;
   try {
-    const res = await adminFetch('/api/admin/employee-master/sync-spreadsheet', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spreadsheetUrl }),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok || !data.ok) {
-      const errors = data.errors || [];
-      const errorList = errors.length > 0 ? errors : [data.message || 'エラーが発生しました'];
-      showAlert(alertBox, 'error', `<b>${escapeHtml(data.message || 'エラー')}</b>`, errorList);
-      return;
-    }
-
-    // 成功（警告があれば表示する）
-    const warningLines = (data.warnings || []).map((w) => `⚠️ ${w}`);
-    showAlert(alertBox, 'success', `<b>✨ 社員マスタを更新しました</b>`, [
-      `更新: ${data.updateCount}件`,
-      `削除: ${data.deleteCount}件`,
-      `社員総数: ${data.totalEmployees}名`,
-      ...warningLines,
-    ]);
-
-    // CSV取込と同じく、リロードせず下書きデータを再取得して画面を更新する（警告の有無に関わらず）
-    await refreshDraftData();
+    const binary = atob(diffReport.csvBase64);
+    const csvBytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    await saveCsvFile(csvBytes, diffReport.filename);
   } catch (err) {
-    console.error('[Sheets連携] エラー:', err);
-    showAlert(alertBox, 'error', `<b>通信エラーが発生しました</b>`, [err.message]);
-  } finally {
-    btn.disabled = false;
+    console.warn('[差異レポート] ダウンロードに失敗:', err);
   }
 }
 
@@ -3118,24 +3102,8 @@ async function handleUpload(kind, zone, file) {
       return;
     }
 
-    // 成功: 警告があれば併記しつつ、成功メッセージを表示
-    // 社員マスタ.csv のみ「社員総数」（登録人数）を表示し、ほかの CSV は従来の「対象社員数」のまま
-    const extra = data.kind === 'employee-master'
-      ? [`社員総数: ${data.masterEmployeeCount}名`]
-      : [`対象社員数: ${data.totalEmployees} 名`];
-    if (data.warnings && data.warnings.length) extra.push(...data.warnings.map((w) => `⚠️ ${w}`));
-    showAlert(alertBox, 'success', `<b>${escapeHtml(data.label)} を更新しました。</b>下書きランキングを再集計しました。`, extra);
-
-    // 差異レポートはサーバに残さず、PC 側へ保存させる（v7.3.21）
-    if (data.diffReport) {
-      try {
-        const binary = atob(data.diffReport.csvBase64);
-        const csvBytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-        await saveCsvFile(csvBytes, data.diffReport.filename);
-      } catch (err) {
-        console.warn('[差異レポート] ダウンロードに失敗:', err);
-      }
-    }
+    renderUploadSuccess(alertBox, data);
+    await saveDiffReport(data.diffReport);
 
     // 【v7.2.8】CSV アップロード後は動的に警告バナーを更新（リロードなし）
     // ページをリロードせず、refreshDraftData() で新データを取得・表示

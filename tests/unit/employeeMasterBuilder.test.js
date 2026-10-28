@@ -5,7 +5,6 @@ const {
   loadEmployeeMaster,
   updateEmployeeMasterFromCsv,
   updateEmployeeMasterFromSpreadsheetUrl,
-  updateEmployeeMasterFromSheetObjects,
   generateMasterDiffReport,
 } = require('../../src/data/employeeMasterBuilder');
 
@@ -294,131 +293,6 @@ describe('employeeMasterBuilder.js ユニットテスト', () => {
     });
   });
 
-  // ===== 5. updateEmployeeMasterFromSheetObjects（Sheets のオブジェクト配列） =====
-  describe('updateEmployeeMasterFromSheetObjects()', () => {
-    test('UT-34: 空の配列は ok=false を返すこと', async () => {
-      const dir = freshDir();
-      const result = await updateEmployeeMasterFromSheetObjects([], path.join(dir, 'm.json'));
-      expect(result.ok).toBe(false);
-      expect(result.message).toBe('エラー: レコード配列が空です');
-    });
-
-    test('UT-35: 必須列（社員番号・対象）が無い場合は ok=false を返すこと', async () => {
-      const dir = freshDir();
-      const result = await updateEmployeeMasterFromSheetObjects([{ 社員名: '山田' }], path.join(dir, 'm.json'));
-      expect(result.ok).toBe(false);
-      expect(result.errors).toEqual(['必須列がありません: 社員番号, 対象']);
-    });
-
-    test('UT-36: 区分 1 は追加・更新し、部署は「部署CD」と「部署コード」のどちらの列名でも読めること', async () => {
-      const dir = freshDir();
-      const out = path.join(dir, 'm.json');
-      const result = await updateEmployeeMasterFromSheetObjects(
-        [
-          { 区分: '1', 社員番号: 'E001', 社員名: '山田', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '1' },
-          { 区分: '1', 社員番号: 'E002', 社員名: '佐藤', 部署コード: 'HC10', スキルポジション: 'PM', 対象: '1' },
-        ],
-        out
-      );
-      expect(result).toMatchObject({ ok: true, updateCount: 2, deleteCount: 0 });
-      const { employees } = JSON.parse(fs.readFileSync(out, 'utf8'));
-      expect(employees.E001.dept_cd).toBe('GB20');
-      expect(employees.E002.dept_cd).toBe('HC10');
-    });
-
-    test('UT-37: 対象=0 で理由が空欄なら「(理由未設定)」を設定すること', async () => {
-      const dir = freshDir();
-      const out = path.join(dir, 'm.json');
-      await updateEmployeeMasterFromSheetObjects(
-        [{ 区分: '1', 社員番号: 'E001', 社員名: '山田', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '0', 対象外理由: '' }],
-        out
-      );
-      const emp = JSON.parse(fs.readFileSync(out, 'utf8')).employees.E001;
-      expect(emp.target_type).toBe('対象外');
-      expect(emp.out_of_scope_reason).toBe('(理由未設定)');
-    });
-
-    test('UT-38: 区分 2 は既存社員を削除すること', async () => {
-      const dir = freshDir();
-      const out = writeJson(dir, 'm.json', { employees: { E001: existingEmp() } });
-      const result = await updateEmployeeMasterFromSheetObjects([{ 区分: '2', 社員番号: 'E001', 対象: '' }], out);
-      expect(result.deleteCount).toBe(1);
-      expect(JSON.parse(fs.readFileSync(out, 'utf8')).employees.E001).toBeUndefined();
-    });
-
-    test('UT-39: 必須項目が空の区分 1 行はスキップし、エラーを記録すること', async () => {
-      const dir = freshDir();
-      const result = await updateEmployeeMasterFromSheetObjects(
-        [{ 区分: '1', 社員番号: 'E001', 社員名: '', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '1' }],
-        path.join(dir, 'm.json')
-      );
-      expect(result.updateCount).toBe(0);
-      expect(result.errors).toEqual(['行 1: 必須項目が空欄です（社員名）- スキップします']);
-    });
-
-    test('UT-40: 上長加点が数値でない行はスキップし、エラーを記録すること（CSV 版と同じ）', async () => {
-      const dir = freshDir();
-      const out = path.join(dir, 'm.json');
-      const result = await updateEmployeeMasterFromSheetObjects(
-        [{ 区分: '1', 社員番号: 'E001', 社員名: '山田', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '1', 上長加点: 'abc' }],
-        out
-      );
-      expect(result.updateCount).toBe(0);
-      expect(result.errors).toEqual(['行 1: 上長加点が数値ではありません（abc）- スキップします']);
-      expect(JSON.parse(fs.readFileSync(out, 'utf8')).employees.E001).toBeUndefined();
-    });
-
-    test('UT-55: 上長加点が範囲外（±30 超）の行はスキップし、エラーを記録すること（境界 ±30 は有効）', async () => {
-      const dir = freshDir();
-      const out = path.join(dir, 'm.json');
-      const base = { 区分: '1', 社員名: '山田', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '1' };
-      const result = await updateEmployeeMasterFromSheetObjects(
-        [
-          { ...base, 社員番号: 'E001', 上長加点: '31' },
-          { ...base, 社員番号: 'E002', 上長加点: '-31' },
-          { ...base, 社員番号: 'E003', 上長加点: '30' },
-          { ...base, 社員番号: 'E004', 上長加点: '-30' },
-        ],
-        out
-      );
-      expect(result.updateCount).toBe(2);
-      expect(result.errors).toEqual([
-        '行 1: 上長加点の値が範囲外です（31、-30～+30の範囲で指定）- スキップします',
-        '行 2: 上長加点の値が範囲外です（-31、-30～+30の範囲で指定）- スキップします',
-      ]);
-      const { employees } = JSON.parse(fs.readFileSync(out, 'utf8'));
-      expect(employees.E003.jocho_katen).toBe(30);
-      expect(employees.E004.jocho_katen).toBe(-30);
-    });
-
-    test('UT-53: 区分が 1・2 以外、または対象が 0・1 以外の行は警告を出すこと（CSV 版と同じ）', async () => {
-      const dir = freshDir();
-      const result = await updateEmployeeMasterFromSheetObjects(
-        [
-          { 区分: '9', 社員番号: 'E001', 社員名: '山田', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '1' },
-          { 区分: '1', 社員番号: 'E002', 社員名: '佐藤', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '2' },
-        ],
-        path.join(dir, 'm.json')
-      );
-      expect(result.warnings).toEqual([
-        '行 1: 区分の値が不正です（9）- 処理しません',
-        '行 2: 対象の値が不正です（2）- 対象外として取り込みます',
-      ]);
-    });
-
-    test('UT-54: 区分が空欄の行と対象=0 の行では警告を出さないこと', async () => {
-      const dir = freshDir();
-      const result = await updateEmployeeMasterFromSheetObjects(
-        [
-          { 区分: '', 社員番号: 'E001', 社員名: '山田', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '1' },
-          { 区分: '1', 社員番号: 'E002', 社員名: '佐藤', 部署CD: 'GB20', スキルポジション: 'PL', 対象: '0', 対象外理由: '休職' },
-        ],
-        path.join(dir, 'm.json')
-      );
-      expect(result.warnings).toEqual([]);
-    });
-  });
-
   // ===== 6. updateEmployeeMasterFromSpreadsheetUrl（スプレッドシート取得） =====
   describe('updateEmployeeMasterFromSpreadsheetUrl()', () => {
     const realFetch = global.fetch;
@@ -537,7 +411,6 @@ describe('employeeMasterBuilder.js ユニットテスト', () => {
           'generateMasterDiffReport',
           'loadEmployeeMaster',
           'updateEmployeeMasterFromCsv',
-          'updateEmployeeMasterFromSheetObjects',
           'updateEmployeeMasterFromSpreadsheetUrl',
         ].sort()
       );

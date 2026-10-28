@@ -192,13 +192,16 @@ async function logGoogleAuthStatusOnStartup() {
 }
 
 /**
- * スプレッドシートからデータを取得する
+ * スプレッドシートのシート全体を 2 次元配列で取得する（CSV 取込と同じ経路で使う）
+ *
+ * 範囲はシート名のみ指定し、使用されている全セルを取得する（行数・列数の上限を設けない）。
+ * 値は表示形式の文字列（FORMATTED_VALUE）で取得する。Google スプレッドシートの CSV ダウンロードと同じ値になる。
  *
  * @param {string} spreadsheetId - スプレッドシート ID
- * @param {string} sheetName - シート名（デフォルト: '社員マスタ'）
- * @returns {Promise<Array<Object>>} オブジェクト配列（ヘッダー付き）
+ * @param {string} sheetName - シート名
+ * @returns {Promise<Array<Array<string>>>} 1 行目がヘッダーの 2 次元配列（シートが空なら空配列）
  */
-async function fetchSpreadsheetData(spreadsheetId, sheetName = '社員マスタ') {
+async function fetchSpreadsheetRows(spreadsheetId, sheetName) {
   try {
     const oauth2 = await getAuthenticatedClient();
     if (!oauth2) {
@@ -206,43 +209,32 @@ async function fetchSpreadsheetData(spreadsheetId, sheetName = '社員マスタ'
     }
 
     const sheets = google.sheets({ version: 'v4', auth: oauth2 });
-
-
     const response = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: `${sheetName}!A1:Z1000`, // A1:Z1000 の範囲を取得
+      range: quoteSheetName(sheetName),
+      valueRenderOption: 'FORMATTED_VALUE',
     });
 
-    const rows = response.data.values || [];
-    if (rows.length === 0) {
-      throw new Error(`スプレッドシートが空です または シート名 "${sheetName}" が見つかりません`);
-    }
-
-    // 1行目をヘッダーとして使用
-    const header = rows[0];
-    const dataRows = rows.slice(1);
-
-    // 2次元配列をオブジェクト配列に変換
-    const records = dataRows
-      .map((row) => {
-        const record = {};
-        header.forEach((col, idx) => {
-          if (col && col.trim()) {
-            record[col.trim()] = row[idx] || '';
-          }
-        });
-        return record;
-      })
-      .filter((record) => {
-        // 社員番号が空の行はスキップ
-        return record['社員番号'] && String(record['社員番号']).trim();
-      });
-
-    return records;
+    return response.data.values || [];
   } catch (err) {
     console.error(`[Sheets API] データ取得エラー:`, err.message);
+    // シート名が存在しない場合、Sheets API は範囲の解析エラーを返すため、分かりやすい文言に置き換える
+    if (/Unable to parse range/i.test(err.message)) {
+      throw new Error(`シート名 "${sheetName}" が見つかりません。シート名を確認してください`);
+    }
     throw new Error(`スプレッドシートの取得に失敗しました: ${err.message}`);
   }
+}
+
+/**
+ * シート名を A1 表記の範囲として使えるように引用符で囲む
+ * 例: 抽出データ(ALL) → '抽出データ(ALL)'、It's → 'It''s'
+ *
+ * @param {string} sheetName - シート名
+ * @returns {string}
+ */
+function quoteSheetName(sheetName) {
+  return `'${String(sheetName).replace(/'/g, "''")}'`;
 }
 
 module.exports = {
@@ -251,7 +243,8 @@ module.exports = {
   getAuthenticatedClient,
   getAuthStatus,
   logGoogleAuthStatusOnStartup,
-  fetchSpreadsheetData,
+  fetchSpreadsheetRows,
+  quoteSheetName,
   OAUTH_CONFIG,
   TOKENS_FILE,
 };

@@ -10,11 +10,13 @@ const {
 } = require('../src/data/validation');
 const { getDisplayConfig, saveDisplayConfig } = require('../src/config');
 const { loadSystemConfig } = require('../src/data/systemConfigLoader');
-const { updateEmployeeMasterFromCsv, updateEmployeeMasterFromSpreadsheetUrl, updateEmployeeMasterFromSheetObjects } = require('../src/data/employeeMasterBuilder');
+const { updateEmployeeMasterFromCsv, updateEmployeeMasterFromSpreadsheetUrl } = require('../src/data/employeeMasterBuilder');
 const { loadEmployeeMasterSheetConfig, saveEmployeeMasterSheetConfig } = require('../src/data/employeeMasterSheetConfig');
+const { loadExtractAllSheetConfig, saveExtractAllSheetConfig } = require('../src/data/extractAllSheetConfig');
+const { rowsToCsvText } = require('../src/data/spreadsheetCsv');
 
 const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder');
-const { getAuthUrl, handleCallback, getAuthStatus, fetchSpreadsheetData } = require('../src/data/googleSheetsLoader');
+const { getAuthUrl, handleCallback, getAuthStatus, fetchSpreadsheetRows } = require('../src/data/googleSheetsLoader');
 
 /**
  * 差異レポートを取込レスポンス用に変換する（サーバにはファイルを残さず、PC 側でダウンロードさせる）
@@ -224,7 +226,7 @@ function buildColumnIndex(records) {
 // 一時ファイル経由で読むことで、既存ローダーの文字コード判定をそのまま再利用する。
 const UPLOAD_TARGETS = {
   'extract-all': {
-    label: '抽出データ(ALL).csv',
+    label: '抽出データ(ALL)',
     path: path.join(DRAFT_DATA_DIR, '抽出データ(ALL).csv'),
     validate(tmpPath) {
       const { records } = loadCsvObjects(tmpPath);
@@ -776,10 +778,245 @@ router.post('/admin/rules/restore', (req, res) => {
 });
 
 /**
- * CSVアップロード（管理画面）。
+ * 検査済みの一時ファイルを種別ごとに取り込む共通処理（CSV 取込・スプレッドシート取込で共用）
+ *
+ * 流れ: 共通バリデータで検査 → NG: 一時ファイルを削除して 422 / OK: 種別ごとの保存・再集計
+ * 既存の CSV 取込と同じ処理にすることで、検査・警告・差異レポート・画面更新の挙動を揃える。
+ *
+ * @param {string} kind - UPLOAD_TARGETS のキー
+ * @param {string} tmpPath - 検査対象の一時ファイル（成功時は保存先へ移動、社員マスタは削除される）
+ * @param {string|null} filename - 応答に含めるファイル名（スプレッドシート取込ではシート名）
+ * @returns {{status: number, body: object}} HTTP ステータスと応答本体。予期しない例外は呼び出し側で処理する
+ */
+function processUploadedFile(kind, tmpPath, filename) {
+  const target = UPLOAD_TARGETS[kind];
+
+  // 1) データチェック（レイアウト・データ型）
+  let result;
+  try {
+    result = target.validate(tmpPath);
+  } catch (e) {
+    result = { ok: false, errors: [`ファイルを解析できませんでした: ${e.message}`], warnings: [] };
+  }
+
+  if (!result.ok) {
+    fs.unlinkSync(tmpPath);
+    return {
+      status: 422,
+      body: {
+        ok: false,
+        kind,
+        label: target.label,
+        errors: result.errors,
+        warnings: result.warnings || [],
+      },
+    };
+  }
+
+  // 2) 検査OK → 処理を分岐（employee-master は特別処理、その他は通常処理）
+  if (kind === 'employee-master') {
+    // 社員マスタ.csv の特別処理: employee_master.json に統合
+    try {
+      const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+      const { updateCount, deleteCount, errors: csvErrors, warnings: csvWarnings } = updateEmployeeMasterFromCsv(tmpPath, masterJsonPath);
+
+      // 一時ファイルを削除（CSV ファイル自体は保存しない）
+      fs.unlinkSync(tmpPath);
+
+      // 下書きキャッシュを再集計（employee_master.json の変更を反映）
+      recalculateDraft();
+      const data = getDraftRanking();
+
+      // アップロード成功ログ
+      console.log(`[Upload] 社員マスタ.csv アップロード完了: 更新 ${updateCount} 件, 削除 ${deleteCount} 件`);
+
+      // 差異レポートを生成（ファイルは残さず、レスポンスで PC 側へ渡す）
+      const diffReport = toDiffReportPayload(generateMasterDiffReport(DRAFT_DATA_DIR));
+      const warnings = result.warnings || [];
+
+      // CSVのエラーを warnings に追加
+      if (csvErrors && csvErrors.length > 0) {
+        warnings.push(...csvErrors);
+      }
+      if (csvWarnings && csvWarnings.length > 0) {
+        warnings.push(...csvWarnings);
+      }
+
+      if (diffReport) {
+        warnings.push(
+          `差異レポートをダウンロードします: ${diffReport.filename} ` +
+          `(未登録: ${diffReport.unregisteredCount}件, 部署不一致: ${diffReport.deptMismatchCount}件)`
+        );
+      }
+
+      // 社員マスタの登録人数（スプレッドシート連携と同じ基準）
+      let masterEmployeeCount = 0;
+      try {
+        const { loadEmployeeMaster } = require('../src/data/employeeMasterBuilder');
+        const master = loadEmployeeMaster(masterJsonPath);
+        masterEmployeeCount = Object.keys(master.employees || {}).length;
+      } catch (countErr) {
+        console.warn('[Upload] 社員マスタ登録人数の集計に失敗:', countErr.message);
+      }
+
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          kind,
+          label: target.label,
+          filename: filename || null,
+          warnings,
+          message: `社員マスタを更新しました（更新: ${updateCount}件、削除: ${deleteCount}件）`,
+          masterEmployeeCount,
+          generatedAt: data.generatedAt,
+          diffReport,
+        },
+      };
+    } catch (err) {
+      // 失敗時は一時ファイルを掃除
+      try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) { /* noop */ }
+      return {
+        status: 500,
+        body: { ok: false, kind, label: target.label, errors: [`社員マスタの更新に失敗しました: ${err.message}`] },
+      };
+    }
+  }
+
+  // その他の CSV: 通常の上書き処理
+  fs.renameSync(tmpPath, target.path);
+
+  // 【未登録社員検出】抽出データ(ALL).csv の場合のみ警告を追加（v7.2.0以降）
+  const warnings = result.warnings || [];
+  let diffReport = null;
+  if (kind === 'extract-all') {
+    try {
+      const { records } = loadCsvObjects(target.path);
+      const colIndex = buildColumnIndex(records);
+      const empIdKey = colIndex.get('社員番号');
+
+      if (empIdKey) {
+        // CSV の社員番号を収集
+        const csvEmpIds = new Set(
+          records.map(r => String(r[empIdKey] == null ? '' : r[empIdKey]).trim()).filter(id => id)
+        );
+
+        // employee_master.json を読み込む
+        const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
+        let masterEmpIds = new Set();
+        if (fs.existsSync(masterJsonPath)) {
+          const master = JSON.parse(fs.readFileSync(masterJsonPath, 'utf8'));
+          if (master.employees) {
+            masterEmpIds = new Set(Object.keys(master.employees));
+          }
+        }
+
+        // 未登録社員を検出
+        const unregistered = Array.from(csvEmpIds).filter(id => !masterEmpIds.has(id));
+        if (unregistered.length > 0) {
+          const displayList = unregistered.slice(0, 10).join(', ');
+          const moreCount = unregistered.length > 10 ? ` ... 他${unregistered.length - 10}件` : '';
+          warnings.push(
+            `⚠️ 以下の社員は 社員マスタ に登録されていません:\n` +
+            `  ${displayList}${moreCount}\n` +
+            `→ 社員マスタ.csv から新規社員を追加してください。`
+          );
+        }
+      }
+
+      // 差異レポート生成（社員マスタ.csv 取込時と同じ判定。ファイルは残さずレスポンスで返す）
+      diffReport = toDiffReportPayload(generateMasterDiffReport(DRAFT_DATA_DIR));
+      if (diffReport) {
+        warnings.push(`📄 差異レポートをダウンロードします: ${diffReport.filename}`);
+      }
+    } catch (err) {
+      // 未登録社員検出エラーは警告に追加（致命的ではない）
+      warnings.push(`⚠️ 未登録社員の検出に失敗しました: ${err.message}`);
+    }
+  }
+
+  // 下書きキャッシュのみ更新（公開中の本番データは変更しない）
+  const data = reload('draft');
+
+  // アップロード成功ログ
+  console.log(`[Upload] ${target.label} アップロード完了: ${data.totalEmployees} 人`);
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      kind,
+      label: target.label,
+      filename: filename || null,
+      warnings,
+      totalEmployees: data.totalEmployees,
+      generatedAt: data.generatedAt,
+      // 【v7.2.8】CSV アップロード成功を明示（フロントで警告バナー削除用）
+      warning: false,
+      // 差異レポート（抽出データ取込時のみ。差異が無ければ null）
+      diffReport,
+    },
+  };
+}
+
+/**
+ * スプレッドシートの内容を CSV 取込と同じ経路で取り込む（抽出データ(ALL)・社員マスタ共通）
+ *
+ * 流れ: 保存済みの ID・シート名でシート全体を取得 → CSV 文字列に変換 → 一時ファイルへ保存 →
+ *       processUploadedFile()（CSV 取込と同じ検査・保存・再集計）
+ * 取得に失敗した場合は stage: 'fetch' を付けて返し、画面側で取得エラーとチェックエラーを区別できるようにする。
+ *
+ * @param {string} kind - UPLOAD_TARGETS のキー（'extract-all' | 'employee-master'）
+ * @param {{spreadsheetId: string, sheetName: string}} config - 保存済みの取込元設定
+ * @returns {Promise<{status: number, body: object}>}
+ */
+async function syncSpreadsheetToDraft(kind, config) {
+  const target = UPLOAD_TARGETS[kind];
+  const sourceName = `${config.sheetName}（スプレッドシート）`;
+
+  // 1) スプレッドシートからシート全体を取得
+  let rows;
+  try {
+    rows = await fetchSpreadsheetRows(config.spreadsheetId, config.sheetName);
+  } catch (fetchErr) {
+    console.error(`[Sheets連携] 取得エラー (${kind}):`, fetchErr.message);
+    return {
+      status: 400,
+      body: { ok: false, stage: 'fetch', kind, label: target.label, message: fetchErr.message, errors: [fetchErr.message] },
+    };
+  }
+
+  const csvText = rowsToCsvText(rows);
+  if (!csvText) {
+    const message = `シート "${config.sheetName}" にデータがありません`;
+    return {
+      status: 400,
+      body: { ok: false, stage: 'fetch', kind, label: target.label, message, errors: [message] },
+    };
+  }
+
+  // 2) CSV 文字列を一時ファイルへ保存し、CSV 取込と同じ処理に渡す
+  const tmpPath = `${target.path}.sheet.upload.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, Buffer.from(csvText, 'utf-8'));
+    const outcome = processUploadedFile(kind, tmpPath, sourceName);
+    return { status: outcome.status, body: { ...outcome.body, source: 'spreadsheet' } };
+  } catch (err) {
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) { /* noop */ }
+    console.error(`[Sheets連携] 取込エラー (${kind}):`, err);
+    return {
+      status: 500,
+      body: { ok: false, kind, label: target.label, errors: [`サーバーエラー: ${err.message}`] },
+    };
+  }
+}
+
+/**
+ * CSV アップロード
+ *
+ * POST /api/admin/upload
  * ボディ: { kind: 'extract'|'master', filename?: string, base64: string }
- * 流れ: 一時ファイルへ保存 → 共通バリデータで検査 →
- *   OK: 既存CSVを上書き＆下書きキャッシュ更新 / NG: エラー内容を返し既存ファイルは変更しない。
+ * 流れ: 一時ファイルへ保存 → processUploadedFile()（共通バリデータで検査・保存・再集計）
  * 本番データ（公開中）は変更されず、管理者が公開ボタンを押すまで反映されません。
  */
 router.post('/admin/upload', (req, res) => {
@@ -795,175 +1032,12 @@ router.post('/admin/upload', (req, res) => {
 
   const tmpPath = `${target.path}.upload.tmp`;
   try {
-    // 0) draft ディレクトリが無ければ作成・初期化
-    if (!fs.existsSync(DRAFT_DATA_DIR)) {
-      fs.mkdirSync(DRAFT_DATA_DIR, { recursive: true });
-      // public フォルダからマスタファイルをコピー（初期化）
-      // 【v7.1.0】CSV 取込時の public → draft コピー処理削除
-      // 理由：不必要なファイル同期により、下書きデータが意図しないタイミングで上書きされるため
-      // draft フォルダが存在しない場合は、ディレクトリ作成時に自動処理される
-    }
-
     // 1) 受信データを一時ファイルへ（元のバイト列＝文字コードを保持）
     const buffer = Buffer.from(base64, 'base64');
     fs.writeFileSync(tmpPath, buffer);
 
-    // 2) データチェック（レイアウト・データ型）
-    let result;
-    try {
-      result = target.validate(tmpPath);
-    } catch (e) {
-      result = { ok: false, errors: [`ファイルを解析できませんでした: ${e.message}`], warnings: [] };
-    }
-
-    if (!result.ok) {
-      fs.unlinkSync(tmpPath);
-      return res.status(422).json({
-        ok: false,
-        kind,
-        label: target.label,
-        errors: result.errors,
-        warnings: result.warnings || [],
-      });
-    }
-
-    // 3) 検査OK → 処理を分岐（employee-master は特別処理、その他は通常処理）
-    let data;
-
-    if (kind === 'employee-master') {
-      // 社員マスタ.csv の特別処理: employee_master.json に統合
-      try {
-        const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
-        const { updateCount, deleteCount, errors: csvErrors, warnings: csvWarnings } = updateEmployeeMasterFromCsv(tmpPath, masterJsonPath);
-
-        // 一時ファイルを削除（CSV ファイル自体は保存しない）
-        fs.unlinkSync(tmpPath);
-
-        // 下書きキャッシュを再集計（employee_master.json の変更を反映）
-        recalculateDraft();
-        data = getDraftRanking();
-
-        // アップロード成功ログ
-        console.log(`[Upload] 社員マスタ.csv アップロード完了: 更新 ${updateCount} 件, 削除 ${deleteCount} 件`);
-
-        // 差異レポートを生成（ファイルは残さず、レスポンスで PC 側へ渡す）
-        const diffReport = toDiffReportPayload(generateMasterDiffReport(DRAFT_DATA_DIR));
-        let warnings = result.warnings || [];
-
-        // CSVのエラーを warnings に追加
-        if (csvErrors && csvErrors.length > 0) {
-          warnings.push(...csvErrors);
-        }
-        if (csvWarnings && csvWarnings.length > 0) {
-          warnings.push(...csvWarnings);
-        }
-
-        if (diffReport) {
-          warnings.push(
-            `差異レポートをダウンロードします: ${diffReport.filename} ` +
-            `(未登録: ${diffReport.unregisteredCount}件, 部署不一致: ${diffReport.deptMismatchCount}件)`
-          );
-        }
-
-        // 社員マスタの登録人数（スプレッドシート連携と同じ基準）
-        let masterEmployeeCount = 0;
-        try {
-          const { loadEmployeeMaster } = require('../src/data/employeeMasterBuilder');
-          const master = loadEmployeeMaster(path.join(DRAFT_DATA_DIR, 'employee_master.json'));
-          masterEmployeeCount = Object.keys(master.employees || {}).length;
-        } catch (countErr) {
-          console.warn('[Upload] 社員マスタ登録人数の集計に失敗:', countErr.message);
-        }
-
-        return res.json({
-          ok: true,
-          kind,
-          label: target.label,
-          filename: filename || null,
-          warnings,
-          message: `社員マスタを更新しました（更新: ${updateCount}件、削除: ${deleteCount}件）`,
-          masterEmployeeCount,
-          generatedAt: data.generatedAt,
-          diffReport,
-        });
-      } catch (err) {
-        // 失敗時は一時ファイルを掃除
-        try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) { /* noop */ }
-        return res.status(500).json({ ok: false, errors: [`社員マスタの更新に失敗しました: ${err.message}`] });
-      }
-    }
-
-    // その他の CSV: 通常の上書き処理
-    fs.renameSync(tmpPath, target.path);
-
-    // 【未登録社員検出】抽出データ(ALL).csv の場合のみ警告を追加（v7.2.0以降）
-    let warnings = result.warnings || [];
-    let diffReport = null;
-    if (kind === 'extract-all') {
-      try {
-        const { records } = loadCsvObjects(target.path);
-        const colIndex = buildColumnIndex(records);
-        const empIdKey = colIndex.get('社員番号');
-
-        if (empIdKey) {
-          // CSV の社員番号を収集
-          const csvEmpIds = new Set(
-            records.map(r => String(r[empIdKey] == null ? '' : r[empIdKey]).trim()).filter(id => id)
-          );
-
-          // employee_master.json を読み込む
-          const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
-          let masterEmpIds = new Set();
-          if (fs.existsSync(masterJsonPath)) {
-            const master = JSON.parse(fs.readFileSync(masterJsonPath, 'utf8'));
-            if (master.employees) {
-              masterEmpIds = new Set(Object.keys(master.employees));
-            }
-          }
-
-          // 未登録社員を検出
-          const unregistered = Array.from(csvEmpIds).filter(id => !masterEmpIds.has(id));
-          if (unregistered.length > 0) {
-            const displayList = unregistered.slice(0, 10).join(', ');
-            const moreCount = unregistered.length > 10 ? ` ... 他${unregistered.length - 10}件` : '';
-            warnings.push(
-              `⚠️ 以下の社員は 社員マスタ に登録されていません:\n` +
-              `  ${displayList}${moreCount}\n` +
-              `→ 社員マスタ.csv から新規社員を追加してください。`
-            );
-          }
-        }
-
-        // 差異レポート生成（社員マスタ.csv 取込時と同じ判定。ファイルは残さずレスポンスで返す）
-        diffReport = toDiffReportPayload(generateMasterDiffReport(DRAFT_DATA_DIR));
-        if (diffReport) {
-          warnings.push(`📄 差異レポートをダウンロードします: ${diffReport.filename}`);
-        }
-      } catch (err) {
-        // 未登録社員検出エラーは警告に追加（致命的ではない）
-        warnings.push(`⚠️ 未登録社員の検出に失敗しました: ${err.message}`);
-      }
-    }
-
-    // 4) 下書きキャッシュのみ更新（公開中の本番データは変更しない）
-    data = reload('draft');
-
-    // アップロード成功ログ
-    console.log(`[Upload] ${target.label} アップロード完了: ${data.totalEmployees} 人`);
-
-    return res.json({
-      ok: true,
-      kind,
-      label: target.label,
-      filename: filename || null,
-      warnings,
-      totalEmployees: data.totalEmployees,
-      generatedAt: data.generatedAt,
-      // 【v7.2.8】CSV アップロード成功を明示（フロントで警告バナー削除用）
-      warning: false,
-      // 差異レポート（抽出データ取込時のみ。差異が無ければ null）
-      diffReport,
-    });
+    const { status, body } = processUploadedFile(kind, tmpPath, filename || null);
+    return res.status(status).json(body);
   } catch (err) {
     // 失敗時は一時ファイルを掃除（既存CSVは無傷）
     try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) { /* noop */ }
@@ -1551,142 +1625,76 @@ router.get('/admin/google/status', async (req, res) => {
 });
 
 /**
- * 社員マスタの取得元スプレッドシート ID を取得するエンドポイント
+ * スプレッドシート取込元の設定と取込の API（種別ごとに同じ形で提供する）
  *
- * GET /api/admin/employee-master/sheet-config
- * 応答: { ok: true, spreadsheetId: string, updatedAt: string|null }（未設定時は spreadsheetId が空文字）
+ * GET  {base}/sheet-config  … 保存済みの ID・シート名を取得（未設定時は ID 空・既定のシート名）
+ * PUT  {base}/sheet-config  … ID・シート名を保存（ボディ: { spreadsheetId, sheetName }）
+ * POST {base}/sync-spreadsheet-oauth … 保存済みの設定でシートを取得し、CSV 取込と同じ処理で取り込む
+ *   応答: CSV 取込と同じ形式（ok, label, warnings, diffReport, ...）。チェックエラーは 422、取得エラーは 400（stage: 'fetch'）
+ *   保存済みの設定を使う（取込の実行では保存しない）
  */
-router.get('/admin/employee-master/sheet-config', (req, res) => {
-  setNoCacheHeaders(res);
-  try {
-    const config = loadEmployeeMasterSheetConfig();
-    res.json({ ok: true, ...config });
-  } catch (err) {
-    console.error('[Sheet Config] 取得エラー:', err.message);
-    res.status(500).json({ ok: false, message: err.message });
-  }
-});
+const SHEET_SOURCES = [
+  { kind: 'employee-master', basePath: '/admin/employee-master', config: { load: loadEmployeeMasterSheetConfig, save: saveEmployeeMasterSheetConfig } },
+  { kind: 'extract-all', basePath: '/admin/extract-all', config: { load: loadExtractAllSheetConfig, save: saveExtractAllSheetConfig } },
+];
 
-/**
- * 社員マスタの取得元スプレッドシート ID を保存するエンドポイント
- *
- * PUT /api/admin/employee-master/sheet-config
- * リクエスト: { spreadsheetId: string }
- * 応答: { ok: true, spreadsheetId, updatedAt, message } または { ok: false, message }
- */
-router.put('/admin/employee-master/sheet-config', (req, res) => {
-  setNoCacheHeaders(res);
-  try {
-    const result = saveEmployeeMasterSheetConfig(req.body && req.body.spreadsheetId);
-    if (!result.ok) {
-      return res.status(400).json({ ok: false, message: result.message });
-    }
-    console.log(`[Sheet Config] 社員マスタのスプレッドシート ID を保存しました（${result.updatedAt}）`);
-    res.json(result);
-  } catch (err) {
-    console.error('[Sheet Config] 保存エラー:', err.message);
-    res.status(500).json({ ok: false, message: `保存に失敗しました: ${err.message}` });
-  }
-});
-
-/**
- * Google Sheets から社員マスタを取得・更新するエンドポイント（OAuth 2.0 版）
- *
- * POST /api/admin/employee-master/sync-spreadsheet-oauth
- * リクエスト: { spreadsheetId?: string, sheetName?: string }
- *   spreadsheetId を省略した場合は保存済みの ID（sheet-config）を使う
- * 応答: { ok: true, updateCount, deleteCount, totalEmployees, message } または { ok: false, message, errors }
- *
- * 処理フロー:
- * 1. Google Sheets API で指定スプレッドシート・シートの値を取得（ID は保存済みの値を既定とする）
- * 2. updateEmployeeMasterFromSheetObjects() で employee_master.json を更新
- * 3. recalculateDraft() で下書きランキングを自動再集計
- * 4. 結果をレスポンスとして返す
- */
-router.post('/admin/employee-master/sync-spreadsheet-oauth', async (req, res) => {
-  setNoCacheHeaders(res);
-  try {
-    const { sheetName = '社員マスタ' } = req.body;
-    // 指定がなければ保存済みの ID を使う（通常は変更しないため）
-    const spreadsheetId = req.body.spreadsheetId || loadEmployeeMasterSheetConfig().spreadsheetId;
-
-    // バリデーション
-    if (!spreadsheetId || typeof spreadsheetId !== 'string') {
-      return res.status(400).json({
-        ok: false,
-        message: 'スプレッドシート ID が未設定です。管理画面で ID を入力して保存してください',
-        errors: [],
-      });
-    }
-
-    const masterJsonPath = path.join(DRAFT_DATA_DIR, 'employee_master.json');
-
-
-    // Google Sheets API からデータを取得
-    let records;
+for (const { kind, basePath, config } of SHEET_SOURCES) {
+  router.get(`${basePath}/sheet-config`, (req, res) => {
+    setNoCacheHeaders(res);
     try {
-      records = await fetchSpreadsheetData(spreadsheetId, sheetName);
-    } catch (fetchErr) {
-      console.error(`[OAuth Sheets連携] データ取得エラー:`, fetchErr.message);
-      return res.status(400).json({
-        ok: false,
-        message: fetchErr.message,
-        errors: [fetchErr.message],
-      });
+      res.json({ ok: true, ...config.load() });
+    } catch (err) {
+      console.error(`[Sheet Config] 取得エラー (${kind}):`, err.message);
+      res.status(500).json({ ok: false, message: err.message });
     }
+  });
 
-    // 社員マスタを更新
-    const result = await updateEmployeeMasterFromSheetObjects(records, masterJsonPath);
-
-    if (!result.ok) {
-      console.error(`[OAuth Sheets連携] エラー:`, result.message);
-      return res.status(400).json({
-        ok: false,
-        message: result.message,
-        errors: result.errors,
-      });
-    }
-
-    // 更新成功 → 下書きランキングを再集計
+  router.put(`${basePath}/sheet-config`, (req, res) => {
+    setNoCacheHeaders(res);
     try {
-      recalculateDraft();
-    } catch (recalcErr) {
-      console.error('[OAuth Sheets連携] 再集計エラー:', recalcErr);
-      return res.status(500).json({
+      const body = req.body || {};
+      const result = config.save(body.spreadsheetId, body.sheetName);
+      if (!result.ok) {
+        return res.status(400).json({ ok: false, message: result.message });
+      }
+      console.log(`[Sheet Config] ${kind} のスプレッドシート設定を保存しました（${result.updatedAt}）`);
+      res.json(result);
+    } catch (err) {
+      console.error(`[Sheet Config] 保存エラー (${kind}):`, err.message);
+      res.status(500).json({ ok: false, message: `保存に失敗しました: ${err.message}` });
+    }
+  });
+
+  router.post(`${basePath}/sync-spreadsheet-oauth`, async (req, res) => {
+    setNoCacheHeaders(res);
+    try {
+      const saved = config.load();
+      if (!saved.spreadsheetId) {
+        return res.status(400).json({
+          ok: false,
+          stage: 'fetch',
+          kind,
+          label: UPLOAD_TARGETS[kind].label,
+          message: 'スプレッドシート ID が未設定です。管理画面で ID とシート名を入力して保存してください',
+          errors: ['スプレッドシート ID が未設定です。管理画面で ID とシート名を入力して保存してください'],
+        });
+      }
+
+      const { status, body } = await syncSpreadsheetToDraft(kind, saved);
+      res.status(status).json(body);
+    } catch (err) {
+      console.error(`[Sheets連携] 予期しないエラー (${kind}):`, err);
+      res.status(500).json({
         ok: false,
-        message: `再集計に失敗しました: ${recalcErr.message}`,
-        errors: [recalcErr.message],
+        kind,
+        label: UPLOAD_TARGETS[kind].label,
+        message: `エラー: ${err.message}`,
+        errors: [err.message],
       });
     }
+  });
+}
 
-    // 現在の社員総数を取得
-    let totalEmployees = 0;
-    try {
-      const { loadEmployeeMaster } = require('../src/data/employeeMasterBuilder');
-      const master = loadEmployeeMaster(masterJsonPath);
-      totalEmployees = Object.keys(master.employees || {}).length;
-    } catch (countErr) {
-      console.warn('[OAuth Sheets連携] 社員総数の集計に失敗:', countErr.message);
-    }
-
-    // 成功レスポンス
-    res.json({
-      ok: true,
-      updateCount: result.updateCount,
-      deleteCount: result.deleteCount,
-      warnings: [...(result.errors || []), ...(result.warnings || [])],
-      totalEmployees,
-      message: `${result.message}（社員総数: ${totalEmployees}名）`,
-    });
-  } catch (err) {
-    console.error('[OAuth Sheets連携] 予期しないエラー:', err);
-    res.status(500).json({
-      ok: false,
-      message: `エラー: ${err.message}`,
-      errors: [err.message],
-    });
-  }
-});
 
 /**
  * マスタ管理APIエンドポイント
