@@ -12,11 +12,20 @@
 - **起動方法**: `npm start` または `npm run dev`
 - **URL**: http://localhost:3001
 - **技術スタック**: Node.js + Express + バニラ JavaScript + Tailwind CSS
-- **最新バージョン**: v7.3.22
+- **最新バージョン**: v7.3.25
 
 ---
 
 ## データソース（SSOT - Single Source of Truth）
+
+### v7.3.25：本番公開前の公開データ自動退避
+- **【機能追加】本番公開時、上書き前の public データを退避**
+  - 変更内容: 「本番公開」実行時、公開側の現在のファイルを `data/backup/publish/<公開時刻yyyyMMddHHmmssSSS>/` へコピーし、`manifest.json`（公開日時・公開元・退避ファイル一覧）を書き出す
+  - 対象: 公開側に存在する unified_store.json、employee_master.json、抽出データ(ALL).csv、display-config.json、master/ 配下の JSON（公開側に無い初回公開はコピーなし）
+  - 失敗時: 退避に失敗したら公開を中止（公開側は未変更）
+  - 保持: 最新30世代。古いものは公開成功後に削除（17桁以外の名前は対象外。ルール用 `data/backup/rules_*.json` は影響なし）
+  - API 応答: `POST /api/admin/publish` の応答に `backupDir` を追加
+  - 修正ファイル: src/rankingService.js（publishDraft / backupPublishedData / pruneOldPublishBackups）、routes/api.js、.gitignore（data/backup/publish/ を Git 管理外に）、tests/unit/rankingService.test.js（UT-51〜57）
 
 ### v7.3.15 現在（最新）
 
@@ -232,7 +241,8 @@ public/
 data/
 ├── public/                            # 本番公開用データ
 ├── draft/                             # 管理者下書きデータ
-└── draft/master/                      # JSON マスタ
+├── draft/master/                      # JSON マスタ
+└── backup/publish/<公開時刻>/          # 本番公開前の公開データ退避（最新30世代・v7.3.25）
 
 routes/
 ├── api.js                             # API エンドポイント

@@ -22,6 +22,7 @@ data/*/unified_store.json
 data/*/user_overrides.json
 data/*/抽出データ(ALL).csv
 data/*/master/awardee_info.json
+data/backup/publish/
 data/*/reports/
 data/archives/
 data/*/secret/

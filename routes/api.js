@@ -1208,13 +1208,14 @@ router.post('/admin/publish', async (req, res) => {
     // 統合ストアの公開も publishDraft() が行う（事前コピーは行わない。失敗時に巻き戻せるようにするため）
     const data = publishDraft();
 
-    // 本番公開成功ログ
-    console.log(`[Publish] 本番公開完了: ${data.totalEmployees} 人`);
+    // 本番公開成功ログ（公開前の状態は退避先に残している）
+    console.log(`[Publish] 本番公開完了: ${data.totalEmployees} 人 / 退避先: ${data.backupDir}`);
 
     return res.json({
       ok: true,
       totalEmployees: data.totalEmployees,
       generatedAt: data.generatedAt,
+      backupDir: data.backupDir,
     });
   } catch (err) {
     console.error('公開処理エラー:', err);

@@ -26,6 +26,9 @@ const { getNowJst } = require('./utils/jst');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const PUBLIC_DATA_DIR = path.join(DATA_DIR, 'public');
 const DRAFT_DATA_DIR = path.join(DATA_DIR, 'draft');
+// 本番公開前の公開データ退避先（data/backup/publish/<公開時刻>/）。ルール用の backup 直下とは分けて置く
+const PUBLISH_BACKUP_DIR = path.join(DATA_DIR, 'backup', 'publish');
+const PUBLISH_BACKUP_KEEP = 30; // 保持する世代数（古いものから削除）
 
 // 本番公開用・下書き用 CSV パスの取得関数
 function getCsvPaths(mode = 'public') {
@@ -622,10 +625,11 @@ function getDraftRanking() {
 /**
  * 本番公開（下書き → 公開）。
  *  1. 公開対象を検証する（下書きの統合ストア・マスタ・JSON の形式）。不正なら公開側は変更せず中止する。
- *  2. 一時ファイルに書き出す（ここで失敗しても公開側は変わらない）。
- *  3. 公開側に置き換える（既存ファイルは .prev に退避）。
- *  4. 公開キャッシュを再読込する。失敗したら公開前の状態に戻す（下書きの内容は公開側に使わない）。
- * 戻り値: 公開側のキャッシュ
+ *  2. 現在の公開データを data/backup/publish/ に退避する。失敗したら公開を中止する（公開側は未変更）。
+ *  3. 一時ファイルに書き出す（ここで失敗しても公開側は変わらない）。
+ *  4. 公開側に置き換える（既存ファイルは .prev に退避）。
+ *  5. 公開キャッシュを再読込する。失敗したら公開前の状態に戻す（下書きの内容は公開側に使わない）。
+ * 戻り値: 公開側のキャッシュ（backupDir: 退避先のフォルダ）
  */
 function publishDraft() {
   if (!cacheDraft) {
@@ -634,6 +638,14 @@ function publishDraft() {
 
   const publishedAt = getNowJst();
   const plan = buildPublishPlan(publishedAt); // 検証込み。失敗時は例外（公開側は未変更）
+
+  // 0) 現在の公開データを退避する（失敗時は公開側に触れずに中止）
+  let backupDir;
+  try {
+    backupDir = backupPublishedData(plan, publishedAt);
+  } catch (err) {
+    throw new Error(`公開を中止しました（公開前のバックアップに失敗。公開側は変更していません）: ${err.message}`);
+  }
 
   // 1) 一時ファイルに書き出す
   try {
@@ -681,7 +693,69 @@ function publishDraft() {
     }
   }
 
-  return cachePublic;
+  // 5) 古い退避データを整理する（公開は成功済みのため、失敗しても公開結果は変えない）
+  pruneOldPublishBackups();
+
+  return { ...cachePublic, backupDir };
+}
+
+/**
+ * 公開対象のうち、公開側に現存するファイルを退避フォルダへコピーする。
+ * フォルダ名は公開時刻（yyyyMMddHHmmssSSS）。構成は公開側と同じ（master/ 配下も維持）。
+ * 公開側に無いファイル（初回公開など）はコピーせず、マニフェストにも含めない。
+ * 途中で失敗したら退避フォルダを削除して例外を投げる。
+ * @param {Array<{dst: string}>} plan - buildPublishPlan() の結果
+ * @param {string} publishedAt - 公開日時（ISO 文字列）
+ * @param {string} [backupRoot=PUBLISH_BACKUP_DIR] - 退避先の親フォルダ
+ * @returns {string} 作成した退避フォルダの絶対パス
+ */
+function backupPublishedData(plan, publishedAt, backupRoot = PUBLISH_BACKUP_DIR) {
+  const folderName = publishedAt.replace(/\D/g, '').slice(0, 17);
+  const backupDir = path.join(backupRoot, folderName);
+  const copiedFiles = [];
+
+  try {
+    ensureDirectoryExists(backupDir);
+    for (const item of plan) {
+      if (!fs.existsSync(item.dst)) continue;
+      const relative = path.relative(PUBLIC_DATA_DIR, item.dst);
+      const target = path.join(backupDir, relative);
+      ensureDirectoryExists(path.dirname(target));
+      fs.copyFileSync(item.dst, target);
+      copiedFiles.push(relative.split(path.sep).join('/')); // manifest は OS によらず / 区切り
+    }
+    const manifest = {
+      publishedAt,
+      publishedFrom: 'draft',
+      backedUpAt: getNowJst(),
+      files: copiedFiles,
+    };
+    fs.writeFileSync(path.join(backupDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
+  } catch (err) {
+    fs.rmSync(backupDir, { recursive: true, force: true });
+    throw err;
+  }
+
+  return backupDir;
+}
+
+/**
+ * 退避フォルダを新しい順に PUBLISH_BACKUP_KEEP 世代まで残し、古いものを削除する。
+ * @param {string} [backupRoot=PUBLISH_BACKUP_DIR] - 退避先の親フォルダ
+ */
+function pruneOldPublishBackups(backupRoot = PUBLISH_BACKUP_DIR) {
+  try {
+    if (!fs.existsSync(backupRoot)) return;
+    const folders = fs.readdirSync(backupRoot)
+      .filter(name => /^\d{17}$/.test(name) && fs.statSync(path.join(backupRoot, name)).isDirectory())
+      .sort()
+      .reverse();
+    for (const name of folders.slice(PUBLISH_BACKUP_KEEP)) {
+      fs.rmSync(path.join(backupRoot, name), { recursive: true, force: true });
+    }
+  } catch (err) {
+    console.warn(`[Publish Backup] 古い退避データの整理に失敗: ${err.message}`);
+  }
 }
 
 /**
@@ -839,6 +913,9 @@ module.exports = {
   getRanking,
   getDraftRanking,
   publishDraft,
+  backupPublishedData,
+  pruneOldPublishBackups,
+  PUBLISH_BACKUP_DIR,
   reload,
   recalculateDraft,
   applyUserOverrides,

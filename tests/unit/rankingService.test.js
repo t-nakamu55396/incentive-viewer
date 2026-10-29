@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const rankingService = require('../../src/rankingService');
 const configModule = require('../../src/config');
@@ -716,5 +717,133 @@ describe('下書きの再集計（D-7）', () => {
     rankingService.recalculateDraft();
     expect(unifiedStoreLoaderModule.mutateUnifiedStore).not.toHaveBeenCalled();
     expect(unifiedStoreLoaderModule.saveUnifiedStore).not.toHaveBeenCalled();
+  });
+});
+
+describe('本番公開前の退避（backupPublishedData / pruneOldPublishBackups）', () => {
+  // DATA_DIR は読み込み時に決まるため、一時ディレクトリを指定して隔離したモジュールを読み込む（実データに触れない）
+  let tmpRoot;
+  let svc;
+  let savedDataDir;
+  let backupRoot;
+
+  beforeAll(() => {
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-backup-test-'));
+    savedDataDir = process.env.DATA_DIR;
+    process.env.DATA_DIR = tmpRoot;
+    jest.isolateModules(() => {
+      svc = require('../../src/rankingService');
+    });
+  });
+
+  afterAll(() => {
+    if (savedDataDir === undefined) delete process.env.DATA_DIR;
+    else process.env.DATA_DIR = savedDataDir;
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  });
+
+  beforeEach(() => {
+    backupRoot = fs.mkdtempSync(path.join(tmpRoot, 'backup-'));
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    fs.rmSync(backupRoot, { recursive: true, force: true });
+    fs.rmSync(svc.PUBLIC_DATA_DIR, { recursive: true, force: true }); // ケース間で公開側の状態を持ち越さない
+    jest.restoreAllMocks();
+  });
+
+  const writeFile = (filePath, content) => {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, content, 'utf8');
+  };
+
+  test('UT-51: 公開側に存在するファイルのみ退避し、master/ 配下の構造を維持して manifest.json を書き出す', () => {
+    const publicDir = svc.PUBLIC_DATA_DIR;
+    writeFile(path.join(publicDir, 'unified_store.json'), '{"old":true}');
+    writeFile(path.join(publicDir, 'master', 'rules.json'), '{"rules":"old"}');
+    const plan = [
+      { dst: path.join(publicDir, 'unified_store.json') },
+      { dst: path.join(publicDir, 'master', 'rules.json') },
+      { dst: path.join(publicDir, 'employee_master.json') }, // 公開側に無い（退避対象外）
+    ];
+
+    const backupDir = svc.backupPublishedData(plan, '2026-10-29T10:00:00.123+09:00', backupRoot);
+
+    expect(fs.readFileSync(path.join(backupDir, 'unified_store.json'), 'utf8')).toBe('{"old":true}');
+    expect(fs.readFileSync(path.join(backupDir, 'master', 'rules.json'), 'utf8')).toBe('{"rules":"old"}');
+    expect(fs.existsSync(path.join(backupDir, 'employee_master.json'))).toBe(false);
+    const manifest = JSON.parse(fs.readFileSync(path.join(backupDir, 'manifest.json'), 'utf8'));
+    expect(manifest.publishedAt).toBe('2026-10-29T10:00:00.123+09:00');
+    expect(manifest.publishedFrom).toBe('draft');
+    expect(manifest.files.sort()).toEqual(['master/rules.json', 'unified_store.json'].sort());
+  });
+
+  test('UT-52: 初回公開（公開側にファイルなし）ではコピーせず、フォルダと空の manifest を作成する', () => {
+    const plan = [{ dst: path.join(svc.PUBLIC_DATA_DIR, 'unified_store.json') }];
+
+    const backupDir = svc.backupPublishedData(plan, '2026-10-29T11:00:00.000+09:00', backupRoot);
+
+    expect(fs.existsSync(backupDir)).toBe(true);
+    expect(fs.existsSync(path.join(backupDir, 'unified_store.json'))).toBe(false);
+    const manifest = JSON.parse(fs.readFileSync(path.join(backupDir, 'manifest.json'), 'utf8'));
+    expect(manifest.files).toEqual([]);
+  });
+
+  test('UT-53: 退避フォルダ名は公開時刻の数字17桁（yyyyMMddHHmmssSSS）になる', () => {
+    const backupDir = svc.backupPublishedData([], '2026-10-29T10:05:06.789+09:00', backupRoot);
+
+    expect(path.basename(backupDir)).toBe('20261029100506789');
+  });
+
+  test('UT-54: コピーに失敗した場合は退避フォルダを削除して例外を投げる', () => {
+    const publicDir = svc.PUBLIC_DATA_DIR;
+    // ファイルではなくディレクトリを置くと copyFileSync が失敗する
+    fs.mkdirSync(path.join(publicDir, 'broken_target'), { recursive: true });
+    const plan = [{ dst: path.join(publicDir, 'broken_target') }];
+
+    expect(() => svc.backupPublishedData(plan, '2026-10-29T12:00:00.000+09:00', backupRoot)).toThrow();
+    expect(fs.readdirSync(backupRoot)).toEqual([]);
+    fs.rmSync(path.join(publicDir, 'broken_target'), { recursive: true, force: true });
+  });
+
+  test('UT-55: pruneOldPublishBackups は新しい順に30世代を残し、古いものだけ削除する', () => {
+    // 17桁のフォルダ名（yyyyMMddHHmmssSSS）を31世代作る
+    const names = [];
+    for (let i = 0; i < 31; i++) {
+      names.push(`20261029${String(i).padStart(2, '0')}0000000`);
+    }
+    names.forEach(name => fs.mkdirSync(path.join(backupRoot, name)));
+    const sorted = [...names].sort();
+
+    svc.pruneOldPublishBackups(backupRoot);
+
+    const remaining = fs.readdirSync(backupRoot).sort();
+    expect(remaining).toHaveLength(30);
+    expect(remaining).not.toContain(sorted[0]); // 最も古いものだけ削除
+    expect(remaining).toEqual(sorted.slice(1));
+  });
+
+  test('UT-56: 17桁以外の名前（ルール用 rules_*.json など）は整理の対象にしない', () => {
+    // 17桁以外の名前を31件作る（世代数の上限を超えていても整理されないこと）
+    for (let i = 0; i < 31; i++) {
+      fs.mkdirSync(path.join(backupRoot, `old-${i}`));
+    }
+    fs.writeFileSync(path.join(backupRoot, 'rules_20261002164527.json'), '{}', 'utf8');
+    fs.mkdirSync(path.join(backupRoot, 'memo'));
+
+    svc.pruneOldPublishBackups(backupRoot);
+
+    const remaining = fs.readdirSync(backupRoot);
+    expect(remaining).toHaveLength(33);
+    expect(remaining).toContain('rules_20261002164527.json');
+    expect(remaining).toContain('memo');
+  });
+
+  test('UT-57: 退避先フォルダが存在しない場合は何もせず例外にもしない', () => {
+    const missing = path.join(backupRoot, 'not-exist');
+
+    expect(() => svc.pruneOldPublishBackups(missing)).not.toThrow();
+    expect(fs.existsSync(missing)).toBe(false);
   });
 });
