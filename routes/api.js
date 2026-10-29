@@ -16,7 +16,7 @@ const { loadExtractAllSheetConfig, saveExtractAllSheetConfig } = require('../src
 const { rowsToCsvText } = require('../src/data/spreadsheetCsv');
 
 const { generateMasterDiffReport } = require('../src/data/employeeMasterBuilder');
-const { getAuthUrl, handleCallback, getAuthStatus, fetchSpreadsheetRows } = require('../src/data/googleSheetsLoader');
+const { getAuthUrl, handleCallback, getAuthStatus, disconnectGoogle, fetchSpreadsheetRows } = require('../src/data/googleSheetsLoader');
 
 /**
  * 差異レポートを取込レスポンス用に変換する（サーバにはファイルを残さず、PC 側でダウンロードさせる）
@@ -1621,6 +1621,24 @@ router.get('/admin/google/status', async (req, res) => {
   } catch (err) {
     console.error('[Google Status] エラー:', err.message);
     res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+/**
+ * Google OAuth 連携を解除するエンドポイント（管理者交代時に、別の管理者が再連携できるようにする）
+ *
+ * POST /api/admin/google/disconnect
+ * 処理: Google 側の権限を取り消し、保存済みトークンを削除する。取込元の設定（ID・シート名）は残す
+ * 応答: { ok: boolean, revoked: boolean, message: string }
+ */
+router.post('/admin/google/disconnect', async (req, res) => {
+  setNoCacheHeaders(res);
+  try {
+    const result = await disconnectGoogle();
+    res.json(result);
+  } catch (err) {
+    console.error('[Google Disconnect] エラー:', err.message);
+    res.status(500).json({ ok: false, message: `Google 連携の解除に失敗しました: ${err.message}` });
   }
 });
 

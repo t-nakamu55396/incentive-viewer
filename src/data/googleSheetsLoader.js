@@ -180,6 +180,45 @@ async function getAuthStatus() {
 }
 
 /**
+ * Google 連携を解除する（権限の取り消し → 保存済みトークンの削除）
+ *
+ * 管理者の交代に備えて、現在の連携を解除して別の管理者が再連携できるようにする。
+ * Google 側の取り消しは失敗しても続行する（トークンファイルは必ず削除する）。
+ * 取り消しに失敗した場合、Google 側の権限は残るため、利用者は Google アカウントの
+ * 「サードパーティ製アプリとサービス」から手動で削除する必要がある。
+ *
+ * @returns {Promise<{ok: boolean, revoked: boolean, message: string}>}
+ */
+async function disconnectGoogle() {
+  if (!fs.existsSync(TOKENS_FILE)) {
+    return { ok: true, revoked: false, message: 'Google アカウントと未連携です' };
+  }
+
+  let revoked = false;
+  try {
+    const tokenData = JSON.parse(fs.readFileSync(TOKENS_FILE, 'utf-8'));
+    // refresh_token を取り消すと、そこから発行されたアクセス権もまとめて無効になる
+    const token = tokenData.refresh_token || tokenData.access_token;
+    if (token) {
+      await createOAuth2Client().revokeToken(token);
+      revoked = true;
+    }
+  } catch (err) {
+    console.warn(`[Google Auth] 権限の取り消しに失敗（トークンは削除します）: ${err.message}`);
+  }
+
+  fs.unlinkSync(TOKENS_FILE);
+
+  return {
+    ok: true,
+    revoked,
+    message: revoked
+      ? 'Google 連携を解除しました'
+      : 'Google 連携を解除しました（Google 側の権限取り消しに失敗したため、Google アカウントの設定から削除してください）',
+  };
+}
+
+/**
  * サーバー起動時に Google 連携の状態をログに出す。
  * 起動時に refresh を一度行うため、長期間使われなかったトークンの失効を防ぐ効果もある。
  */
@@ -244,6 +283,7 @@ module.exports = {
   getAuthenticatedClient,
   getAuthStatus,
   logGoogleAuthStatusOnStartup,
+  disconnectGoogle,
   fetchSpreadsheetRows,
   quoteSheetName,
   OAUTH_CONFIG,

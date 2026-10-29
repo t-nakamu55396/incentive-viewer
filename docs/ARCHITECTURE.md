@@ -879,6 +879,7 @@ scripts/
 | `GET /api/admin/google/auth-url` | GET | Google OAuth 認証URL |
 | `GET /api/admin/google/callback` | GET | OAuth コールバック |
 | `GET /api/admin/google/status` | GET | Google 認証状態 |
+| `POST /api/admin/google/disconnect` | POST | Google 連携の解除（権限の取り消し → トークン削除。取込元の ID・シート名は残す）。管理者交代時に別の管理者が再連携するため |
 | `POST /api/admin/employee-master/sync-spreadsheet-oauth` | POST | Sheets 同期（ID 省略時は保存済みの ID を使用） |
 | `GET /api/admin/employee-master/sheet-config` | GET | 社員マスタの取得元スプレッドシート ID を取得 |
 | `PUT /api/admin/employee-master/sheet-config` | PUT | 社員マスタの取得元スプレッドシート ID を保存 |
@@ -1148,6 +1149,20 @@ PORT=3001                            # リッスンポート番号
 
 詳細は [設計書_ADMIN_KEY環境変数化_v7_3_8.md](設計書_ADMIN_KEY環境変数化_v7_3_8.md) を参照。
 
+### v7.3.32（未リリース）：Google 連携の解除機能を追加（管理者交代に備える）
+
+- **【追加】「連携を解除」ボタン**（public/index.html, public/js/app.js）
+  - 画面: データ連携タブの「Googleスプレッドシート連携（OAuth 2.0）」セクション。連携済みのときだけ赤枠の「連携を解除」を表示し、「Google アカウントと連携」は隠す
+  - 操作: 確認ダイアログ（「解除後は、再度連携するまでスプレッドシートから取り込めません」）で OK → 解除 → 画面を未連携に切り替える（取込欄は隠れるが、保存済みのスプレッドシート ID・シート名は残る）
+  - 失敗時: 権限の取り消しに失敗してもトークンは削除し、Google アカウントの設定からの手動削除を案内する。サーバーエラーの場合はアラートでエラー内容を表示し、連携状態は変えない
+- **【追加】`POST /api/admin/google/disconnect`**（routes/api.js）
+  - 処理: `disconnectGoogle()`（src/data/googleSheetsLoader.js）で refresh_token を Google に取り消し（`revokeToken`）、`data/secret/google_tokens.json` を削除する
+  - 取り消しが失敗しても削除は行う（`revoked: false` を返す）
+  - 認証: `/api/admin/*` の一般的な管理者キー認証（`x-admin-token`）のみ。Google アカウントの持ち主かどうかは確認しない
+- **背景**: 連携トークンは 1 つだけ保存され、どの Google アカウントで認可したかは記録しない。管理者が交代したときに、新しい管理者が自分の Google アカウントで再連携できるようにするため
+- **テスト**: `tests/unit/googleSheetsLoader.test.js` の UT-34〜36（未連携時は何もしない / 取り消し後に削除 / 取り消し失敗時も削除）。仕様書 `googleSheetsLoader.spec.md` を同期
+- **未確認**: ブラウザでの実操作と、実際の Google アカウントに対する取り消し通信は未検証（コード読み取りと単体テストのみ）
+
 ---
 
 ## トラブルシューティング
@@ -1166,6 +1181,9 @@ PORT=3001                            # リッスンポート番号
 
 ### Google Sheets 連携できない
 → .env ファイルに GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI が設定されているか確認。Google Cloud Console でリダイレクト URI を登録済みか確認。
+
+### スプレッドシートの取込が「取得に失敗しました」になる（権限がない）
+→ 連携した Google アカウントにそのスプレッドシートの閲覧権限がない。シートの共有設定に連携アカウントを追加するか、「連携を解除」→権限のあるアカウントで再連携する（連携はアカウント単位で、ユーザーごとには分かれていない）。
 
 ---
 

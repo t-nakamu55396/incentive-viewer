@@ -754,6 +754,12 @@
               🔑 Google アカウントと連携
             </button>
 
+            <!-- Google 連携解除ボタン（連携済みのときのみ表示）。管理者交代時に別の管理者が再連携するための操作 -->
+            <button id="btn-google-disconnect" type="button"
+              class="mt-4 hidden rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-bold text-red-600 shadow-sm transition hover:bg-red-50">
+              連携を解除
+            </button>
+
           <div class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
             <!-- 抽出データ(ALL)（更新頻度: 低 / ランキング計算の唯一のデータソース） -->
             <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">

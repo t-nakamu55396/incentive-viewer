@@ -16,6 +16,7 @@ const mockOAuth = {
   setCredentials: jest.fn(),
   on: jest.fn(),
   refreshAccessToken: jest.fn(),
+  revokeToken: jest.fn(),
 };
 const mockValuesGet = jest.fn();
 
@@ -34,6 +35,7 @@ const {
   getAuthStatus,
   logGoogleAuthStatusOnStartup,
   fetchSpreadsheetRows,
+  disconnectGoogle,
   quoteSheetName,
   OAUTH_CONFIG,
   TOKENS_FILE,
@@ -325,6 +327,38 @@ describe('googleSheetsLoader ユニットテスト', () => {
       await expect(fetchSpreadsheetRows(SHEET_ID, '存在しない')).rejects.toThrow(
         'シート名 "存在しない" が見つかりません'
       );
+    });
+  });
+
+  describe('disconnectGoogle', () => {
+    test('UT-34: 未連携（トークンなし）の場合は何もせず ok を返すこと', async () => {
+      const result = await disconnectGoogle();
+      expect(result).toEqual({ ok: true, revoked: false, message: 'Google アカウントと未連携です' });
+      expect(mockOAuth.revokeToken).not.toHaveBeenCalled();
+    });
+
+    test('UT-35: Google 側の権限を取り消し（refresh_token を使用）、トークンファイルを削除すること', async () => {
+      writeTokens();
+      mockOAuth.revokeToken.mockResolvedValue({});
+
+      const result = await disconnectGoogle();
+
+      expect(mockOAuth.revokeToken).toHaveBeenCalledWith('rt-old');
+      expect(fs.existsSync(TOKENS_FILE)).toBe(false);
+      expect(result.ok).toBe(true);
+      expect(result.revoked).toBe(true);
+    });
+
+    test('UT-36: Google 側の取り消しに失敗しても、トークンファイルは削除し、手動削除を案内すること', async () => {
+      writeTokens();
+      mockOAuth.revokeToken.mockRejectedValue(new Error('invalid_token'));
+
+      const result = await disconnectGoogle();
+
+      expect(fs.existsSync(TOKENS_FILE)).toBe(false);
+      expect(result.ok).toBe(true);
+      expect(result.revoked).toBe(false);
+      expect(result.message).toContain('Google アカウントの設定から削除');
     });
   });
 });

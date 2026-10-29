@@ -2696,6 +2696,12 @@ function initGoogleSheetsOAuth() {
     btnLogin.addEventListener('click', handleGoogleLogin);
   }
 
+  // Google 連携解除ボタンのイベントハンドラー
+  const btnDisconnect = document.getElementById('btn-google-disconnect');
+  if (btnDisconnect) {
+    btnDisconnect.addEventListener('click', handleGoogleDisconnect);
+  }
+
   // 種別ごとに「変更」「保存」「キャンセル」「取込」のイベントを登録する
   Object.keys(SHEET_SOURCES).forEach((kind) => {
     const on = (part, handler) => {
@@ -2854,6 +2860,7 @@ async function checkGoogleAuthStatus() {
 
     const badge = document.getElementById('google-auth-badge');
     const btnLogin = document.getElementById('btn-google-login');
+    const btnDisconnect = document.getElementById('btn-google-disconnect');
 
     if (!badge) return;
 
@@ -2865,6 +2872,7 @@ async function checkGoogleAuthStatus() {
       badge.textContent = '✅ 連携済み';
       badge.className = 'rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700';
       btnLogin.classList.add('hidden');
+      btnDisconnect.classList.remove('hidden');
       // 種別ごとに保存済みの ID・シート名を読み込み、取込の欄を表示する
       Object.keys(SHEET_SOURCES).forEach((kind) => {
         sheetEl(kind, 'body').classList.remove('hidden');
@@ -2875,6 +2883,7 @@ async function checkGoogleAuthStatus() {
       badge.textContent = '❌ 未連携';
       badge.className = 'rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700';
       btnLogin.classList.remove('hidden');
+      btnDisconnect.classList.add('hidden');
       Object.keys(SHEET_SOURCES).forEach((kind) => sheetEl(kind, 'body').classList.add('hidden'));
     }
   } catch (err) {
@@ -2904,6 +2913,36 @@ async function handleGoogleLogin() {
   } catch (err) {
     console.error('[Google Login] エラー:', err);
     alert(`エラー: ${err.message}`);
+  }
+}
+
+/**
+ * Google 連携を解除する（管理者交代時に、別の管理者が再連携できるようにする）
+ * 解除後は画面を未連携の表示に切り替える。取込元の ID・シート名は残る。
+ */
+async function handleGoogleDisconnect() {
+  if (!isAdminMode) return;
+  if (!confirm('Google 連携を解除します。\n解除後は、再度連携するまでスプレッドシートから取り込めません。\n続けますか？')) return;
+
+  const btnDisconnect = document.getElementById('btn-google-disconnect');
+  btnDisconnect.disabled = true;
+  try {
+    const res = await adminFetch('/api/admin/google/disconnect', { method: 'POST' });
+    const data = await res.json();
+
+    if (!data.ok) {
+      alert(data.message || 'Google 連携の解除に失敗しました');
+      return;
+    }
+    if (data.revoked === false) {
+      alert(data.message);
+    }
+    await checkGoogleAuthStatus();
+  } catch (err) {
+    console.error('[Google Disconnect] エラー:', err);
+    alert(`エラー: ${err.message}`);
+  } finally {
+    btnDisconnect.disabled = false;
   }
 }
 

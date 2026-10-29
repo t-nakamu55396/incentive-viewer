@@ -89,9 +89,17 @@
 | **UT-32** | `fetchSpreadsheetRows` | 異常系 | 未連携の場合は連携を促すエラーを投げること | トークンなし | `Google アカウントが連携されていません` を含む例外 |
 | **UT-33** | `fetchSpreadsheetRows` | 異常系 | シート名が存在しない場合は、シート名を示す分かりやすいエラーを投げること | API が `Unable to parse range` を返す | `シート名 "存在しない" が見つかりません` を含む例外 |
 
+### Google 連携の解除（v7.3.x 追加）
+
+| ID | 対象 | 区分 | 確認内容 | 入力・前提 | 期待結果 |
+|---|---|---|---|---|---|
+| **UT-34** | `disconnectGoogle` | 正常系 | 未連携（トークンなし）の場合は何もせず ok を返すこと | トークンファイルなし | `{ ok: true, revoked: false }`、取り消し API は呼ばれない |
+| **UT-35** | `disconnectGoogle` | 正常系 | Google 側の権限を取り消し（refresh_token 使用）、トークンファイルを削除すること | トークンあり、取り消し成功 | `revokeToken('rt-old')` が呼ばれ、ファイルが消え `revoked: true` |
+| **UT-36** | `disconnectGoogle` | 異常系 | Google 側の取り消しに失敗してもトークンファイルは削除し、手動削除を案内すること | トークンあり、取り消し失敗 | ファイル削除、`revoked: false`、メッセージに「Google アカウントの設定から削除」を含む |
+
 ## テスト結果
 
 - 実行コマンド: `npm test -- googleSheetsLoader.test.js`（または `npx jest tests/unit/googleSheetsLoader.test.js`）
-- 結果: 24 件 PASS / 0 件 FAIL（廃止 9 件はテストコードから削除済み）
-- 注: UT-28〜33 は `quoteSheetName` / `fetchSpreadsheetRows` のテスト（上の「シート名の引用・シート全体の取得」を参照）
+- 結果: 27 件 PASS / 0 件 FAIL（廃止 9 件はテストコードから削除済み）
+- 注: UT-28〜33 は `quoteSheetName` / `fetchSpreadsheetRows` のテスト（上の「シート名の引用・シート全体の取得」を参照）。UT-34〜36 は連携解除のテスト
 - 補足: モジュール読み込み時に `dotenv` が `injected env` のメッセージを出力するが、テストの結果には影響しない
