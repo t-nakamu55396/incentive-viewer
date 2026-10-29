@@ -44,7 +44,8 @@
 | Cookie / セッション | 未使用（管理者認証はヘッダーのキー照合） | Secure 属性の対応は不要 |
 | Google OAuth | `GOOGLE_REDIRECT_URI`（`src/data/googleSheetsLoader.js`） | 本番 `.env` を変更し、Google Cloud Console にも登録 |
 | リクエストサイズ | `express.json({ limit: '25mb' })`（CSV を base64 で送信） | **nginx の `client_max_body_size` を 30m 以上に** |
-| ドキュメント | `docs/DEPLOY.md` に `?mode=admin&key=...` の URL 例が残っている | 実装は URL のキーを受け付けない。例は誤りのため削除する（ドキュメント修正のみ・メンテ作業前でも可） |
+| ドキュメント | `docs/DEPLOY.md` に `?mode=admin&key=...` の具体的なキーの URL 例が残っている | API（`/api/admin/*`）はクエリのキーを受け付けない。管理画面は `?mode=admin&key=...` で入る（ARCHITECTURE.md の S-3）ため、具体例はプレースホルダーに置き換えた（ドキュメント修正のみ・メンテ作業前でも可） |
+| アーカイブの接続 URL | 管理画面の保存済みアーカイブ一覧の接続 URL は `window.location.origin` で表示時に組み立てる（保存しない） | 本番は `https://dev-incentive.nekonet.co.jp` で管理画面を開けばドメイン名で表示される。`localhost` で開くと `localhost` のまま（案内時は本番ドメインで開いてもらう） |
 
 ---
 
@@ -224,7 +225,7 @@ TRUST_PROXY=1
 | # | 確認内容 | 観点 |
 |---|---|---|
 | A-1 | 一般ユーザー画面のランキング表示 | **public** データ（`data/public/`）が表示される |
-| A-2 | 過去期のアーカイブ表示 | **archives** データ（`data/archives/`）が表示される（`?period=` の確認を含む） |
+| A-2 | 過去期のアーカイブ表示 | **archives** データ（`data/archives/`）が表示される（`?period=` の確認を含む）。管理画面の保存済みアーカイブ一覧の接続 URL が `https://dev-incentive.nekonet.co.jp/?period=...` で表示される（`localhost` のままでないこと） |
 | A-3 | 管理者ログイン（現行 ADMIN_KEY） | 成功する |
 | A-4 | 管理画面の表示と編集 | **draft** データ（`data/draft/`）が読み込まれ、保存できる |
 | A-5 | ログイン試行制限 | 10 回失敗で 429。**別の端末（別 IP）からは制限されない**（`TRUST_PROXY` の確認） |

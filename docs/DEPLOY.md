@@ -94,11 +94,13 @@ npm start
 
 **【管理者モード】（データ更新・編集が必要な場合）**
 
-管理者が下書きデータを編集してから本番に公開する場合：
+管理者が下書きデータを編集してから本番に公開する場合は、次の形式の URL を開きます（`<ADMIN_KEY>` は `.env` の `ADMIN_KEY` の値に置き換える）：
 
 ```
-http://localhost:3000?mode=admin&key=Incentive2026
+http://localhost:3000?mode=admin&key=<ADMIN_KEY>
 ```
+
+> キーの値はドキュメントに書かないこと。管理者モードの入口と注意点は [ARCHITECTURE.md](docs/ARCHITECTURE.md) の「セキュリティ・認証」を参照。
 
 詳細は [docs/移行手順書_Node.js.md](docs/移行手順書_Node.js.md) の「管理者モード」セクションを参照してください。
 
@@ -145,3 +147,18 @@ npm start
 | `Error: listen EADDRINUSE :::3000` | ポート3000が使用中。手順6でポートを変更する |
 | 他端末からつながらない | 同一ネットワークか確認 → ファイアウォール許可（手順5-3） |
 | `npm ci` でエラー | `package-lock.json` があるか確認。無ければ `npm install` を使用 |
+
+---
+
+## 7. 本番環境（HTTPS）
+
+本番は社内サーバー上で、nginx が HTTPS（443）を終端し、Node（`127.0.0.1:3001`）へ転送する構成です。
+開発環境（`http://localhost:3001`）は HTTP のまま変更しません。
+
+- 本番 URL: `https://dev-incentive.nekonet.co.jp`
+- 本番の `.env`（主な項目）
+  - `HOST=127.0.0.1`（nginx からのみ受け付ける）
+  - `TRUST_PROXY=1`（nginx を 1 段経由する場合のみ。直接つながる構成では設定しない）
+  - `GOOGLE_REDIRECT_URI=https://dev-incentive.nekonet.co.jp/api/admin/google/callback`
+- 起動は pm2（Windows サービス登録）で行う。`cwd` はプロジェクトフォルダを指定し、`.env` を読ませる
+- 構築・切り替え・検証・ロールバックの詳細は [docs/計画書_本番HTTPS対応.md](docs/計画書_本番HTTPS対応.md) を参照

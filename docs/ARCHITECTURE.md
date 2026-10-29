@@ -933,6 +933,17 @@ HTTP ヘッダー x-admin-token と process.env.ADMIN_KEY を比較
 v7.3.17 で `GET /api/config/admin-key` を廃止した（404）。管理者キーはブラウザに配らない。
 管理者キーの検証は `POST /api/auth/verify` のみで行う（フロント側の認証フローは上記を参照）。
 
+### 通信の暗号化（本番 HTTPS）
+
+- **本番のみ HTTPS 化する**。開発環境（`http://localhost:3001`）は HTTP のまま
+- 構成: 利用者 → nginx（443 で TLS 終端、80 は 301 で HTTPS へ転送）→ Node（`HOST=127.0.0.1`、`PORT=3001`）
+- 証明書: 社内 CA 発行のプライベート証明書。利用端末に CA のルート証明書を配布する
+- Node 側の設定: `HOST=127.0.0.1` で外部から直接つながらないようにする。`TRUST_PROXY=1` は nginx 経由の構成でのみ設定する（v7.3.18）
+- 管理者キーは `x-admin-token` ヘッダーで送るため、HTTPS 化の目的は主にこの通信の保護
+- HSTS は HTTPS の動作確認後に有効化する（最初は短い `max-age` で試す）
+- nginx の `client_max_body_size` は 30m 以上（CSV アップロードは base64 で 25MB 上限）
+- 手順・検証・ロールバックは [計画書_本番HTTPS対応.md](計画書_本番HTTPS対応.md) を参照
+
 ### 環境変数
 
 ```env
