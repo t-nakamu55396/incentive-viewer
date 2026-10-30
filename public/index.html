@@ -557,7 +557,7 @@
             <!-- データ管理（タブ一覧）が見える位置までスクロールする -->
             <button id="section-nav-top" type="button" title="データ管理のタブ位置へ戻る"
               class="shrink-0 whitespace-nowrap rounded-full bg-green-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-green-900/20 transition hover:bg-green-700">
-              ↑ トップに戻る
+              ↑ データ管理へ戻る
             </button>
           </nav>
 
@@ -1457,7 +1457,14 @@
       </footer>
     </div>
 
+    <!-- 全画面共通の「トップへ戻る」（一定量スクロールした時だけ表示・js/back-to-top.js で制御） -->
+    <button id="back-to-top" type="button" aria-label="ページのトップへ戻る"
+      class="hidden fixed bottom-6 right-6 z-30 rounded-full bg-slate-800/90 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-slate-900/20 backdrop-blur transition hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-800">
+      ↑ トップへ戻る
+    </button>
+
     <script src="/js/app.js"></script>
     <script src="/js/section-nav.js"></script>
+    <script src="/js/back-to-top.js"></script>
   </body>
 </html>
