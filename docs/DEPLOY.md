@@ -160,5 +160,7 @@ npm start
   - `HOST=127.0.0.1`（nginx からのみ受け付ける）
   - `TRUST_PROXY=1`（nginx を 1 段経由する場合のみ。直接つながる構成では設定しない）
   - `GOOGLE_REDIRECT_URI=https://dev-incentive.nekonet.co.jp/api/admin/google/callback`
+  - `HTTPS_PROXY=http://<社内プロキシ>:<ポート>`（サーバーから Google へ直接出られない環境のみ。未設定だと Google 連携の token 交換が `ETIMEDOUT` で失敗する。`TRUST_PROXY` とは別の設定）
+  - `NO_PROXY=localhost,127.0.0.1`（プロキシを使う場合に併記を推奨）
 - 起動は pm2（Windows サービス登録）で行う。`cwd` はプロジェクトフォルダを指定し、`.env` を読ませる
 - 構築・切り替え・検証・ロールバックの詳細は [docs/計画書_本番HTTPS対応.md](docs/計画書_本番HTTPS対応.md) を参照
