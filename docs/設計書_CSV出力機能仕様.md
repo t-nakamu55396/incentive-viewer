@@ -182,7 +182,7 @@
 | **トークン送信** | HTTP ヘッダー `x-admin-token: [token]` で送信（自動付与は `adminFetch()` wrapper で実装） |
 | **トークン初期化** | URL パラメータ `?mode=admin&key=Incentive2026` で初期化 ⇒ セッションストレージに保存 ⇒ URL から消去（セキュリティ） |
 | **データの隔離** | CSV 出力は常に `DRAFT` モード データを参照（管理者が編集中のデータ） ※ `public` 本番データとは隔離 |
-| **通信暗号化** | HTTPS (本番環境必須) ※HTTP でも動作するが、トークン盗聴リスクあり |
+| **通信暗号化** | 本番は通常利用が HTTP（Google OAuth のコールバックのみ HTTPS）。トークン盗聴リスクがあるため、社内ネットワーク限定で運用する |
 | **CORS対策** | backend が本番環境では `Access-Control-Allow-Origin` を明示的に設定（必要に応じて） |
 
 ---

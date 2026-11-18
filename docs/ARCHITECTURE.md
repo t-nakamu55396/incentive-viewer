@@ -943,15 +943,24 @@ HTTP ヘッダー x-admin-token と process.env.ADMIN_KEY を比較
 v7.3.17 で `GET /api/config/admin-key` を廃止した（404）。管理者キーはブラウザに配らない。
 管理者キーの検証は `POST /api/auth/verify` のみで行う（フロント側の認証フローは上記を参照）。
 
-### 通信の暗号化（本番 HTTPS）
+### 通信方式（本番：通常は HTTP、Google OAuth コールバックのみ HTTPS）
 
-- **本番のみ HTTPS 化する**。開発環境（`http://localhost:3001`）は HTTP のまま
-- 構成: 利用者 → nginx（443 で TLS 終端、80 は 301 で HTTPS へ転送）→ Node（`HOST=127.0.0.1`、`PORT=3001`）
-- 証明書: 社内 CA 発行のプライベート証明書。利用端末に CA のルート証明書を配布する
-- Node 側の設定: `HOST=127.0.0.1` で外部から直接つながらないようにする。`TRUST_PROXY=1` は nginx 経由の構成でのみ設定する（v7.3.18）
-- 管理者キーは `x-admin-token` ヘッダーで送るため、HTTPS 化の目的は主にこの通信の保護
-- HSTS は HTTPS の動作確認後に有効化する（最初は短い `max-age` で試す）
-- nginx の `client_max_body_size` は 30m 以上（CSV アップロードは base64 で 25MB 上限）
+- **通常の画面・API は HTTP（80 番）**。開発環境（`http://localhost:3001`）も HTTP
+- **HTTPS（443 番）は Google OAuth のコールバック（`/api/admin/google/callback`）専用**
+  - 理由: Google は、リダイレクト URI に `localhost` 以外の `http://` や IP アドレスを許可しない。リダイレクトは管理者のブラウザが行うため、そのパスだけを HTTPS で受ける
+  - トークン交換・シート取得は、サーバーから Google への外向き通信（常に HTTPS。`HTTPS_PROXY` 経由）で、ブラウザの HTTP とは無関係
+- 構成:
+  - 通常利用: 利用者 → nginx（80、HTTPS への転送はしない）→ Node（`127.0.0.1:3001`）
+  - Google 連携: Google → 管理者のブラウザ → nginx（443、コールバックのみ転送）→ Node。それ以外のパスは HTTP（80）へ 302 で戻す
+- コールバック後の `/?mode=admin#import` への相対リダイレクト（[routes/api.js](../routes/api.js)）は、nginx の 302 で HTTP の管理画面へ戻る。**アプリのコード変更は不要**
+- 証明書: コールバック専用。検証時は同居サイトと共用の自己署名証明書（管理者のブラウザに連携時の警告が出る。「続行」で通過できる）。社内 CA 発行へ差し替え可
+- **HSTS は有効にしない**（有効にすると同じホスト名の HTTP が HTTPS へ強制され、通常利用が壊れる）
+- nginx は `balance-sheet-web` と同居。80 番の `server_name` にホスト名と IP を並べ、`default_server` にはしない
+- Node 側の設定は 2 案（詳細は [計画書_本番HTTPS対応.md](計画書_本番HTTPS対応.md) のフェーズ 3）
+  - **案 A（併用）**: `HOST=0.0.0.0`、`TRUST_PROXY` 未設定。3001 番の直接接続も使える。80 番経由のログイン失敗の制限（15 分間に 10 回）は、送信元が `127.0.0.1` に見えるため**全員で共有される**
+  - **案 B（nginx に一本化）**: `HOST=127.0.0.1`、`TRUST_PROXY=1`（v7.3.18）。`TRUST_PROXY=1` は nginx を必ず経由する構成でのみ設定する
+- **管理者キーは `x-admin-token` ヘッダーで HTTP のまま送られる**ため、社内ネットワーク限定で運用する。管理者はホスト名の URL で開く（ホスト名と IP ではブラウザの保存領域が別になるため）
+- nginx の `client_max_body_size` は 30m 以上（CSV アップロードは base64 で 25MB 上限。検証時は 50M）
 - 手順・検証・ロールバックは [計画書_本番HTTPS対応.md](計画書_本番HTTPS対応.md) を参照
 
 ### 環境変数
@@ -970,7 +979,7 @@ ADMIN_KEY=Incentive2026
 # Google OAuth 2.0 認証情報
 GOOGLE_CLIENT_ID=xxxxx              # OAuth 2.0 クライアント ID
 GOOGLE_CLIENT_SECRET=xxxxx          # OAuth 2.0 クライアント秘密
-GOOGLE_REDIRECT_URI=http://...      # OAuth 2.0 リダイレクト URI
+GOOGLE_REDIRECT_URI=http://...      # OAuth 2.0 リダイレクト URI（開発: http://localhost:3001/...、本番: https://dev-incentive.nekonet.co.jp/api/admin/google/callback）
 
 # サーバー設定
 HOST=localhost                       # バインドホストアドレス（localhost または 0.0.0.0）
@@ -1164,7 +1173,7 @@ PORT=3001                            # リッスンポート番号
 
 **本番環境での推奨事項：**
 - KEY は16文字以上のランダム文字列に変更
-- HTTPS を必須にする
+- 本番は通常利用が HTTP のため、管理者キーは平文で流れる。**社内ネットワーク限定で運用する**（「通信方式」を参照）
 - KEY は月1回程度の頻度で変更
 - `.env` ファイルは版管理から除外（.gitignore に記載）
 

@@ -150,17 +150,33 @@ npm start
 
 ---
 
-## 7. 本番環境（HTTPS）
+## 7. 本番環境（通常は HTTP、Google 連携のコールバックのみ HTTPS）
 
-本番は社内サーバー上で、nginx が HTTPS（443）を終端し、Node（`127.0.0.1:3001`）へ転送する構成です。
-開発環境（`http://localhost:3001`）は HTTP のまま変更しません。
+本番は社内サーバー上で、nginx が次の 2 つの入口を持ちます。開発環境（`http://localhost:3001`）は変更しません。
 
-- 本番 URL: `https://dev-incentive.nekonet.co.jp`
+| 入口 | 用途 | 転送先 |
+|---|---|---|
+| HTTP（80 番） | 通常の画面・API | Node（`127.0.0.1:3001`）へそのまま転送（HTTPS への転送はしない） |
+| HTTPS（443 番） | **Google OAuth のコールバック専用**（`/api/admin/google/callback`） | 同じ Node へ転送。それ以外のパスは HTTP（80 番）へ 302 で戻す |
+
+Google は、リダイレクト URI に `localhost` 以外の `http://` や IP アドレスを許可しないため、コールバックだけを HTTPS で受けます。トークン交換・シート取得は、サーバーから Google への外向き通信（常に HTTPS）なので、ブラウザが HTTP でも影響しません。
+
+- 通常利用の URL: `http://dev-incentive.nekonet.co.jp/` または `http://192.168.99.179/`
+- **管理者はドメイン名の URL（`http://dev-incentive.nekonet.co.jp/?mode=admin`）で開く**（ホスト名と IP ではブラウザの保存領域が別になり、連携後に管理者キーの再入力が必要になるため）
 - 本番の `.env`（主な項目）
-  - `HOST=127.0.0.1`（nginx からのみ受け付ける）
-  - `TRUST_PROXY=1`（nginx を 1 段経由する場合のみ。直接つながる構成では設定しない）
-  - `GOOGLE_REDIRECT_URI=https://dev-incentive.nekonet.co.jp/api/admin/google/callback`
+  - `GOOGLE_REDIRECT_URI=https://dev-incentive.nekonet.co.jp/api/admin/google/callback`（Google Cloud Console の登録と完全一致させる）
+  - `HOST` / `TRUST_PROXY` は次の 2 案から選ぶ
+
+    | 案 | `HOST` | `TRUST_PROXY` | 特徴 |
+    |---|---|---|---|
+    | A：併用（検証時の構成） | `0.0.0.0` | 未設定 | `http://<IP>:3001/` の直接接続も使える。80 番経由のログイン失敗の制限は**全員で共有**される（誰かが 10 回間違えると 80 番経由の全員が一時的にログイン不可） |
+    | B：nginx に一本化 | `127.0.0.1` | `1` | 80 番だけで受ける。ログイン失敗の制限が利用者ごとに効く。3001 番の許可ルールは削除する |
+
+    `TRUST_PROXY=1` は、nginx を必ず経由する案 B でのみ設定する（直接つながる構成で設定すると IP を偽装されて制限を回避されうる）
   - `HTTPS_PROXY=http://<社内プロキシ>:<ポート>`（サーバーから Google へ直接出られない環境のみ。未設定だと Google 連携の token 交換が `ETIMEDOUT` で失敗する。`TRUST_PROXY` とは別の設定）
   - `NO_PROXY=localhost,127.0.0.1`（プロキシを使う場合に併記を推奨）
+- nginx は `balance-sheet-web` と同居。80 番の `server_name` にホスト名と IP を並べ、`default_server` にはしない。**HSTS は有効にしない**
+- ファイアウォールは TCP 80 / 443 を許可する（案 A なら 3001 の許可も残す）
 - 起動は pm2（Windows サービス登録）で行う。`cwd` はプロジェクトフォルダを指定し、`.env` を読ませる
-- 構築・切り替え・検証・ロールバックの詳細は [docs/計画書_本番HTTPS対応.md](docs/計画書_本番HTTPS対応.md) を参照
+- **管理者キーは HTTP で平文送信されるため、社内ネットワーク限定で運用する**
+- nginx の設定・検証手順・ロールバックの詳細は [docs/計画書_本番HTTPS対応.md](docs/計画書_本番HTTPS対応.md) を参照

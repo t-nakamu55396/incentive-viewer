@@ -37,7 +37,7 @@
 - **[実データ確認手順.md](実データ確認手順.md)** - 実データの確認手順
 - **[VERIFICATION_ASSETS_LIST.md](VERIFICATION_ASSETS_LIST.md)** - 検証資産リスト
 - **[対工期取込_計画書.md](対工期取込_計画書.md)** - 対工期取込機能の計画書（未実装）
-- **[計画書_本番HTTPS対応.md](計画書_本番HTTPS対応.md)** - 本番 HTTPS 対応の計画書（未実施）
+- **[計画書_本番HTTPS対応.md](計画書_本番HTTPS対応.md)** - 本番の通信方式（通常は HTTP、Google OAuth コールバックのみ HTTPS）の計画書。動作確認済み（2026-11-18）
 
 ### 🧪 ガイド
 
