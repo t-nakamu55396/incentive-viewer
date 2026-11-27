@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>過去ランキング一覧 イメージ画面</title>
+<!--
+  【イメージ画面（モック）】既存ソースには未反映。ダミーデータのみ使用。
+  ブラウザで直接開いて確認できます（外部ファイル・サーバー不要）。
+-->
+<style>
+  :root{
+    --ink-900:#0b0f1a;--ink-800:#111827;--ink-700:#1b2333;
+    --gold:#f5c518;--gold-dark:#b8860b;--silver:#c0c7d1;--bronze:#cd7f32;
+    --bg:#e9edf4;--card:#fff;--line:#e2e8f0;--text:#1e293b;--sub:#64748b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI","Yu Gothic UI",Meiryo,system-ui,sans-serif;color:var(--text);
+    background:radial-gradient(1200px 600px at 20% -10%,#fff 0%,#eef1f6 55%,var(--bg) 100%);min-height:100vh}
+  /* ---- モック操作バー ---- */
+  .mock-bar{position:sticky;top:0;z-index:50;background:#fff7d6;border-bottom:1px solid #e9d27a;
+    padding:8px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px}
+  .mock-bar b{color:#7a5a00}
+  .mock-bar button{border:1px solid #d6b84a;background:#fff;border-radius:6px;padding:5px 12px;cursor:pointer;font-size:13px}
+  .mock-bar button.on{background:#f5c518;border-color:#b8860b;font-weight:700}
+  /* ---- サイドレール ---- */
+  .rail{position:fixed;left:0;top:41px;bottom:0;width:76px;background:rgba(17,24,39,.96);padding:16px 10px;
+    display:flex;flex-direction:column;gap:8px;overflow:hidden;transition:width .25s;z-index:30}
+  .rail:hover{width:220px}
+  .rail .item{display:flex;align-items:center;gap:14px;color:#cbd5e1;padding:10px;border-radius:10px;white-space:nowrap;font-size:14px;cursor:default}
+  .rail .item .ic{width:24px;text-align:center;font-size:18px;flex:none}
+  .rail .item.active{background:rgba(245,197,24,.18);color:#ffe27a}
+  .rail .item.new{outline:2px dashed #38bdf8;outline-offset:-2px;position:relative}
+  .rail .item.new::after{content:"NEW";position:absolute;right:8px;top:6px;font-size:10px;background:#38bdf8;color:#04283a;padding:1px 6px;border-radius:99px;font-weight:700}
+  main{margin-left:96px;padding:28px 24px 60px;max-width:1500px}
+  header.hero{text-align:center;margin-bottom:26px}
+  header.hero .eyebrow{font-size:12px;letter-spacing:.3em;font-weight:700;color:var(--gold-dark);text-transform:uppercase;margin:0 0 6px}
+  header.hero h1{margin:0;font-size:38px;font-weight:800;background:linear-gradient(135deg,#ffe27a,#f5c518 45%,#b8860b);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  header.hero .meta{color:var(--sub);font-size:13px;margin-top:8px}
+  .glass{background:var(--card);border-radius:16px;box-shadow:0 10px 30px -14px rgba(15,23,42,.28);border:1px solid rgba(226,232,240,.8)}
+  .frame{display:none}.frame.show{display:block}
+  /* ---- 一覧画面 ---- */
+  .toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--line)}
+  .toolbar h2{margin:0;font-size:18px;margin-right:auto}
+  .toolbar select,.toolbar input{border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;font-size:13px;background:#fff}
+  .seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+  .seg span{padding:6px 12px;font-size:13px;cursor:pointer;background:#fff}
+  .seg span.on{background:var(--ink-800);color:#fff}
+  .term{padding:18px 20px 6px}
+  .term h3{margin:0 0 12px;font-size:15px;color:var(--ink-700);display:flex;align-items:center;gap:10px}
+  .term h3::after{content:"";flex:1;height:1px;background:var(--line)}
+  .term h3 small{font-weight:400;color:var(--sub)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px;padding:0 20px 20px}
+  .acard{position:relative;border:1px solid var(--line);border-radius:14px;padding:16px;background:linear-gradient(180deg,#fff,#fafbfd);
+    transition:transform .15s,box-shadow .15s;cursor:pointer}
+  .acard:hover{transform:translateY(-3px);box-shadow:0 14px 28px -14px rgba(15,23,42,.35);border-color:#e8cf6a}
+  .acard .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .acard .label{font-size:18px;font-weight:800}
+  .acard .range{font-size:12px;color:var(--sub);margin-top:2px}
+  .tag{font-size:11px;padding:2px 9px;border-radius:99px;font-weight:700;white-space:nowrap}
+  .tag.latest{background:#fff3c4;color:#7a5a00;border:1px solid #e8cf6a}
+  .tag.fy{background:#e0f2fe;color:#075985}
+  .podium{margin:14px 0 10px;display:grid;gap:6px}
+  .podium div{display:flex;align-items:center;gap:10px;font-size:13px}
+  .medal{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex:none}
+  .m1{background:linear-gradient(135deg,#ffe27a,#b8860b)}.m2{background:linear-gradient(135deg,#eef1f6,#8a93a3)}.m3{background:linear-gradient(135deg,#e8a96a,#8c531f)}
+  .podium .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .podium .dp{color:var(--sub);font-size:11px}
+  .podium .pt{font-variant-numeric:tabular-nums;font-weight:700}
+  .acard .foot{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);padding-top:10px;font-size:12px;color:var(--sub)}
+  .acard .go{color:var(--gold-dark);font-weight:700}
+  .empty-note{margin:0 20px 20px;padding:14px;border:1px dashed #cbd5e1;border-radius:10px;color:var(--sub);font-size:13px;text-align:center}
+  /* ---- 閲覧中画面 ---- */
+  .archive-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;
+    background:#fffbeb;border:1px solid #fcd34d;color:#78350f;border-radius:12px;padding:10px 16px;margin:0 auto 22px;max-width:760px}
+  .archive-banner b{font-size:15px}
+  .btn{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+  .btn.primary{background:var(--ink-800);color:#fff;border-color:var(--ink-800)}
+  .stepper{display:inline-flex;gap:6px;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{background:#f8fafc;color:var(--sub);font-size:11px;text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:10px 12px}
+  td{padding:10px 12px;border-top:1px solid var(--line)}
+  td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+  .rank{font-weight:800}
+  .award{font-size:11px;padding:2px 8px;border-radius:99px;background:#fef3c7;color:#92400e;font-weight:700}
+  .readonly-note{font-size:12px;color:var(--sub);padding:10px 20px;border-bottom:1px solid var(--line);background:#fafbfd}
+  .pod3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px;align-items:end}
+  .pod3 .p{padding:16px;text-align:center}
+  .pod3 .p.first{padding:26px 16px;border:2px solid #e8cf6a}
+  .pod3 .pt{font-size:26px;font-weight:800}
+  /* ---- イントラ導線（ダミー） ---- */
+  body.intra .rail,body.intra header.hero{display:none}
+  body.intra main{margin-left:0;margin:0 auto;padding-top:20px}
+  .intra{position:relative;background:#fff;border-radius:12px;box-shadow:0 10px 30px -14px rgba(15,23,42,.28);padding:22px 28px 90px;max-width:1100px;margin:0 auto}
+  .intra .ihead{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .intra .ihead h2{margin:0;font-size:24px;font-weight:800}
+  .intra .isearch{display:flex}.intra .isearch span{background:#eee;color:#888;padding:9px 16px;font-size:13px;width:260px}
+  .intra .isearch b{background:#222;color:#fff;padding:9px 14px}
+  .inav{display:grid;grid-template-columns:repeat(6,1fr);color:#fff;font-weight:700;font-size:13px;text-align:center}
+  .inav div{padding:11px 4px}
+  .inav .c1{background:#29b6e6}.inav .c2{background:#5dbea7}.inav .c3{background:#ffb03b}.inav .c4{background:#b388e8;outline:3px solid #7c4dcc;outline-offset:-3px}.inav .c5{background:#ee7385}.inav .c6{background:#ff9ccf}
+  .idrop{position:absolute;left:calc(28px + (100% - 56px)/6*3);top:114px;width:calc((100% - 56px)/6*2 + 20px);background:#fff;border:1px solid #e5e0f2;box-shadow:0 8px 20px -8px rgba(0,0,0,.3);z-index:6}
+  .idrop div{padding:11px 14px;color:#a074dc;font-weight:700;font-size:13px;border-bottom:1px solid #eee;display:flex;justify-content:space-between}
+  .idrop div.hl{background:#f4edff;color:#6d3fc0}
+  .ibody{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:250px}
+  .ibanner{background:#5fa78f;border-radius:6px;min-height:170px;display:flex;align-items:center;justify-content:center}
+  .ibanner span{background:#f2cf00;border-radius:50%;padding:30px 44px;font-weight:800;font-size:20px;color:#222}
+  .ipages{background:#f2f2ee;padding:16px;border-radius:6px}
+  .ipages h4{margin:0 0 12px;font-size:17px}
+  .chip{display:inline-block;color:#fff;font-weight:700;font-size:12px;padding:7px 16px;border-radius:99px;margin:0 6px 8px 0;background:#a074dc}
+  .chip.g{background:#5dbea7}.chip.r{background:#ee7385}.chip.o{background:#ffb03b}.chip.k{background:#111}
+  .chip.pick{outline:3px solid #38bdf8;outline-offset:2px;cursor:pointer}
+  .rank-top{display:flex;justify-content:flex-end;gap:8px;margin-bottom:14px}
+  /* ---- 注釈 ---- */
+  .anno{position:absolute;z-index:5;background:#0f172a;color:#fff;font-size:11px;line-height:1.5;padding:6px 9px;border-radius:8px;max-width:230px;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+  .anno::before{content:"";position:absolute;width:8px;height:8px;background:#0f172a;transform:rotate(45deg)}
+  .anno.l::before{left:-4px;top:12px}.anno.r::before{right:-4px;left:auto;top:12px}.anno.t::before{top:-4px;left:18px}
+  .legend{margin-top:26px;padding:16px 20px;font-size:13px;color:#334155}
+  .legend h4{margin:0 0 8px}
+  .legend li{margin:3px 0}
+  @media (max-width:760px){
+    .rail{display:none}main{margin-left:0;padding:16px 12px}
+    header.hero h1{font-size:26px}.pod3{grid-template-columns:1fr}
+    .anno{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="mock-bar">
+  <b>🖼 イメージ画面（モック）</b>
+  <span>画面切替:</span>
+  <button id="b0" class="on" onclick="show(0)">⓪ イントラからの導線</button>
+  <button id="b3" onclick="show(3)">③ 現在のランキング</button>
+  <button id="b1" onclick="show(1)">① 過去ランキング一覧</button>
+  <button id="b2" onclick="show(2)">② アーカイブ閲覧中</button>
+  <span style="color:#7a5a00;margin-left:auto">※ ダミーデータ / 既存ソース未変更</span>
+</div>
+
+<!-- ===== サイドレール（既存4タブ + 新規1タブ） ===== -->
+<aside class="rail" aria-label="メニュー（イメージ）">
+  <div class="item" id="nav-ranking" style="cursor:pointer" onclick="show(3)"><span class="ic">🏆</span>ランキング</div>
+  <div class="item"><span class="ic">🐾</span>部署集計</div>
+  <div class="item" id="nav-archive" style="cursor:pointer" onclick="show(1)"><span class="ic">📜</span>過去ランキング</div>
+  <div class="item"><span class="ic">📖</span>ルール</div>
+  <div class="item"><span class="ic">⚙</span>管理</div>
+</aside>
+
+<main>
+  <header class="hero">
+    <p class="eyebrow">Incentive Award</p>
+    <h1>開発インセンティブ ランキング</h1>
+    <p class="meta" id="meta-line">55期第1四半期（2026/04～2026/06）</p>
+  </header>
+
+  <!-- ================= 画面⓪ イントラからの導線（ダミー） ================= -->
+  <section id="f0" class="frame show">
+    <div class="intra">
+      <div class="ihead"><h2>経営戦略部イントラ <small style="font-size:12px;color:#888;font-weight:400">（イメージ・ダミー）</small></h2>
+        <div class="isearch"><span>キーワードを入力してください。</span><b>🔍</b></div></div>
+      <div class="inav">
+        <div class="c1">会社基本情報 ⌄</div><div class="c2">経営計画 ⌄</div><div class="c3">事業支援 ⌄</div>
+        <div class="c4">営業支援 ⌄</div><div class="c5">広報 ⌄</div><div class="c6">FAQ・その他 ⌄</div>
+      </div>
+      <!-- 営業支援のドロップダウン（実イントラの構成に合わせたダミー） -->
+      <div class="idrop">
+        <div>営業ツール・備品 <span>›</span></div>
+        <div>サービス紹介 <span>›</span></div>
+        <div>受注速報ランキング <span>›</span></div>
+        <div>営業インセンティブ ランキング <span>›</span></div>
+        <div class="hl" onclick="show(3)" style="cursor:pointer">開発インセンティブランキング <span>›</span></div>
+      </div>
+      <div class="ibody">
+        <div class="ibanner"><span>ダミーバナー<br><small style="font-weight:400">Make future smiles</small></span></div>
+        <div class="ipages">
+          <h4>ⓘ よく見られているページ</h4>
+          <span class="chip pick" onclick="show(3)">開発インセンティブランキング</span><span class="chip g">社長挨拶</span><br>
+          <span class="chip">営業インセンティブランキング</span><span class="chip o">未来提言</span><br>
+          <span class="chip r">社名ロゴ</span><span class="chip g">計画策定</span><span class="chip k">電子契約</span>
+        </div>
+      </div>
+      <div class="anno r" style="right:calc(50% + 10px);top:268px;max-width:250px">⓪-a 既存の入口（現在のランキングを開く）。クリックで③へ</div>
+      <div class="anno t" style="left:calc(50% + 40px);top:600px;max-width:260px">⓪-b 「よく見られているページ」からも同じ入口（イントラは変更なし）</div>
+    </div>
+    <div class="glass legend" style="max-width:1100px;margin:22px auto 0">
+      <h4>イントラからの導線（案2：イントラは変更しない）</h4>
+      <ul>
+        <li>イントラのメニュー・ページ一覧は<b>現状のまま</b>。営業支援 ▸ 開発インセンティブランキング → 現在のランキング画面（③）を開く</li>
+        <li>過去ランキングへは、③のサイドメニュー「📜 過去ランキング」（または右上ボタン）から入る → ①一覧 → ②閲覧</li>
+        <li>イントラ側の変更依頼は不要。変更は本アプリ内のみ</li>
+        <li>周知のため、イントラの「お知らせ」等で案内するかは運用判断（任意）</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= 画面③ 現在のランキング（既存画面＋入口） ================= -->
+  <section id="f3" class="frame">
+    <div class="rank-top">
+      <button class="btn primary" onclick="show(1)" style="position:relative">📜 過去のランキングを見る
+        <span class="anno t" style="left:-90px;top:38px;white-space:nowrap">③-a 右上ボタンから①へ</span></button>
+    </div>
+    <div class="glass legend" style="margin:0 0 18px;padding:10px 16px;font-size:12px">
+      ➡ 左のサイドメニュー「📜 過去ランキング」（水色の点線枠）からも①へ進めます。イントラ（⓪）からは、この現在のランキングを開いた後にここへ入ります。
+    </div>
+    <div class="pod3" style="margin-top:34px">
+      <div class="glass p"><div style="font-size:12px;color:var(--sub)">2位</div><div style="font-weight:800;font-size:17px">佐藤 花子</div><div class="pt">199.50</div></div>
+      <div class="glass p first"><div style="font-size:12px;color:var(--gold-dark);font-weight:700">🥇 1位</div><div style="font-weight:800;font-size:20px">山田 太郎</div><div class="pt" style="color:var(--gold-dark)">200.55</div></div>
+      <div class="glass p"><div style="font-size:12px;color:var(--sub)">3位</div><div style="font-weight:800;font-size:17px">鈴木 一郎</div><div class="pt">188.88</div></div>
+    </div>
+    <div class="glass" style="overflow:hidden">
+      <div class="readonly-note">現在のランキング（既存画面。以降の表は省略したイメージ）</div>
+      <table>
+        <thead><tr><th>順位</th><th>部署</th><th>社員名</th><th class="r">評価ポイント合計</th></tr></thead>
+        <tbody>
+          <tr><td class="rank">1</td><td>開発晴</td><td>山田 太郎</td><td class="r"><b>200.55</b></td></tr>
+          <tr><td class="rank">2</td><td>開発晴</td><td>佐藤 花子</td><td class="r"><b>199.50</b></td></tr>
+          <tr><td class="rank">3</td><td>開発小</td><td>鈴木 一郎</td><td class="r"><b>188.88</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 画面① 過去ランキング一覧 ================= -->
+  <section id="f1" class="frame">
+    <div class="glass" style="position:relative">
+      <div class="toolbar">
+        <h2>📜 過去のランキング</h2>
+        <div class="seg" title="表示切替"><span class="on">カード</span><span>テーブル</span></div>
+        <select aria-label="期で絞り込み"><option>すべての期</option><option>55期</option><option>54期</option><option>53期</option></select>
+        <input type="search" placeholder="期・四半期・期間で検索" aria-label="検索">
+      </div>
+
+      <div class="term">
+        <h3>55期 <small>（現在の期）</small></h3>
+      </div>
+      <div class="cards">
+        <article class="acard" onclick="show(2)">
+          <div class="top">
+            <div><div class="label">55期 第1四半期</div><div class="range">2026/04～2026/06</div></div>
+            <span class="tag latest">最新アーカイブ</span>
+          </div>
+          <div class="podium">
+            <div><span class="medal m1">1</span><span class="nm">山田 太郎</span><span class="dp">開発晴</span><span class="pt">200.55</span></div>
+            <div><span class="medal m2">2</span><span class="nm">佐藤 花子</span><span class="dp">開発晴</span><span class="pt">199.50</span></div>
+            <div><span class="medal m3">3</span><span class="nm">鈴木 一郎</span><span class="dp">開発小</span><span class="pt">188.88</span></div>
+          </div>
+          <div class="foot"><span>対象 153名 ・ 保存 2026/10/22</span><span class="go">表示する ›</span></div>
+        </article>
+        <div class="empty-note" style="grid-column:span 1;display:flex;align-items:center;justify-content:center">第2四半期以降は期末のアーカイブ保存後に追加されます</div>
+      </div>
+
+      <div class="term"><h3>54期 <small>（2025/04～2026/03）</small></h3></div>
+      <div class="cards">
+        <article class="acard" onclick="show(2)">
+          <div class="top">
+            <div><div class="label">54期 第4四半期</div><div class="range">2026/01～2026/03</div></div>
+            <span class="tag fy">期末</span>
+          </div>
+          <div class="podium">
+            <div><span class="medal m1">1</span><span class="nm">高橋 次郎</span><span class="dp">開発小</span><span class="pt">163.30</span></div>
+            <div><span class="medal m2">2</span><span class="nm">伊藤 三郎</span><span class="dp">開発小</span><span class="pt">150.00</span></div>
+            <div><span class="medal m3">3</span><span class="nm">渡辺 美咲</span><span class="dp">開発小</span><span class="pt">149.29</span></div>
+          </div>
+          <div class="foot"><span>対象 151名 ・ 保存 2026/10/02</span><span class="go">表示する ›</span></div>
+        </article>
+        <article class="acard" style="opacity:.55;border-style:dashed;cursor:default">
+          <div class="top"><div><div class="label">54期 第3四半期</div><div class="range">2025/10～2025/12</div></div><span class="tag" style="background:#f1f5f9;color:#64748b">未保存</span></div>
+          <div class="podium" style="color:var(--sub);font-size:12px;margin:22px 0">アーカイブ未保存のため表示できません<br>（移行前の期は管理者が登録した分のみ表示）</div>
+          <div class="foot"><span>—</span><span></span></div>
+        </article>
+      </div>
+
+      <div class="anno l" style="left:230px;top:70px">① 絞り込み・検索（期数が増えても探せる）</div>
+      <div class="anno t" style="left:40px;top:128px">② 期ごとにグルーピング（四半期を時系列に並べる）</div>
+      <div class="anno l" style="left:370px;top:262px">③ カード内に TOP3 要約。クリックで ?period=55_1 へ遷移</div>
+    </div>
+
+    <div class="glass legend">
+      <h4>この画面で想定している仕様</h4>
+      <ul>
+        <li>導線: サイドレールに新規タブ「過去ランキング」（一般ユーザーも閲覧可。管理者専用 API は呼ばない）</li>
+        <li>表示項目: 期・四半期 / 集計期間 / TOP3（名前・部署・合計pt）/ 対象人数 / 保存日（JST）</li>
+        <li>クリック → 既存の <code>/?period=periodKey</code> 閲覧機能（画面②）へ遷移</li>
+        <li>並び順: 期・四半期の降順（保存日ではなく termNo / quarterNo を優先）</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= 画面② アーカイブ閲覧中 ================= -->
+  <section id="f2" class="frame">
+    <div class="archive-banner" style="position:relative">
+      <span style="font-size:18px">📜</span>
+      <b>54期 第4四半期（2026/01～2026/03）</b><span>のアーカイブを表示中（閲覧専用）</span>
+      <span class="stepper">
+        <button class="btn" title="一つ前の期">‹ 前の期</button>
+        <button class="btn" title="一つ後の期">次の期 ›</button>
+      </span>
+      <button class="btn" onclick="show(1)">📜 一覧に戻る</button>
+      <button class="btn primary">🏆 現在のランキングへ</button>
+      <div class="anno t" style="left:40px;top:56px;display:block">④ 既存バッジを拡張: 前後移動・一覧へ戻る・現在へ戻るを追加</div>
+    </div>
+
+    <div class="pod3" style="margin-top:46px">
+      <div class="glass p"><div style="font-size:12px;color:var(--sub)">2位</div><div style="font-weight:800;font-size:17px">伊藤 三郎</div><div class="pt">150.00</div></div>
+      <div class="glass p first"><div style="font-size:12px;color:var(--gold-dark);font-weight:700">🥇 1位</div><div style="font-weight:800;font-size:20px">高橋 次郎</div><div class="pt" style="color:var(--gold-dark)">163.30</div></div>
+      <div class="glass p"><div style="font-size:12px;color:var(--sub)">3位</div><div style="font-weight:800;font-size:17px">渡辺 美咲</div><div class="pt">149.29</div></div>
+    </div>
+
+    <div class="glass" style="overflow:hidden">
+      <div class="readonly-note">🔒 アーカイブは保存時点のスナップショットです（編集・再計算は行われません）</div>
+      <table>
+        <thead><tr><th>順位</th><th>部署</th><th>社員番号</th><th>社員名</th><th>賞</th><th class="r">品質</th><th class="r">生産性</th><th class="r">収益力</th><th class="r">上長加減点</th><th class="r">評価ポイント合計</th></tr></thead>
+        <tbody>
+          <tr><td class="rank">1</td><td>開発小</td><td>00000001</td><td>高橋 次郎</td><td><span class="award">トップ賞</span></td><td class="r">0</td><td class="r">93.3</td><td class="r">70</td><td class="r">0</td><td class="r"><b>163.30</b></td></tr>
+          <tr><td class="rank">2</td><td>開発小</td><td>00000002</td><td>伊藤 三郎</td><td><span class="award">期待賞</span></td><td class="r">40</td><td class="r">70.0</td><td class="r">40</td><td class="r">0</td><td class="r"><b>150.00</b></td></tr>
+          <tr><td class="rank">3</td><td>開発小</td><td>00000003</td><td>渡辺 美咲</td><td></td><td class="r">20</td><td class="r">69.3</td><td class="r">60</td><td class="r">0</td><td class="r"><b>149.29</b></td></tr>
+          <tr><td class="rank">4</td><td>開発晴</td><td>00000004</td><td>中村 健</td><td></td><td class="r">20</td><td class="r">78.1</td><td class="r">50</td><td class="r">0</td><td class="r"><b>148.10</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <p style="text-align:center;color:var(--sub);font-size:12px;margin-top:24px">※ 本ファイルは設計確認用のイメージです。実装時は Tailwind クラス・既存の glass-card 等へ置換します。</p>
+</main>
+
+<script>
+  function show(n){
+    [0,1,2,3].forEach(function(i){
+      document.getElementById('f'+i).classList.toggle('show', n===i);
+      document.getElementById('b'+i).classList.toggle('on', n===i);
+    });
+    document.body.classList.toggle('intra', n===0);
+    document.getElementById('nav-ranking').classList.toggle('active', n===3);
+    document.getElementById('nav-archive').classList.toggle('active', n===1 || n===2);
+    document.getElementById('nav-archive').classList.toggle('new', n===3);
+    var meta = {1:'過去のランキングを選択してください',2:'54期第4四半期（2026/01～2026/03）',3:'55期第1四半期（2026/04～2026/06）'};
+    document.getElementById('meta-line').textContent = meta[n] || '';
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  show(0);
+</script>
+</body>
+</html>
